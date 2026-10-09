@@ -1,0 +1,88 @@
+import React, { useState } from 'react';
+import { ChevronDown, Shield, LogOut, ExternalLink, User } from 'lucide-react';
+import { adminAuthService } from '../../services/admin-auth-service';
+
+interface AdminHeaderProps {
+  title: string;
+  subtitle: string;
+  onLogout: () => void;
+  onBackToPublic: () => void;
+}
+
+export const AdminHeader: React.FC<AdminHeaderProps> = ({
+  title,
+  subtitle,
+  onLogout,
+  onBackToPublic
+}) => {
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const currentUser = adminAuthService.getCurrentUser();
+
+  return (
+    <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7 relative z-20">
+      <div>
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mb-1">
+          {title}
+        </h1>
+        <p className="text-xs sm:text-sm text-slate-400">
+          {subtitle}
+        </p>
+      </div>
+
+      {/* Admin User Profile Affordance */}
+      <div className="relative">
+        <button
+          onClick={() => setDropdownOpen(!dropdownOpen)}
+          className="flex items-center gap-2.5 bg-[#070D1F]/90 hover:bg-[#0A1326] border border-slate-800 hover:border-slate-700 py-1.5 pl-2 pr-3.5 rounded-full transition-all cursor-pointer shadow-sm group"
+        >
+          {/* Avatar circle */}
+          <div className="w-8 h-8 rounded-full bg-blue-600/30 border border-blue-500/40 text-blue-300 font-mono text-xs font-bold flex items-center justify-center flex-shrink-0">
+            {currentUser?.initials || 'AA'}
+          </div>
+
+          <span className="text-xs font-semibold text-slate-200 group-hover:text-white">
+            {currentUser?.name || 'Admin'}
+          </span>
+
+          <ChevronDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-200 transition-transform" />
+        </button>
+
+        {dropdownOpen && (
+          <div className="absolute right-0 top-full mt-2 w-56 bg-[#081126] border border-slate-700/80 rounded-2xl shadow-2xl p-2 z-50 animate-in fade-in zoom-in-95 duration-150">
+            <div className="px-3 py-2 border-b border-slate-800 mb-1">
+              <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                <Shield className="w-3.5 h-3.5 text-blue-400" />
+                <span>{currentUser?.role === 'super_admin' ? 'Super Administrator' : 'Staff Admin'}</span>
+              </div>
+              <div className="text-[11px] text-slate-400 truncate mt-0.5 font-mono">
+                {currentUser?.email || 'admin@iba-ru.ac.bd'}
+              </div>
+            </div>
+
+            <button
+              onClick={() => {
+                setDropdownOpen(false);
+                onBackToPublic();
+              }}
+              className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer text-left"
+            >
+              <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
+              <span>Public Directory</span>
+            </button>
+
+            <button
+              onClick={() => {
+                setDropdownOpen(false);
+                onLogout();
+              }}
+              className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs text-red-300 hover:text-red-200 hover:bg-red-500/15 transition-colors cursor-pointer text-left"
+            >
+              <LogOut className="w-3.5 h-3.5 text-red-400" />
+              <span>Sign out</span>
+            </button>
+          </div>
+        )}
+      </div>
+    </header>
+  );
+};
