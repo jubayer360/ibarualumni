@@ -1,4 +1,11 @@
-import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { 
+  getSupabase, 
+  isSupabaseConfigured, 
+  getActiveSupabaseUrl,
+  runSupabaseDiagnostics,
+  SupabaseHealthReport,
+  SUPABASE_FIX_PERMISSIONS_SQL
+} from '../lib/supabase';
 import { 
   AlumniProfile, 
   EmploymentHistory, 
@@ -12,8 +19,24 @@ import {
 } from '../types/database.types';
 import { ComprehensiveAlumniRecord } from '../data/mock-dataset';
 
+export interface SupabaseServiceStatus {
+  isConfigured: boolean;
+  projectUrl: string;
+  isConnected: boolean;
+  lastErrorCode?: string;
+  lastErrorMessage?: string;
+  isPermissionDenied: boolean;
+  lastChecked?: string;
+}
+
 export class SupabaseDataService {
   private static instance: SupabaseDataService;
+  private lastStatus: SupabaseServiceStatus = {
+    isConfigured: false,
+    projectUrl: '',
+    isConnected: false,
+    isPermissionDenied: false
+  };
 
   public static getInstance(): SupabaseDataService {
     if (!SupabaseDataService.instance) {
@@ -23,7 +46,31 @@ export class SupabaseDataService {
   }
 
   public isConnected(): boolean {
-    return isSupabaseConfigured && supabase !== null;
+    const client = getSupabase();
+    return isSupabaseConfigured && client !== null;
+  }
+
+  public getStatus(): SupabaseServiceStatus {
+    return {
+      ...this.lastStatus,
+      isConfigured: isSupabaseConfigured,
+      projectUrl: getActiveSupabaseUrl(),
+      isConnected: this.isConnected() && !this.lastStatus.isPermissionDenied
+    };
+  }
+
+  public async runDiagnostics(): Promise<SupabaseHealthReport> {
+    const report = await runSupabaseDiagnostics();
+    this.lastStatus = {
+      isConfigured: report.isConfigured,
+      projectUrl: report.projectUrl,
+      isConnected: report.overallStatus === 'connected',
+      isPermissionDenied: report.hasPermissionIssues,
+      lastErrorCode: report.tables.find(t => t.errorCode)?.errorCode,
+      lastErrorMessage: report.tables.find(t => t.errorMessage)?.errorMessage,
+      lastChecked: new Date().toISOString()
+    };
+    return report;
   }
 
   // =========================================================================
@@ -31,10 +78,11 @@ export class SupabaseDataService {
   // =========================================================================
 
   public async fetchAllProfiles(): Promise<ComprehensiveAlumniRecord[]> {
-    if (!this.isConnected() || !supabase) return [];
+    const client = getSupabase();
+    if (!this.isConnected() || !client) return [];
 
     try {
-      const { data, error } = await supabase
+      const { data, error } = await client
         .from('alumni_profiles')
         .select(`
           *,
@@ -59,24 +107,33 @@ export class SupabaseDataService {
         .order('created_at', { ascending: false });
 
       if (error) {
-        console.warn('[Supabase] Error fetching alumni profiles:', error.message);
+        console.warn('[Supabase] Error fetching alumni profiles:', error.message, error.code);
+        this.lastStatus.lastErrorCode = error.code;
+        this.lastStatus.lastErrorMessage = error.message;
+        if (error.code === '42501' || error.message.toLowerCase().includes('permission denied')) {
+          this.lastStatus.isPermissionDenied = true;
+        }
         return [];
       }
 
       if (!data) return [];
 
+      this.lastStatus.isPermissionDenied = false;
+      this.lastStatus.lastErrorMessage = undefined;
       return data.map((row: any) => this.mapSupabaseRowToRecord(row));
-    } catch (err) {
+    } catch (err: any) {
       console.warn('[Supabase] Unexpected error fetching profiles:', err);
+      this.lastStatus.lastErrorMessage = err?.message;
       return [];
     }
   }
 
   public async fetchProfileBySlug(slug: string): Promise<ComprehensiveAlumniRecord | null> {
-    if (!this.isConnected() || !supabase) return null;
+    const client = getSupabase();
+    if (!this.isConnected() || !client) return null;
 
     try {
-      const { data, error } = await supabase
+      const { data, error } = await client
         .from('alumni_profiles')
         .select(`
           *,
@@ -108,20 +165,29 @@ export class SupabaseDataService {
     }
   }
 
-  public async saveProfile(record: ComprehensiveAlumniRecord): Promise<boolean> {
-    if (!this.isConnected() || !supabase) return false;
+  public async saveProfile(record: ComprehensiveAlumniRecord): Promise<{ success: boolean; error?: string }> {
+    const client = getSupabase();
+    if (!this.isConnected() || !client) return { success: false, error: 'Supabase client not initialized' };
 
     try {
       const { profile, employment, education, socials, activities } = record;
 
+      // Ensure a valid program_id
+      let validProgramId = profile.program_id;
+      if (!validProgramId) {
+        const { data: prog } = await client.from('academic_programs').select('id').limit(1).maybeSingle();
+        if (prog?.id) {
+          validProgramId = prog.id;
+        }
+      }
+
       // 1. Upsert Profile
-      const profilePayload = {
+      const profilePayload: any = {
         id: profile.id,
         public_slug: profile.slug,
         full_name: profile.official_name || profile.display_name,
         preferred_name: profile.display_name,
         batch_id: profile.batch_id,
-        program_id: profile.program_id || '11111111-1111-1111-1111-111111111111',
         student_id_registry_id: profile.student_id_registry_id || null,
         profile_photo_path: profile.avatar_url || null,
         bio: profile.bio || null,
@@ -140,72 +206,73 @@ export class SupabaseDataService {
         updated_at: new Date().toISOString()
       };
 
-      const { error: profileError } = await supabase
+      if (validProgramId) {
+        profilePayload.program_id = validProgramId;
+      }
+
+      const { error: profileError } = await client
         .from('alumni_profiles')
         .upsert(profilePayload, { onConflict: 'id' });
 
       if (profileError) {
         console.warn('[Supabase] Error upserting profile:', profileError.message);
-        return false;
+        if (profileError.code === '42501') {
+          this.lastStatus.isPermissionDenied = true;
+        }
+        return { success: false, error: profileError.message };
       }
 
       // 2. Sync Employment Records
-      if (employment) {
-        await supabase.from('employment_records').delete().eq('profile_id', profile.id);
-        if (employment.length > 0) {
-          const empPayloads = employment.map((e, idx) => ({
-            profile_id: profile.id,
-            company_id: e.organization_id && e.organization_id.includes('-') && e.organization_id.length > 30 ? e.organization_id : null,
-            custom_company_name: e.organization_id || null,
-            custom_job_title: e.job_title,
-            location_text: e.location_city || null,
-            start_date: e.start_date ? `${e.start_date}-01-01` : null,
-            end_date: e.end_date ? `${e.end_date}-01-01` : null,
-            is_current: e.is_current,
-            description: e.description || null,
-            sort_order: idx
-          }));
-          await supabase.from('employment_records').insert(empPayloads);
-        }
+      if (employment && employment.length > 0) {
+        await client.from('employment_records').delete().eq('profile_id', profile.id);
+        const empPayloads = employment.map((e, idx) => ({
+          profile_id: profile.id,
+          company_id: e.organization_id && e.organization_id.includes('-') && e.organization_id.length > 30 ? e.organization_id : null,
+          custom_company_name: e.organization_id || null,
+          custom_job_title: e.job_title,
+          location_text: e.location_city || null,
+          start_date: e.start_date ? `${e.start_date}-01-01` : null,
+          end_date: e.end_date ? `${e.end_date}-01-01` : null,
+          is_current: e.is_current,
+          description: e.description || null,
+          sort_order: idx
+        }));
+        await client.from('employment_records').insert(empPayloads);
       }
 
       // 3. Sync Education Records
-      if (education) {
-        await supabase.from('education_history').delete().eq('profile_id', profile.id);
-        if (education.length > 0) {
-          const eduPayloads = education.map((ed, idx) => ({
-            profile_id: profile.id,
-            custom_institution_name: ed.institution,
-            degree: ed.degree,
-            field_of_study: ed.field_of_study || null,
-            start_year: ed.start_year || null,
-            end_year: ed.end_year || null,
-            description: ed.description || null,
-            sort_order: idx
-          }));
-          await supabase.from('education_history').insert(eduPayloads);
-        }
+      if (education && education.length > 0) {
+        await client.from('education_history').delete().eq('profile_id', profile.id);
+        const eduPayloads = education.map((ed, idx) => ({
+          profile_id: profile.id,
+          custom_institution_name: ed.institution,
+          degree: ed.degree,
+          field_of_study: ed.field_of_study || null,
+          start_year: ed.start_year || null,
+          end_year: ed.end_year || null,
+          description: ed.description || null,
+          sort_order: idx
+        }));
+        await client.from('education_history').insert(eduPayloads);
       }
 
       // 4. Sync Social Links
-      if (socials) {
-        await supabase.from('profile_social_links').delete().eq('profile_id', profile.id);
-        if (socials.length > 0) {
-          const socPayloads = socials.map((s, idx) => ({
-            profile_id: profile.id,
-            platform: s.platform,
-            url: s.url,
-            label: s.platform,
-            sort_order: idx
-          }));
-          await supabase.from('profile_social_links').insert(socPayloads);
-        }
+      if (socials && socials.length > 0) {
+        await client.from('profile_social_links').delete().eq('profile_id', profile.id);
+        const socPayloads = socials.map((s, idx) => ({
+          profile_id: profile.id,
+          platform: s.platform,
+          url: s.url,
+          label: s.platform,
+          sort_order: idx
+        }));
+        await client.from('profile_social_links').insert(socPayloads);
       }
 
-      return true;
-    } catch (err) {
+      return { success: true };
+    } catch (err: any) {
       console.warn('[Supabase] Failed to save profile:', err);
-      return false;
+      return { success: false, error: err?.message };
     }
   }
 
@@ -214,16 +281,22 @@ export class SupabaseDataService {
   // =========================================================================
 
   public async fetchBatches(): Promise<Batch[]> {
-    if (!this.isConnected() || !supabase) return [];
+    const client = getSupabase();
+    if (!this.isConnected() || !client) return [];
 
     try {
-      const { data, error } = await supabase
+      const { data, error } = await client
         .from('batches')
         .select('*')
         .eq('is_active', true)
         .order('batch_number', { ascending: true });
 
-      if (error || !data) return [];
+      if (error) {
+        if (error.code === '42501') this.lastStatus.isPermissionDenied = true;
+        return [];
+      }
+
+      if (!data) return [];
 
       return data.map((b: any) => ({
         id: b.id,
@@ -251,16 +324,23 @@ export class SupabaseDataService {
   // =========================================================================
 
   public async fetchCompanies(): Promise<Organization[]> {
-    if (!this.isConnected() || !supabase) return [];
+    const client = getSupabase();
+    if (!this.isConnected() || !client) return [];
 
     try {
-      const { data, error } = await supabase
+      // First try 'companies' table
+      const { data, error } = await client
         .from('companies')
         .select('*, industry:industries(*)')
         .eq('is_active', true)
         .order('name', { ascending: true });
 
-      if (error || !data) return [];
+      if (error) {
+        if (error.code === '42501') this.lastStatus.isPermissionDenied = true;
+        return [];
+      }
+
+      if (!data) return [];
 
       return data.map((c: any) => ({
         id: c.id,
@@ -285,10 +365,11 @@ export class SupabaseDataService {
   }
 
   public async fetchIndustries(): Promise<Industry[]> {
-    if (!this.isConnected() || !supabase) return [];
+    const client = getSupabase();
+    if (!this.isConnected() || !client) return [];
 
     try {
-      const { data, error } = await supabase
+      const { data, error } = await client
         .from('industries')
         .select('*')
         .eq('is_active', true)
@@ -309,6 +390,56 @@ export class SupabaseDataService {
     }
   }
 
+  public async saveCompany(org: Organization): Promise<boolean> {
+    const client = getSupabase();
+    if (!this.isConnected() || !client) return false;
+
+    try {
+      const payload: any = {
+        name: org.name,
+        normalized_name: org.normalized_name || org.name.toLowerCase().trim(),
+        slug: org.slug,
+        website_url: org.website || org.website_url || null,
+        logo_path: org.logo_url || null,
+        industry_id: (org.industry_id && org.industry_id.length > 25) ? org.industry_id : null,
+        description: org.description || null,
+        headquarters: org.headquarters_city ? `${org.headquarters_city}, ${org.country || 'Bangladesh'}` : (org.country || 'Bangladesh'),
+        is_active: org.is_active ?? true,
+        updated_at: new Date().toISOString()
+      };
+
+      const { error } = await client
+        .from('companies')
+        .upsert(payload, { onConflict: 'slug' });
+
+      if (error) {
+        console.warn('[Supabase] Error saving company:', error.message);
+        if (error.code === '42501') this.lastStatus.isPermissionDenied = true;
+        return false;
+      }
+      return true;
+    } catch (err) {
+      console.warn('[Supabase] Failed to save company:', err);
+      return false;
+    }
+  }
+
+  public async deleteCompany(companyId: string): Promise<boolean> {
+    const client = getSupabase();
+    if (!this.isConnected() || !client) return false;
+
+    try {
+      const { error } = await client
+        .from('companies')
+        .delete()
+        .eq('id', companyId);
+
+      return !error;
+    } catch {
+      return false;
+    }
+  }
+
   // =========================================================================
   // 4. STUDENT ID CLAIM & REGISTRY
   // =========================================================================
@@ -319,12 +450,13 @@ export class SupabaseDataService {
     batchId?: string;
     claimStatus?: 'available' | 'claimed' | 'disabled';
   }> {
-    if (!this.isConnected() || !supabase) {
+    const client = getSupabase();
+    if (!this.isConnected() || !client) {
       return { found: false };
     }
 
     try {
-      const { data, error } = await supabase
+      const { data, error } = await client
         .from('student_id_registry')
         .select('*')
         .eq('student_id', studentId.trim())
@@ -345,10 +477,11 @@ export class SupabaseDataService {
   }
 
   public async markStudentIdClaimed(registryId: string, profileId: string): Promise<boolean> {
-    if (!this.isConnected() || !supabase) return false;
+    const client = getSupabase();
+    if (!this.isConnected() || !client) return false;
 
     try {
-      const { error } = await supabase
+      const { error } = await client
         .from('student_id_registry')
         .update({
           claim_status: 'claimed',
@@ -364,52 +497,126 @@ export class SupabaseDataService {
   }
 
   // =========================================================================
-  // 5. SUBMISSIONS ENGINE
+  // 5. SEED / SYNC LOCAL DATA TO SUPABASE
   // =========================================================================
 
-  public async createSubmission(submission: ProfileSubmission): Promise<boolean> {
-    if (!this.isConnected() || !supabase) return false;
+  public async syncAllDataToSupabase(
+    batches: Batch[],
+    companies: Organization[],
+    profiles: ComprehensiveAlumniRecord[]
+  ): Promise<{
+    success: boolean;
+    syncedBatches: number;
+    syncedCompanies: number;
+    syncedProfiles: number;
+    error?: string;
+  }> {
+    const client = getSupabase();
+    if (!this.isConnected() || !client) {
+      return {
+        success: false,
+        syncedBatches: 0,
+        syncedCompanies: 0,
+        syncedProfiles: 0,
+        error: 'Supabase client is not connected'
+      };
+    }
+
+    let syncedBatches = 0;
+    let syncedCompanies = 0;
+    let syncedProfiles = 0;
 
     try {
-      // 1. Insert into submissions
-      const { data: subData, error: subError } = await supabase
-        .from('submissions')
-        .insert({
-          id: submission.id,
-          submission_type: submission.submission_type || 'new_profile',
-          status: 'pending',
-          source_type: submission.submission_type === 'student_onboarding' ? 'student_onboarding' : 'alumni_self_submission',
-          summary: `${submission.submitter_name} (${submission.batch_code})`,
-          current_version: 1
-        })
-        .select()
-        .single();
+      // 1. Ensure Academic Program exists
+      let programId = 'bba-iba-ru';
+      const { data: existingProg } = await client
+        .from('academic_programs')
+        .select('id')
+        .limit(1)
+        .maybeSingle();
 
-      if (subError) {
-        console.warn('[Supabase] Submission error:', subError.message);
-        return false;
+      if (existingProg?.id) {
+        programId = existingProg.id;
+      } else {
+        const { data: newProg, error: progErr } = await client
+          .from('academic_programs')
+          .insert({
+            name: 'Bachelor of Business Administration (BBA)',
+            slug: 'bba',
+            is_active: true
+          })
+          .select('id')
+          .maybeSingle();
+
+        if (newProg?.id) programId = newProg.id;
+        else if (progErr && progErr.code === '42501') {
+          return {
+            success: false,
+            syncedBatches: 0,
+            syncedCompanies: 0,
+            syncedProfiles: 0,
+            error: 'Permission Denied (42501): Please run the SQL Grant Script in Supabase SQL Editor.'
+          };
+        }
       }
 
-      // 2. Insert Version payload
-      const versionPayload = {
-        submission_id: subData.id,
-        version_number: 1,
-        payload: {
-          submitter_name: submission.submitter_name,
-          submitter_email: submission.submitter_email,
-          submitter_phone: submission.submitter_phone,
-          student_id: submission.student_id,
-          batch_code: submission.batch_code,
-          ...submission.submission_data
-        },
-        validation_result: { isValid: true }
-      };
+      // 2. Sync Batches
+      for (const b of batches) {
+        const batchPayload = {
+          batch_number: b.batch_number,
+          display_name: b.name,
+          admission_year: b.admission_year || 2020,
+          graduation_year: b.graduation_year || null,
+          is_active: b.is_active ?? true,
+          program_id: programId
+        };
 
-      await supabase.from('submission_versions').insert(versionPayload);
-      return true;
-    } catch (err) {
-      console.warn('[Supabase] Failed to persist submission:', err);
-      return false;
+        const { error } = await client
+          .from('batches')
+          .upsert(batchPayload, { onConflict: 'program_id,batch_number' });
+
+        if (!error) syncedBatches++;
+      }
+
+      // 3. Sync Companies
+      for (const c of companies) {
+        const companyPayload = {
+          name: c.name,
+          normalized_name: c.normalized_name || c.name.toLowerCase().trim(),
+          slug: c.slug,
+          website_url: c.website || c.website_url || null,
+          logo_path: c.logo_url || null,
+          headquarters: c.headquarters_city ? `${c.headquarters_city}, ${c.country || 'Bangladesh'}` : (c.country || 'Bangladesh'),
+          is_active: true
+        };
+
+        const { error } = await client
+          .from('companies')
+          .upsert(companyPayload, { onConflict: 'slug' });
+
+        if (!error) syncedCompanies++;
+      }
+
+      // 4. Sync Profiles
+      for (const rec of profiles) {
+        const res = await this.saveProfile(rec);
+        if (res.success) syncedProfiles++;
+      }
+
+      return {
+        success: true,
+        syncedBatches,
+        syncedCompanies,
+        syncedProfiles
+      };
+    } catch (err: any) {
+      return {
+        success: false,
+        syncedBatches,
+        syncedCompanies,
+        syncedProfiles,
+        error: err?.message || 'Sync failed'
+      };
     }
   }
 

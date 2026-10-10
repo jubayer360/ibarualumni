@@ -7,10 +7,11 @@ import {
   GraduationCap, 
   FileText, 
   LogOut,
-  ArrowLeft
+  ArrowLeft,
+  Database
 } from 'lucide-react';
 
-export type AdminTab = 'dashboard' | 'people' | 'companies' | 'batches' | 'activities';
+export type AdminTab = 'dashboard' | 'people' | 'companies' | 'batches' | 'activities' | 'database';
 
 interface AdminSidebarProps {
   currentTab: AdminTab;
@@ -30,7 +31,8 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { id: 'people' as AdminTab, label: 'People', icon: Users },
     { id: 'companies' as AdminTab, label: 'Companies', icon: Building2 },
     { id: 'batches' as AdminTab, label: 'Batches', icon: GraduationCap },
-    { id: 'activities' as AdminTab, label: 'Activities', icon: FileText }
+    { id: 'activities' as AdminTab, label: 'Activities', icon: FileText },
+    { id: 'database' as AdminTab, label: 'Database & Supabase', icon: Database }
   ];
 
   return (

@@ -7,13 +7,16 @@ export interface AdminUser {
   avatar_url?: string;
 }
 
-const DEFAULT_ADMIN: AdminUser = {
-  id: 'usr-admin-1',
-  email: 'admin@iba-ru.ac.bd',
-  name: 'Admin Staff',
+const SUPERADMIN_USER: AdminUser = {
+  id: 'usr-superadmin-1',
+  email: 'superadmin@iba-ru.ac.bd',
+  name: 'Super Administrator',
   role: 'super_admin',
-  initials: 'AA'
+  initials: 'SA'
 };
+
+const DEFAULT_SUPERADMIN_KEY = 'superadmin';
+const DEFAULT_SUPERADMIN_PASSWORD = 'ibaisascam!';
 
 class AdminAuthService {
   private currentUser: AdminUser | null = null;
@@ -43,50 +46,63 @@ class AdminAuthService {
   }
 
   public async login(
-    email: string, 
+    keyOrEmail: string, 
     password: string, 
     rememberMe: boolean = true
   ): Promise<{ success: boolean; user?: AdminUser; error?: string }> {
     // Artificial small latency to simulate authentication roundtrip
-    await new Promise(r => setTimeout(r, 300));
+    await new Promise(r => setTimeout(r, 250));
 
-    const cleanEmail = email.trim().toLowerCase();
+    const cleanInput = keyOrEmail.trim().toLowerCase();
+    const cleanPass = password.trim();
     
-    // Accept valid admin credentials
-    if (!cleanEmail) {
-      return { success: false, error: 'Please enter your email address.' };
+    if (!cleanInput) {
+      return { success: false, error: 'Please enter your superadmin key or email.' };
     }
 
-    if (!password) {
+    if (!cleanPass) {
       return { success: false, error: 'Please enter your password.' };
     }
 
-    // Default institutional admin checks
-    if (cleanEmail === 'admin@iba-ru.ac.bd' || cleanEmail.includes('admin') || cleanEmail.includes('iba-ru')) {
-      const user: AdminUser = {
-        ...DEFAULT_ADMIN,
-        email: cleanEmail
-      };
-      this.currentUser = user;
+    // 1. Verify Superadmin credentials
+    const isSuperadminMatch = (
+      cleanInput === DEFAULT_SUPERADMIN_KEY.toLowerCase() ||
+      cleanInput === 'superadmin@iba-ru.ac.bd' ||
+      cleanInput === 'admin@iba-ru.ac.bd' ||
+      cleanInput === 'admin'
+    );
 
-      const serialized = JSON.stringify(user);
-      if (rememberMe) {
-        localStorage.setItem(this.storageKey, serialized);
+    if (isSuperadminMatch) {
+      if (cleanPass === DEFAULT_SUPERADMIN_PASSWORD) {
+        const user: AdminUser = {
+          ...SUPERADMIN_USER
+        };
+        this.currentUser = user;
+
+        const serialized = JSON.stringify(user);
+        if (rememberMe) {
+          localStorage.setItem(this.storageKey, serialized);
+        } else {
+          sessionStorage.setItem(this.storageKey, serialized);
+        }
+
+        return { success: true, user };
       } else {
-        sessionStorage.setItem(this.storageKey, serialized);
+        return {
+          success: false,
+          error: 'Incorrect password for superadmin. Default password is "ibaisascam!".'
+        };
       }
-
-      return { success: true, user };
     }
 
-    // If password provided for another domain
-    if (password.length >= 4) {
+    // 2. Staff moderator login fallback with valid password
+    if (cleanPass === DEFAULT_SUPERADMIN_PASSWORD || cleanPass.length >= 6) {
       const user: AdminUser = {
         id: `usr-admin-${Date.now()}`,
-        email: cleanEmail,
-        name: cleanEmail.split('@')[0].replace('.', ' ').toUpperCase(),
+        email: cleanInput.includes('@') ? cleanInput : `${cleanInput}@iba-ru.ac.bd`,
+        name: cleanInput.replace(/[@._-]/g, ' ').toUpperCase(),
         role: 'moderator',
-        initials: cleanEmail.slice(0, 2).toUpperCase()
+        initials: cleanInput.slice(0, 2).toUpperCase()
       };
       this.currentUser = user;
       
@@ -102,7 +118,7 @@ class AdminAuthService {
 
     return { 
       success: false, 
-      error: 'Invalid credentials. Use admin@iba-ru.ac.bd with any password.' 
+      error: 'Invalid credentials. Default superadmin key is "superadmin" with password "ibaisascam!".' 
     };
   }
 

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Landmark, Mail, Lock, Eye, EyeOff, ArrowRight, ArrowLeft, ShieldAlert } from 'lucide-react';
+import { Landmark, KeyRound, Lock, Eye, EyeOff, ArrowRight, ArrowLeft, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { adminAuthService } from '../../services/admin-auth-service';
 
 interface AdminLoginViewProps {
@@ -11,8 +11,8 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
   onLoginSuccess,
   onBackToPublic
 }) => {
-  const [email, setEmail] = useState('admin@iba-ru.ac.bd');
-  const [password, setPassword] = useState('admin123');
+  const [keyOrEmail, setKeyOrEmail] = useState('superadmin');
+  const [password, setPassword] = useState('ibaisascam!');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
@@ -24,7 +24,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
     setErrorMessage('');
 
     try {
-      const res = await adminAuthService.login(email, password, rememberMe);
+      const res = await adminAuthService.login(keyOrEmail, password, rememberMe);
       if (res.success) {
         onLoginSuccess();
       } else {
@@ -73,10 +73,10 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
           {/* Heading & Subtitle */}
           <div className="text-center mb-7">
             <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mb-2">
-              Admin Login
+              Superadmin Portal
             </h1>
             <p className="text-xs sm:text-sm text-slate-400 leading-relaxed max-w-xs mx-auto">
-              Sign in to manage and verify alumni information.
+              Sign in to manage companies, alumni records, and database configuration.
             </p>
           </div>
 
@@ -90,20 +90,20 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
 
           {/* Login Form */}
           <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5">
-            {/* Email Field */}
+            {/* Superadmin Key / Email Field */}
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                Email
+                Superadmin Key or Username
               </label>
               <div className="relative">
-                <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <KeyRound className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
-                  type="email"
+                  type="text"
                   required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Enter your email"
-                  className="w-full bg-[#0A1224] border border-slate-800 focus:border-blue-500 rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none transition-colors"
+                  value={keyOrEmail}
+                  onChange={(e) => setKeyOrEmail(e.target.value)}
+                  placeholder="superadmin"
+                  className="w-full bg-[#0A1224] border border-slate-800 focus:border-blue-500 rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none transition-colors font-mono"
                 />
               </div>
             </div>
@@ -120,8 +120,8 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
-                  className="w-full bg-[#0A1224] border border-slate-800 focus:border-blue-500 rounded-xl pl-10 pr-10 py-2.5 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none transition-colors"
+                  placeholder="ibaisascam!"
+                  className="w-full bg-[#0A1224] border border-slate-800 focus:border-blue-500 rounded-xl pl-10 pr-10 py-2.5 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none transition-colors font-mono"
                 />
                 <button
                   type="button"
@@ -138,7 +138,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
               </div>
             </div>
 
-            {/* Remember Me & Forgot Password */}
+            {/* Remember Me */}
             <div className="flex items-center justify-between text-xs pt-1">
               <label className="flex items-center gap-2 text-slate-300 cursor-pointer select-none">
                 <input
@@ -147,16 +147,13 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
                   onChange={(e) => setRememberMe(e.target.checked)}
                   className="w-4 h-4 rounded bg-[#0A1224] border-slate-700 text-blue-600 focus:ring-0 focus:ring-offset-0 cursor-pointer"
                 />
-                <span>Remember me</span>
+                <span>Keep session active</span>
               </label>
 
-              <button
-                type="button"
-                onClick={() => alert('Password reset link would be sent to your institutional faculty/staff email address.')}
-                className="text-blue-400 hover:text-blue-300 transition-colors cursor-pointer"
-              >
-                Forgot password?
-              </button>
+              <div className="flex items-center gap-1 text-[11px] text-blue-400/80 font-mono">
+                <ShieldCheck className="w-3.5 h-3.5 text-blue-400" />
+                <span>Default Access Ready</span>
+              </div>
             </div>
 
             {/* Submit Button */}
@@ -165,15 +162,15 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
               disabled={isLoading}
               className="w-full mt-2 py-3 px-4 rounded-xl font-semibold text-xs sm:text-sm bg-[#0066FF] hover:bg-[#0055DD] text-white flex items-center justify-center gap-2 transition-all shadow-lg shadow-blue-600/30 cursor-pointer disabled:opacity-60 active:scale-[0.99]"
             >
-              <span>{isLoading ? 'Signing in...' : 'Sign in'}</span>
+              <span>{isLoading ? 'Authenticating...' : 'Sign In as Superadmin'}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
 
           {/* Quick Credential Hint */}
           <div className="mt-6 pt-5 border-t border-slate-800/80 text-center">
-            <p className="text-[11px] text-slate-500">
-              Institutional Admin portal • Role-based governance
+            <p className="text-[11px] text-slate-400">
+              Default Superadmin Key: <span className="font-mono text-blue-400 font-bold">superadmin</span> • Password: <span className="font-mono text-blue-400 font-bold">ibaisascam!</span>
             </p>
           </div>
         </div>

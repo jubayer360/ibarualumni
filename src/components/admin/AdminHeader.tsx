@@ -1,19 +1,22 @@
 import React, { useState } from 'react';
-import { ChevronDown, Shield, LogOut, ExternalLink, User } from 'lucide-react';
+import { ChevronDown, Shield, LogOut, ExternalLink, User, Database } from 'lucide-react';
 import { adminAuthService } from '../../services/admin-auth-service';
+import { isSupabaseConfigured } from '../../lib/supabase';
 
 interface AdminHeaderProps {
   title: string;
   subtitle: string;
   onLogout: () => void;
   onBackToPublic: () => void;
+  onNavigateToDatabase?: () => void;
 }
 
 export const AdminHeader: React.FC<AdminHeaderProps> = ({
   title,
   subtitle,
   onLogout,
-  onBackToPublic
+  onBackToPublic,
+  onNavigateToDatabase
 }) => {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const currentUser = adminAuthService.getCurrentUser();
@@ -29,8 +32,22 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
         </p>
       </div>
 
-      {/* Admin User Profile Affordance */}
-      <div className="relative">
+      {/* Admin Header Right Section */}
+      <div className="flex items-center gap-3">
+        {onNavigateToDatabase && (
+          <button
+            onClick={onNavigateToDatabase}
+            title="Inspect Supabase PostgreSQL Database Status"
+            className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#070D1F]/90 hover:bg-[#0A1326] border border-slate-800 hover:border-slate-700 text-xs font-mono text-slate-300 transition-all cursor-pointer shadow-sm group"
+          >
+            <Database className="w-3.5 h-3.5 text-blue-400 group-hover:text-blue-300" />
+            <span className="text-[11px] font-sans">Supabase DB</span>
+            <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse ring-2 ring-amber-400/20" />
+          </button>
+        )}
+
+        {/* Admin User Profile Affordance */}
+        <div className="relative">
         <button
           onClick={() => setDropdownOpen(!dropdownOpen)}
           className="flex items-center gap-2.5 bg-[#070D1F]/90 hover:bg-[#0A1326] border border-slate-800 hover:border-slate-700 py-1.5 pl-2 pr-3.5 rounded-full transition-all cursor-pointer shadow-sm group"
@@ -82,6 +99,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
             </button>
           </div>
         )}
+        </div>
       </div>
     </header>
   );

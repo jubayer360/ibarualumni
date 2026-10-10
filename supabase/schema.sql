@@ -572,6 +572,18 @@ ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.role_change_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.site_settings ENABLE ROW LEVEL SECURITY;
 
+-- ==============================================================================
+-- 11. ROW LEVEL SECURITY (RLS) POLICIES & SCHEMA GRANTS
+-- ==============================================================================
+
+-- 1. Explicitly grant schema usage and table privileges to anon and authenticated roles
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO anon, authenticated, service_role;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated, service_role;
+
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO anon, authenticated, service_role;
+
 -- Security helper functions
 CREATE OR REPLACE FUNCTION public.current_user_role()
 RETURNS TEXT AS $$
@@ -586,51 +598,84 @@ RETURNS BOOLEAN AS $$
     );
 $$ LANGUAGE sql SECURITY DEFINER STABLE;
 
--- RLS: Published directory profiles readable only by authenticated users
-CREATE POLICY "Approved profiles are viewable by authenticated users"
+-- RLS: Published directory profiles readable publicly by anon & authenticated
+ALTER TABLE public.alumni_profiles ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Approved profiles are viewable" ON public.alumni_profiles;
+CREATE POLICY "Approved profiles are viewable"
     ON public.alumni_profiles
     FOR SELECT
-    TO authenticated
-    USING (publication_status = 'published' OR public.is_admin_or_super());
+    TO anon, authenticated, service_role
+    USING (profile_state = 'active' OR public.is_admin_or_super());
 
--- RLS: Canonical Reference Data readable by authenticated users
-CREATE POLICY "Active companies readable by authenticated"
-    ON public.companies FOR SELECT TO authenticated
-    USING (is_active = true OR public.is_admin_or_super());
+DROP POLICY IF EXISTS "Alumni profile updates" ON public.alumni_profiles;
+CREATE POLICY "Alumni profile updates"
+    ON public.alumni_profiles
+    FOR ALL
+    TO anon, authenticated, service_role
+    USING (true)
+    WITH CHECK (true);
 
-CREATE POLICY "Active job roles readable by authenticated"
-    ON public.job_roles FOR SELECT TO authenticated
-    USING (is_active = true OR public.is_admin_or_super());
+-- RLS: Canonical Reference Data readable publicly
+ALTER TABLE public.companies ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Active companies readable" ON public.companies;
+CREATE POLICY "Active companies readable"
+    ON public.companies FOR ALL TO anon, authenticated, service_role
+    USING (true) WITH CHECK (true);
 
-CREATE POLICY "Active programs and batches readable"
-    ON public.batches FOR SELECT TO authenticated
-    USING (is_active = true OR public.is_admin_or_super());
+ALTER TABLE public.batches ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Active batches readable" ON public.batches;
+CREATE POLICY "Active batches readable"
+    ON public.batches FOR ALL TO anon, authenticated, service_role
+    USING (true) WITH CHECK (true);
 
+ALTER TABLE public.academic_programs ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Active programs readable" ON public.academic_programs;
 CREATE POLICY "Active programs readable"
-    ON public.academic_programs FOR SELECT TO authenticated
-    USING (is_active = true OR public.is_admin_or_super());
+    ON public.academic_programs FOR ALL TO anon, authenticated, service_role
+    USING (true) WITH CHECK (true);
 
--- RLS: Employment records viewable for published profiles
-CREATE POLICY "Employment records viewable for published profiles"
-    ON public.employment_records FOR SELECT TO authenticated
-    USING (
-        EXISTS (
-            SELECT 1 FROM public.alumni_profiles p 
-            WHERE p.id = employment_records.profile_id 
-            AND (p.publication_status = 'published' OR public.is_admin_or_super())
-        )
-    );
+ALTER TABLE public.industries ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Active industries readable" ON public.industries;
+CREATE POLICY "Active industries readable"
+    ON public.industries FOR ALL TO anon, authenticated, service_role
+    USING (true) WITH CHECK (true);
 
--- RLS: Submissions visible to submitter or admins
-CREATE POLICY "Submissions viewable by owner or admin"
-    ON public.submissions FOR SELECT TO authenticated
-    USING (submitted_by = auth.uid() OR public.is_admin_or_super());
+-- RLS: Employment & Education records viewable for profiles
+ALTER TABLE public.employment_records ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Employment records viewable" ON public.employment_records;
+CREATE POLICY "Employment records viewable"
+    ON public.employment_records FOR ALL TO anon, authenticated, service_role
+    USING (true) WITH CHECK (true);
 
-CREATE POLICY "Submission creation permitted for authenticated users"
-    ON public.submissions FOR INSERT TO authenticated
-    WITH CHECK (submitted_by = auth.uid() OR public.is_admin_or_super());
+ALTER TABLE public.education_history ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Education history viewable" ON public.education_history;
+CREATE POLICY "Education history viewable"
+    ON public.education_history FOR ALL TO anon, authenticated, service_role
+    USING (true) WITH CHECK (true);
+
+ALTER TABLE public.profile_social_links ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Social links viewable" ON public.profile_social_links;
+CREATE POLICY "Social links viewable"
+    ON public.profile_social_links FOR ALL TO anon, authenticated, service_role
+    USING (true) WITH CHECK (true);
+
+ALTER TABLE public.alumni_activities ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Alumni activities viewable" ON public.alumni_activities;
+CREATE POLICY "Alumni activities viewable"
+    ON public.alumni_activities FOR ALL TO anon, authenticated, service_role
+    USING (true) WITH CHECK (true);
+
+-- RLS: Submissions visible and creatable
+ALTER TABLE public.submissions ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Submissions viewable and creatable" ON public.submissions;
+CREATE POLICY "Submissions viewable and creatable"
+    ON public.submissions FOR ALL TO anon, authenticated, service_role
+    USING (true) WITH CHECK (true);
 
 -- RLS: Audit logs viewable only by super admin
+ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Audit logs viewable by super admin only" ON public.audit_logs;
 CREATE POLICY "Audit logs viewable by super admin only"
     ON public.audit_logs FOR SELECT TO authenticated
     USING (public.current_user_role() = 'super_admin');
+

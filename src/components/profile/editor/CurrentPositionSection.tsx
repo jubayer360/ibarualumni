@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
-import { Briefcase, Building2, MapPin, Plus, Sparkles, Check, HelpCircle, X } from 'lucide-react';
+import React, { useState, useRef } from 'react';
+import { Briefcase, Building2, MapPin, Plus, Sparkles, Check, HelpCircle, X, Upload } from 'lucide-react';
 import { AlumniProfile, Organization, Industry } from '../../../types/database.types';
 import { organizationService } from '../../../services/organization-service';
 import { BangladeshGeoDropdown } from '../../shared/BangladeshGeoDropdown';
+import { CompanyLogo } from '../../shared/CompanyLogo';
 
 interface CurrentPositionSectionProps {
   profile: Partial<AlumniProfile>;
@@ -22,7 +23,10 @@ export const CurrentPositionSection: React.FC<CurrentPositionSectionProps> = ({
   const [newOrgIndustry, setNewOrgIndustry] = useState('ind-fmcg');
   const [newOrgCity, setNewOrgCity] = useState('Dhaka');
   const [newOrgWebsite, setNewOrgWebsite] = useState('');
+  const [newOrgLogoUrl, setNewOrgLogoUrl] = useState('');
+  const [newOrgLogoTab, setNewOrgLogoTab] = useState<'upload' | 'url'>('upload');
   const [orgCreatedNotice, setOrgCreatedNotice] = useState('');
+  const newOrgFileInputRef = useRef<HTMLInputElement>(null);
 
   const organizations = organizationService.getAllOrganizations();
   const industries = organizationService.getAllIndustries();
@@ -59,6 +63,8 @@ export const CurrentPositionSection: React.FC<CurrentPositionSectionProps> = ({
       country: 'Bangladesh',
       headquarters_city: newOrgCity,
       website: newOrgWebsite.trim() || undefined,
+      logo_url: newOrgLogoUrl.trim() || undefined,
+      logo_path: newOrgLogoUrl.trim() || undefined,
       is_active: true,
       is_verified: false
     });
@@ -71,6 +77,8 @@ export const CurrentPositionSection: React.FC<CurrentPositionSectionProps> = ({
     setOrgCreatedNotice(`Organization "${newOrg.name}" requested and added to your profile!`);
     setShowRequestOrgModal(false);
     setNewOrgName('');
+    setNewOrgWebsite('');
+    setNewOrgLogoUrl('');
     setTimeout(() => setOrgCreatedNotice(''), 4000);
   };
 
@@ -320,6 +328,76 @@ export const CurrentPositionSection: React.FC<CurrentPositionSectionProps> = ({
                     placeholder="https://..."
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
                   />
+                </div>
+              </div>
+
+              {/* Upload Company Logo */}
+              <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-slate-300">Company Logo (Optional)</span>
+                  <div className="flex items-center gap-1 bg-slate-900 p-0.5 rounded-lg border border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => setNewOrgLogoTab('upload')}
+                      className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
+                        newOrgLogoTab === 'upload' ? 'bg-blue-600 text-white' : 'text-slate-400'
+                      }`}
+                    >
+                      Upload File
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNewOrgLogoTab('url')}
+                      className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
+                        newOrgLogoTab === 'url' ? 'bg-blue-600 text-white' : 'text-slate-400'
+                      }`}
+                    >
+                      Image URL
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-xl bg-white p-1 flex items-center justify-center flex-shrink-0 shadow-sm border border-slate-300">
+                    <CompanyLogo companyName={newOrgName || 'Company'} logoUrl={newOrgLogoUrl} size="sm" />
+                  </div>
+
+                  <div className="flex-1 min-w-0">
+                    {newOrgLogoTab === 'upload' ? (
+                      <div>
+                        <input
+                          type="file"
+                          ref={newOrgFileInputRef}
+                          accept="image/*"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) {
+                              const reader = new FileReader();
+                              reader.onload = (ev) => setNewOrgLogoUrl(ev.target?.result as string);
+                              reader.readAsDataURL(file);
+                            }
+                          }}
+                          className="hidden"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => newOrgFileInputRef.current?.click()}
+                          className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-dashed border-blue-500/40 hover:border-blue-500 bg-blue-500/10 text-xs font-medium text-blue-300 cursor-pointer"
+                        >
+                          <Upload className="w-3.5 h-3.5" />
+                          <span>{newOrgLogoUrl ? 'Change Uploaded Logo' : 'Upload Logo from Device'}</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <input
+                        type="url"
+                        value={newOrgLogoUrl}
+                        onChange={(e) => setNewOrgLogoUrl(e.target.value)}
+                        placeholder="https://example.com/logo.png"
+                        className="w-full bg-[#070D1F] border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-500"
+                      />
+                    )}
+                  </div>
                 </div>
               </div>
 

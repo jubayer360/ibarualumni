@@ -11,7 +11,12 @@ import {
   ArrowRight,
   LayoutGrid,
   List,
-  RotateCcw
+  RotateCcw,
+  Upload,
+  Camera,
+  Check,
+  X,
+  ExternalLink
 } from 'lucide-react';
 import { organizationService } from '../../services/organization-service';
 import { profileService } from '../../services/profile-service';
@@ -30,45 +35,24 @@ interface CompanyDirectoryEntry {
   location: string;
   country: string;
   alumniCount: number;
+  logoUrl?: string;
 }
-
-// Canonical counts matching the visual reference design
-const FEATURED_ALUMNI_COUNTS: Record<string, number> = {
-  'unilever-bangladesh': 62,
-  'bat-bangladesh': 57,
-  'standard-chartered-bangladesh': 49,
-  'brac-bank': 47,
-  'bkash': 45,
-  'grameenphone': 42,
-  'nestle-bangladesh': 42,
-  'robi': 35,
-  'marico-bangladesh': 32,
-  'daraz': 28,
-  'aci': 26,
-  'city-bank': 24,
-  'banglalink': 21,
-  'pathao': 19,
-  'idlc-finance': 18,
-  'beximco-pharma': 17,
-  'square-pharma': 16,
-  'eastern-bank': 15,
-  'walton': 14,
-  'meghna-group': 13,
-  'apex-footwear': 12,
-  'pran-rfl': 11,
-  'renata-limited': 10,
-  'google': 6,
-  'microsoft': 5,
-  'amazon': 5,
-  'mckinsey': 4,
-  'hsbc': 4,
-  'shopee': 4,
-  'deloitte': 3
-};
 
 export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
   onSelectCompany
 }) => {
+  const [, setTick] = useState(0);
+
+  // Subscribe to changes in organizations and profiles
+  useEffect(() => {
+    const unsubOrg = organizationService.subscribe(() => setTick(t => t + 1));
+    const unsubProf = profileService.subscribe(() => setTick(t => t + 1));
+    return () => {
+      unsubOrg();
+      unsubProf();
+    };
+  }, []);
+
   // Filter and search state
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedIndustry, setSelectedIndustry] = useState('all');
@@ -81,19 +65,57 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
   const allOrganizations = organizationService.getAllOrganizations();
   const allIndustries = organizationService.getAllIndustries();
 
+  // Quick Upload Modal State
+  const [showUploadModal, setShowUploadModal] = useState(false);
+  const [modalSelectedOrgId, setModalSelectedOrgId] = useState(allOrganizations[0]?.id || '');
+  const [modalLogoInput, setModalLogoInput] = useState('');
+  const [modalLogoTab, setModalLogoTab] = useState<'upload' | 'url'>('upload');
+  const [uploadFeedback, setUploadFeedback] = useState('');
+  const modalFileInputRef = React.useRef<HTMLInputElement>(null);
+
+  const handleOpenUploadModalForOrg = (orgId: string) => {
+    const org = allOrganizations.find(o => o.id === orgId);
+    setModalSelectedOrgId(orgId);
+    setModalLogoInput(org?.logo_url || '');
+    setUploadFeedback('');
+    setShowUploadModal(true);
+  };
+
+  const handleModalFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      setModalLogoInput(event.target?.result as string);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSaveModalLogo = () => {
+    if (!modalSelectedOrgId) return;
+    organizationService.updateOrganization(modalSelectedOrgId, {
+      logo_url: modalLogoInput.trim() || undefined,
+      logo_path: modalLogoInput.trim() || undefined
+    });
+    setUploadFeedback('Company logo updated successfully!');
+    setTimeout(() => {
+      setShowUploadModal(false);
+      setUploadFeedback('');
+    }, 1200);
+  };
+
   // Reset to page 1 whenever filter criteria change
   useEffect(() => {
     setCurrentPage(1);
   }, [searchQuery, selectedIndustry, selectedLocation, sortBy]);
 
-  // Build directory items with derived metrics
+  // Build directory items with dynamic derived metrics from live database
   const directoryEntries: CompanyDirectoryEntry[] = useMemo(() => {
     return allOrganizations.map(org => {
       const industry = allIndustries.find(i => i.id === org.industry_id);
       const verifiedCount = profileService.getAlumniByOrganization(org.id).length;
-      const canonicalCount = FEATURED_ALUMNI_COUNTS[org.slug] || Math.max(verifiedCount, 4);
 
-      // Clean display company name matching reference design
+      // Clean display company name
       let displayName = org.name;
       if (org.slug === 'bat-bangladesh') displayName = 'BAT';
       else if (org.slug === 'standard-chartered-bangladesh') displayName = 'Standard Chartered';
@@ -108,7 +130,7 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
       else if (org.slug === 'grameenphone') displayName = 'Grameenphone';
       else if (org.slug === 'daraz') displayName = 'Daraz';
 
-      // Clean display industry name matching reference design
+      // Clean display industry name
       let industryLabel = industry?.name || 'Corporate Enterprise';
       if (org.slug === 'bkash') industryLabel = 'Financial Services';
       else if (org.slug === 'robi' || org.slug === 'grameenphone') industryLabel = 'Telecommunications';
@@ -134,7 +156,8 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
         industryId: org.industry_id || '',
         location,
         country: org.country || 'Bangladesh',
-        alumniCount: canonicalCount
+        alumniCount: verifiedCount,
+        logoUrl: org.logo_url
       };
     });
   }, [allOrganizations, allIndustries]);
@@ -246,16 +269,31 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
   return (
     <div className="w-full max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 animate-in fade-in duration-200">
       {/* 1. Hero Section */}
-      <div className="mb-6">
-        <span className="text-[11px] font-mono font-bold tracking-[0.25em] text-[#38BDF8] uppercase mb-1.5 block">
-          COMPANIES
-        </span>
-        <h1 className="text-4xl sm:text-5xl font-black text-white tracking-tight mb-2">
-          Where IBA people work.
-        </h1>
-        <p className="text-base sm:text-lg text-slate-300 font-normal max-w-3xl leading-relaxed">
-          Explore the organizations where IBA alumni build their careers.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+        <div>
+          <span className="text-[11px] font-mono font-bold tracking-[0.25em] text-[#38BDF8] uppercase mb-1.5 block">
+            COMPANIES & RECRUITERS
+          </span>
+          <h1 className="text-4xl sm:text-5xl font-black text-white tracking-tight mb-2">
+            Where IBA people work.
+          </h1>
+          <p className="text-base sm:text-lg text-slate-300 font-normal max-w-3xl leading-relaxed">
+            Explore the organizations where IBA alumni build their careers.
+          </p>
+        </div>
+
+        {/* Option to Upload Company Logo */}
+        <button
+          onClick={() => {
+            setModalSelectedOrgId(allOrganizations[0]?.id || '');
+            setModalLogoInput(allOrganizations[0]?.logo_url || '');
+            setShowUploadModal(true);
+          }}
+          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-lg shadow-blue-600/30 transition-all hover:scale-105 active:scale-95 cursor-pointer flex-shrink-0 self-start sm:self-auto"
+        >
+          <Upload className="w-4 h-4" />
+          <span>Upload Company Logo</span>
+        </button>
       </div>
 
       {/* 2. Network Summary Strip (4 Metrics in unified horizontal glass card) */}
@@ -471,9 +509,19 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
             >
               {/* Top: Logo on left, Name + Industry + Location on right */}
               <div className="flex items-start gap-3.5">
-                {/* White Logo Container Box */}
-                <div className="w-14 h-14 rounded-xl bg-white p-2 flex items-center justify-center flex-shrink-0 shadow-sm border border-slate-200/20">
-                  <CompanyLogo companyName={company.name} size="lg" />
+                {/* White Logo Container Box with quick logo change trigger */}
+                <div 
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleOpenUploadModalForOrg(company.id);
+                  }}
+                  title="Click to Upload / Change Logo"
+                  className="w-14 h-14 rounded-xl bg-white p-2 flex items-center justify-center flex-shrink-0 shadow-sm border border-slate-200/20 relative group/logo cursor-pointer hover:ring-2 hover:ring-blue-500 transition-all overflow-hidden"
+                >
+                  <CompanyLogo companyName={company.name} logoUrl={company.logoUrl} size="lg" />
+                  <div className="absolute inset-0 bg-black/60 opacity-0 group-hover/logo:opacity-100 flex items-center justify-center transition-opacity text-white">
+                    <Camera className="w-4 h-4" />
+                  </div>
                 </div>
 
                 {/* Identity Details */}
@@ -518,7 +566,7 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
             >
               <div className="flex items-center gap-4 min-w-0">
                 <div className="w-12 h-12 rounded-xl bg-white p-2 flex items-center justify-center flex-shrink-0 shadow-sm border border-slate-200/20">
-                  <CompanyLogo companyName={company.name} size="md" />
+                  <CompanyLogo companyName={company.name} logoUrl={company.logoUrl} size="md" />
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-base font-bold text-white group-hover:text-blue-300 transition-colors tracking-tight truncate">
@@ -599,6 +647,165 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
           >
             <ChevronRight className="w-4 h-4" />
           </button>
+        </div>
+      )}
+
+      {/* Upload Company Logo Modal */}
+      {showUploadModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="w-full max-w-lg bg-[#070D1F] border border-blue-500/30 rounded-3xl p-6 sm:p-7 shadow-2xl relative">
+            <div className="flex items-start justify-between gap-4 pb-3 border-b border-slate-800/80 mb-5">
+              <div>
+                <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                  <Upload className="w-5 h-5 text-blue-400" />
+                  <span>Upload / Update Company Logo</span>
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Upload an image from your device or paste a public web link.
+                </p>
+              </div>
+              <button
+                onClick={() => setShowUploadModal(false)}
+                className="w-8 h-8 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {uploadFeedback && (
+              <div className="mb-4 p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/30 text-emerald-300 text-xs flex items-center gap-2">
+                <Check className="w-4 h-4 text-emerald-400" />
+                <span>{uploadFeedback}</span>
+              </div>
+            )}
+
+            <div className="space-y-4 text-xs">
+              {/* Company Picker */}
+              <div>
+                <label className="block text-slate-300 font-semibold mb-1">
+                  Select Target Company *
+                </label>
+                <select
+                  value={modalSelectedOrgId}
+                  onChange={(e) => {
+                    const orgId = e.target.value;
+                    setModalSelectedOrgId(orgId);
+                    const found = allOrganizations.find(o => o.id === orgId);
+                    setModalLogoInput(found?.logo_url || '');
+                  }}
+                  className="w-full bg-[#0A1224] border border-slate-800 focus:border-blue-500 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none"
+                >
+                  {allOrganizations.map(org => (
+                    <option key={org.id} value={org.id}>
+                      {org.name} ({org.headquarters_city})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Mode Tabs */}
+              <div className="flex items-center justify-between">
+                <span className="text-slate-300 font-semibold">Upload Source</span>
+                <div className="flex items-center gap-1 bg-slate-900 p-0.5 rounded-lg border border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setModalLogoTab('upload')}
+                    className={`px-3 py-1 rounded-md text-xs font-semibold ${
+                      modalLogoTab === 'upload' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Upload File
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setModalLogoTab('url')}
+                    className={`px-3 py-1 rounded-md text-xs font-semibold ${
+                      modalLogoTab === 'url' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Image URL
+                  </button>
+                </div>
+              </div>
+
+              {/* Logo Preview & Input */}
+              <div className="flex items-center gap-4 p-4 rounded-2xl bg-[#091124] border border-slate-800/80">
+                <div className="w-16 h-16 rounded-2xl bg-white p-2 flex items-center justify-center flex-shrink-0 shadow-md border border-slate-300/40 relative">
+                  <CompanyLogo
+                    companyName={allOrganizations.find(o => o.id === modalSelectedOrgId)?.name || 'Company'}
+                    logoUrl={modalLogoInput}
+                    size="md"
+                  />
+                  {modalLogoInput && (
+                    <button
+                      type="button"
+                      onClick={() => setModalLogoInput('')}
+                      className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-red-600 text-white flex items-center justify-center shadow-md hover:bg-red-700 cursor-pointer"
+                      title="Clear logo"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex-1 min-w-0">
+                  {modalLogoTab === 'upload' ? (
+                    <div>
+                      <input
+                        type="file"
+                        ref={modalFileInputRef}
+                        accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                        onChange={handleModalFileChange}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => modalFileInputRef.current?.click()}
+                        className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-dashed border-blue-500/50 hover:border-blue-500 bg-blue-500/10 hover:bg-blue-500/15 text-xs font-medium text-blue-300 transition-colors cursor-pointer"
+                      >
+                        <Upload className="w-4 h-4" />
+                        <span>{modalLogoInput ? 'Select Different Logo Image' : 'Choose Logo File from Device'}</span>
+                      </button>
+                      <p className="text-[10px] text-slate-500 mt-1">
+                        PNG, JPG, SVG, WebP supported (recommended 256x256 square)
+                      </p>
+                    </div>
+                  ) : (
+                    <div>
+                      <input
+                        type="url"
+                        placeholder="https://example.com/logo.png"
+                        value={modalLogoInput}
+                        onChange={(e) => setModalLogoInput(e.target.value)}
+                        className="w-full bg-[#070D1F] border border-slate-800 focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"
+                      />
+                      <p className="text-[10px] text-slate-500 mt-1">
+                        Paste direct web link to image (e.g. SVG or PNG)
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-3 mt-6 pt-4 border-t border-slate-800/80">
+              <button
+                type="button"
+                onClick={() => setShowUploadModal(false)}
+                className="px-4 py-2 rounded-xl text-xs font-medium text-slate-400 hover:text-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveModalLogo}
+                className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-md shadow-blue-600/30 transition-all cursor-pointer flex items-center gap-1.5"
+              >
+                <Check className="w-3.5 h-3.5" />
+                <span>Save & Apply Logo</span>
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

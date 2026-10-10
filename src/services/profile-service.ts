@@ -79,6 +79,10 @@ class ProfileService {
       .filter(p => p.is_directory_visible && p.profile_status === 'published');
   }
 
+  public getAllFullRecords(): ComprehensiveAlumniRecord[] {
+    return [...this.records];
+  }
+
   // Strict Privacy Masking
   private sanitizePublicProfile(profile: AlumniProfile): AlumniProfile {
     return {

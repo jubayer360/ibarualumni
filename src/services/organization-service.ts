@@ -426,9 +426,97 @@ export const INITIAL_ALIASES: OrganizationAlias[] = [
 ];
 
 class OrganizationService {
-  private organizations: Organization[] = [...INITIAL_ORGANIZATIONS];
-  private industries: Industry[] = [...INITIAL_INDUSTRIES];
+  private storageKey = 'iba_ru_organizations_v2';
+  private industriesStorageKey = 'iba_ru_industries_v2';
+  private organizations: Organization[] = [];
+  private industries: Industry[] = [];
   private aliases: OrganizationAlias[] = [...INITIAL_ALIASES];
+  private listeners: Set<() => void> = new Set();
+
+  constructor() {
+    this.loadInitialData();
+  }
+
+  private loadInitialData() {
+    try {
+      const storedOrgs = localStorage.getItem(this.storageKey);
+      if (storedOrgs) {
+        this.organizations = JSON.parse(storedOrgs);
+      } else {
+        this.organizations = [...INITIAL_ORGANIZATIONS];
+      }
+
+      const storedInds = localStorage.getItem(this.industriesStorageKey);
+      if (storedInds) {
+        this.industries = JSON.parse(storedInds);
+      } else {
+        this.industries = [...INITIAL_INDUSTRIES];
+      }
+    } catch {
+      this.organizations = [...INITIAL_ORGANIZATIONS];
+      this.industries = [...INITIAL_INDUSTRIES];
+    }
+
+    // Background sync from Supabase if configured
+    this.syncFromSupabase();
+  }
+
+  private async syncFromSupabase() {
+    try {
+      const { supabaseDataService } = await import('./supabase-data-service');
+      if (supabaseDataService.isConnected()) {
+        const remoteCompanies = await supabaseDataService.fetchCompanies();
+        if (remoteCompanies.length > 0) {
+          // Merge remote companies with local
+          const map = new Map<string, Organization>();
+          this.organizations.forEach(o => map.set(o.slug, o));
+          remoteCompanies.forEach(o => map.set(o.slug, o));
+          this.organizations = Array.from(map.values());
+          this.saveToStorage();
+          this.notifyListeners();
+        }
+
+        const remoteIndustries = await supabaseDataService.fetchIndustries();
+        if (remoteIndustries.length > 0) {
+          const indMap = new Map<string, Industry>();
+          this.industries.forEach(i => indMap.set(i.slug, i));
+          remoteIndustries.forEach(i => indMap.set(i.slug, i));
+          this.industries = Array.from(indMap.values());
+          this.saveIndustriesToStorage();
+          this.notifyListeners();
+        }
+      }
+    } catch {
+      // Non-blocking background sync error
+    }
+  }
+
+  private saveToStorage() {
+    try {
+      localStorage.setItem(this.storageKey, JSON.stringify(this.organizations));
+    } catch {}
+  }
+
+  private saveIndustriesToStorage() {
+    try {
+      localStorage.setItem(this.industriesStorageKey, JSON.stringify(this.industries));
+    } catch {}
+  }
+
+  private notifyListeners() {
+    this.listeners.forEach(fn => {
+      try {
+        fn();
+      } catch {}
+    });
+  }
+
+  public subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
 
   public getAllOrganizations(): Organization[] {
     return [...this.organizations];
@@ -471,11 +559,82 @@ class OrganizationService {
     const newOrg: Organization = {
       ...data,
       id,
+      normalized_name: data.normalized_name || data.name.trim().toLowerCase(),
+      slug: data.slug || data.name.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-'),
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString()
     };
-    this.organizations.push(newOrg);
+    this.organizations.unshift(newOrg);
+    this.saveToStorage();
+    this.notifyListeners();
+
+    // Async sync to Supabase
+    import('./supabase-data-service').then(({ supabaseDataService }) => {
+      supabaseDataService.saveCompany(newOrg);
+    }).catch(() => {});
+
     return newOrg;
+  }
+
+  public updateOrganization(id: string, data: Partial<Organization>): Organization | undefined {
+    const index = this.organizations.findIndex(o => o.id === id);
+    if (index === -1) return undefined;
+
+    const updated: Organization = {
+      ...this.organizations[index],
+      ...data,
+      updated_at: new Date().toISOString()
+    };
+    if (data.name && !data.normalized_name) {
+      updated.normalized_name = data.name.trim().toLowerCase();
+    }
+
+    this.organizations[index] = updated;
+    this.saveToStorage();
+    this.notifyListeners();
+
+    // Async sync to Supabase
+    import('./supabase-data-service').then(({ supabaseDataService }) => {
+      supabaseDataService.saveCompany(updated);
+    }).catch(() => {});
+
+    return updated;
+  }
+
+  public deleteOrganization(id: string): boolean {
+    const initialLen = this.organizations.length;
+    this.organizations = this.organizations.filter(o => o.id !== id);
+    if (this.organizations.length !== initialLen) {
+      this.saveToStorage();
+      this.notifyListeners();
+
+      // Async sync to Supabase
+      import('./supabase-data-service').then(({ supabaseDataService }) => {
+        supabaseDataService.deleteCompany(id);
+      }).catch(() => {});
+
+      return true;
+    }
+    return false;
+  }
+
+  public createIndustry(name: string, description?: string): Industry {
+    const slug = name.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-');
+    const existing = this.industries.find(i => i.slug === slug);
+    if (existing) return existing;
+
+    const newInd: Industry = {
+      id: `ind-${Date.now()}`,
+      name: name.trim(),
+      slug,
+      description: description || name.trim(),
+      is_active: true,
+      created_at: new Date().toISOString()
+    };
+    this.industries.push(newInd);
+    this.saveIndustriesToStorage();
+    this.notifyListeners();
+    return newInd;
   }
 
   public addAlias(organizationId: string, aliasName: string): OrganizationAlias {
@@ -509,7 +668,7 @@ class OrganizationService {
     });
 
     // Remove source organization
-    this.organizations = this.organizations.filter(o => o.id !== sourceOrgId);
+    this.deleteOrganization(sourceOrgId);
 
     return { 
       success: true, 

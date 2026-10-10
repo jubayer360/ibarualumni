@@ -10,7 +10,9 @@ import {
   LogOut, 
   ExternalLink,
   ShieldCheck,
-  Check
+  Check,
+  Sparkles,
+  Send
 } from 'lucide-react';
 import { profileService } from '../../services/profile-service';
 import { batchService } from '../../services/batch-service';
@@ -32,11 +34,12 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate }) => {
     return profileService.subscribe(() => setTick(t => t + 1));
   }, []);
 
+  // PUBLIC VIEW MODE BY DEFAULT:
+  // Only activate user record if an explicit verified session exists in localStorage
   const savedProfileId = localStorage.getItem('iba_active_profile_id');
-  const allProfiles = profileService.getAllProfiles();
   const activeRecord = savedProfileId 
     ? profileService.getFullRecordById(savedProfileId) 
-    : (allProfiles[0] ? profileService.getFullRecordById(allProfiles[0].id) : undefined);
+    : undefined;
   const activeBatch = activeRecord ? batchService.getBatchById(activeRecord.profile.batch_id) : null;
 
   const navItems = [
@@ -45,6 +48,13 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate }) => {
     { id: 'batches', label: 'Batches' },
     { id: 'analytics', label: 'Analytics' }
   ];
+
+  const handleExitToPublicMode = () => {
+    localStorage.removeItem('iba_active_profile_id');
+    setAccountMenuOpen(false);
+    setTick(t => t + 1);
+    onNavigate('home');
+  };
 
   return (
     <header className="relative z-40 w-full bg-transparent">
@@ -91,9 +101,10 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate }) => {
             })}
           </nav>
 
-          {/* Right Header Area: Authenticated User Controls */}
+          {/* Right Header Area */}
           <div className="hidden md:flex items-center gap-3">
             {activeRecord ? (
+              /* Authenticated User Mode */
               <div className="flex items-center gap-3">
                 {/* Notification Bell */}
                 <div className="relative">
@@ -117,8 +128,8 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate }) => {
                       </div>
                       <div className="space-y-2 text-xs">
                         <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800/60">
-                          <p className="text-slate-200 font-medium">BBA 06 Directory Sync</p>
-                          <p className="text-[11px] text-slate-400 mt-0.5">32 classmates verified profiles.</p>
+                          <p className="text-slate-200 font-medium">BBA Directory Sync</p>
+                          <p className="text-[11px] text-slate-400 mt-0.5">Profile synced with institutional records.</p>
                         </div>
                         <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800/60">
                           <p className="text-slate-200 font-medium">Verified Identity</p>
@@ -165,7 +176,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate }) => {
                     <div className="absolute right-0 top-full mt-2 w-56 rounded-2xl bg-[#070D1F] border border-slate-800 shadow-2xl p-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
                       <div className="p-2.5 border-b border-slate-800/80 mb-1">
                         <p className="text-xs font-bold text-white truncate">{activeRecord.profile.display_name}</p>
-                        <p className="text-[11px] font-mono text-purple-300">{activeBatch?.name || 'BBA 04'} · Verified</p>
+                        <p className="text-[11px] font-mono text-purple-300">{activeBatch?.name || 'Alumnus'} · Verified</p>
                       </div>
 
                       <button
@@ -193,15 +204,45 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate }) => {
                       <button
                         onClick={() => {
                           setAccountMenuOpen(false);
+                          onNavigate('submit');
+                        }}
+                        className="w-full text-left px-3 py-2 rounded-xl text-xs text-blue-300 hover:bg-blue-600/15 flex items-center justify-between transition-colors cursor-pointer"
+                      >
+                        <span>Submit Alumni Data</span>
+                        <Send className="w-3 h-3 text-blue-400" />
+                      </button>
+
+                      <button
+                        onClick={() => {
+                          setAccountMenuOpen(false);
                           onNavigate('claim');
                         }}
                         className="w-full text-left px-3 py-2 rounded-xl text-xs text-slate-300 hover:bg-slate-800 flex items-center justify-between transition-colors cursor-pointer"
                       >
                         <span>Claim Another Record</span>
                       </button>
+
+                      <div className="my-1 border-t border-slate-800/80" />
+
+                      <button
+                        onClick={handleExitToPublicMode}
+                        className="w-full text-left px-3 py-2 rounded-xl text-xs text-red-400 hover:bg-red-500/10 flex items-center justify-between transition-colors cursor-pointer"
+                      >
+                        <span>Exit to Public Mode</span>
+                        <LogOut className="w-3.5 h-3.5 text-red-400" />
+                      </button>
                     </div>
                   )}
                 </div>
+
+                {/* Submit Alumni Data for Logged in viewer */}
+                <button
+                  onClick={() => onNavigate('submit')}
+                  className="hidden sm:flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-slate-900/90 hover:bg-slate-800 text-blue-300 border border-blue-500/30 transition-all cursor-pointer"
+                >
+                  <Send className="w-3.5 h-3.5 text-blue-400" />
+                  <span>Submit Alumni Data</span>
+                </button>
 
                 {/* Primary Update Profile CTA button */}
                 <button
@@ -217,13 +258,32 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate }) => {
                 </button>
               </div>
             ) : (
-              <button
-                onClick={() => onNavigate('update_profile')}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-semibold bg-[#0066FF] hover:bg-[#0055DD] text-white shadow-lg shadow-blue-600/30 transition-all hover:scale-105 active:scale-95 cursor-pointer"
-              >
-                <span>Update Profile</span>
-                <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
-              </button>
+              /* Public View Mode (Default) */
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => onNavigate('claim')}
+                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium text-slate-300 hover:text-white bg-slate-900/80 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 transition-all cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-blue-400" />
+                  <span>Claim Profile</span>
+                </button>
+
+                <button
+                  onClick={() => onNavigate('submit')}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold bg-[#0066FF] hover:bg-[#0055DD] text-white shadow-md shadow-blue-600/25 transition-all hover:scale-105 active:scale-95 cursor-pointer"
+                >
+                  <span>Join Directory</span>
+                  <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
+                </button>
+
+                <button
+                  onClick={() => onNavigate('update_profile')}
+                  className="text-xs text-slate-400 hover:text-slate-200 px-2 py-1 transition-colors cursor-pointer"
+                  title="Alumni Profile Editor"
+                >
+                  Alumni Portal
+                </button>
+              </div>
             )}
           </div>
 
@@ -261,16 +321,38 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate }) => {
               </button>
             );
           })}
-          <div className="pt-3 border-t border-slate-800">
+
+          <div className="pt-3 border-t border-slate-800 space-y-2">
+            <button
+              onClick={() => {
+                onNavigate('claim');
+                setMobileMenuOpen(false);
+              }}
+              className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-medium text-slate-200 bg-slate-900 border border-slate-800"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-blue-400" />
+              <span>Claim Alumni Record</span>
+            </button>
+
+            <button
+              onClick={() => {
+                onNavigate('submit');
+                setMobileMenuOpen(false);
+              }}
+              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-full text-xs font-semibold bg-[#0066FF] text-white shadow-lg shadow-blue-600/20"
+            >
+              <span>Join Directory</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+
             <button
               onClick={() => {
                 onNavigate('update_profile');
                 setMobileMenuOpen(false);
               }}
-              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-full text-xs font-semibold bg-[#0066FF] text-white shadow-lg shadow-blue-600/20"
+              className="w-full text-center text-xs text-slate-400 hover:text-slate-200 py-1"
             >
-              <span>Update Profile & Live Preview</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              Alumni Profile Editor
             </button>
           </div>
         </div>

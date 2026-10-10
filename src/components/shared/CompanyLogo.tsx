@@ -1,26 +1,47 @@
-import React from 'react';
+import React, { useState } from 'react';
 
 interface CompanyLogoProps {
   companyName?: string;
+  logoUrl?: string;
   className?: string;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 }
 
 export const CompanyLogo: React.FC<CompanyLogoProps> = ({ 
   companyName = '', 
+  logoUrl,
   className = '',
   size = 'sm' 
 }) => {
+  const [hasImageError, setHasImageError] = useState(false);
   const name = companyName.toLowerCase();
 
   const iconSizes = {
+    xs: 'w-3.5 h-3.5',
     sm: 'w-4 h-4',
     md: 'w-6 h-6',
-    lg: 'w-8 h-8'
+    lg: 'w-9 h-9',
+    xl: 'w-12 h-12'
   };
 
   const currentSize = iconSizes[size] || iconSizes.sm;
 
+  // 1. If explicit uploaded/hosted logo URL is provided and valid, prioritize it
+  if (logoUrl && !hasImageError) {
+    return (
+      <div className={`flex items-center justify-center flex-shrink-0 overflow-hidden ${className}`}>
+        <img
+          src={logoUrl}
+          alt={companyName || 'Company Logo'}
+          onError={() => setHasImageError(true)}
+          className={`${currentSize} max-w-full max-h-full object-contain`}
+          loading="lazy"
+        />
+      </div>
+    );
+  }
+
+  // 2. Curated SVG Vector Brand Marks
   if (name.includes('unilever')) {
     return (
       <div className={`flex items-center justify-center text-[#1F36C7] flex-shrink-0 ${className}`}>
@@ -157,7 +178,7 @@ export const CompanyLogo: React.FC<CompanyLogoProps> = ({
     );
   }
 
-  // Default fallback
+  // Default fallback initial
   return (
     <div className={`w-5 h-5 rounded bg-slate-800 border border-slate-700 flex items-center justify-center text-[10px] text-blue-400 font-bold flex-shrink-0 ${className}`}>
       {companyName ? companyName.charAt(0).toUpperCase() : 'C'}

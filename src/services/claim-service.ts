@@ -1,10 +1,12 @@
 import { stagingService } from './staging-service';
 import { profileService } from './profile-service';
 import { batchService } from './batch-service';
+import { auditService } from './audit-service';
+import { normalizePhoneNumber } from '../lib/phone-utils';
 import { BatchMember } from '../types/database.types';
 
 export interface ClaimVerificationResult {
-  status: 'eligible' | 'blocked_contact_conflict' | 'not_found' | 'already_claimed';
+  status: 'eligible' | 'blocked_contact_conflict' | 'not_found' | 'already_claimed' | 'concurrency_locked';
   message: string;
   batchMember?: BatchMember;
   batchName?: string;
@@ -16,6 +18,7 @@ export interface ClaimCompletionInput {
   verifiedEmail: string;
   displayName: string;
   otpCode: string;
+  phone?: string;
   division?: string;
   district?: string;
   upazila?: string;
@@ -23,10 +26,21 @@ export interface ClaimCompletionInput {
 }
 
 class ClaimService {
+  // Concurrency lock table: prevents race condition / simultaneous claim requests
+  private inFlightClaimLocks: Set<string> = new Set();
+
   // Step 1: Secure Verification Lookup
   public verifyClaimEligibility(studentId: string, email: string): ClaimVerificationResult {
     const sId = studentId.trim();
     const cleanEmail = email.trim().toLowerCase();
+
+    // Check concurrency lock
+    if (this.inFlightClaimLocks.has(sId)) {
+      return {
+        status: 'concurrency_locked',
+        message: 'A claim verification request for this Student ID is currently processing. Please try again in a moment.'
+      };
+    }
 
     // Check canonical member in staging/seed system
     const member = stagingService.findMemberByStudentId(sId);
@@ -41,7 +55,7 @@ class ClaimService {
     if (member.claim_status === 'claimed') {
       return {
         status: 'already_claimed',
-        message: 'This institutional record has already been claimed and linked to a verified account. If you believe this is in error, please contact the administrator.',
+        message: 'This institutional record has already been claimed and linked to a verified account. A student ID can only be claimed once. If you believe this is in error, an administrator can authorize a claim reset.',
         batchMember: member
       };
     }
@@ -80,76 +94,184 @@ class ClaimService {
     };
   }
 
-  // Step 2: Finalize Claim & Instantiate Living Profile
+  // Step 2: Finalize Claim & Instantiate Living Profile (Atomic & Concurrency Protected)
   public completeClaim(input: ClaimCompletionInput): { success: boolean; slug?: string; profileId?: string; message: string } {
-    const eligibility = this.verifyClaimEligibility(input.studentId, input.verifiedEmail);
+    const sId = input.studentId.trim();
 
-    if (eligibility.status !== 'eligible' || !eligibility.batchMember) {
-      return { success: false, message: eligibility.message };
+    // Atomic Concurrency Guard: Check and lock
+    if (this.inFlightClaimLocks.has(sId)) {
+      return {
+        success: false,
+        message: 'Concurrent claim detected: Another request is currently claiming this Student ID. Only one claim is permitted.'
+      };
     }
 
-    // Simulate OTP check (Accepts standard 6-digit code or test code '123456')
-    if (input.otpCode.length !== 6) {
-      return { success: false, message: 'Invalid OTP code. Please enter a valid 6-digit verification code.' };
-    }
+    // Acquire lock immediately
+    this.inFlightClaimLocks.add(sId);
 
-    const member = eligibility.batchMember;
-    const slug = `${member.official_name.toLowerCase().replace(/[^a-z0-9]/g, '-')}-bb6`.replace(/-+/g, '-');
+    try {
+      const eligibility = this.verifyClaimEligibility(sId, input.verifiedEmail);
 
-    // Create Living Alumni Profile referencing canonical batch_member
-    const profileId = `prof-${member.student_id}`;
-    profileService.createProfile({
-      profile: {
-        id: profileId,
-        user_id: `user-${member.student_id}`,
-        batch_member_id: member.id,
-        batch_id: member.batch_id,
-        slug,
-        official_name: member.official_name,
-        display_name: input.displayName || member.official_name,
-        headline: 'BBA 06 Graduate | IBA, University of Rajshahi',
-        bio: 'Official alumnus of the Institute of Business Administration (IBA), University of Rajshahi.',
-        division: input.division,
-        district: input.district,
-        upazila: input.upazila,
-        union_name: input.union_name,
-        location_city: input.district || 'Rajshahi',
-        location_country: 'Bangladesh',
-        is_email_public: false,
-        is_phone_public: false,
-        is_directory_visible: true,
-        private_email: input.verifiedEmail,
-        phone: member.seed_phone || undefined,
-        profile_status: 'published',
-        verification_status: 'student_id_verified',
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
-      },
-      employment: [],
-      education: [
-        {
-          id: `edu-${member.student_id}`,
-          profile_id: profileId,
-          institution: 'Institute of Business Administration (IBA), University of Rajshahi',
-          degree: 'Bachelor of Business Administration (BBA)',
-          start_year: 2021,
-          end_year: 2025,
-          created_at: new Date().toISOString()
+      if (eligibility.status !== 'eligible' || !eligibility.batchMember) {
+        return { success: false, message: eligibility.message };
+      }
+
+      const member = eligibility.batchMember;
+
+      // Double-check member status under lock
+      if (member.claim_status === 'claimed') {
+        return {
+          success: false,
+          message: 'This Student ID has already been claimed. Simultaneous claim attempt was blocked.'
+        };
+      }
+
+      // Simulate OTP check (Accepts standard 6-digit code or test code '123456')
+      if (input.otpCode.length !== 6) {
+        return { success: false, message: 'Invalid OTP code. Please enter a valid 6-digit verification code.' };
+      }
+
+      // Phone normalization and validation
+      let normalizedPhone: string | undefined = undefined;
+      const rawPhone = input.phone || member.seed_phone;
+      if (rawPhone) {
+        const pRes = normalizePhoneNumber(rawPhone);
+        if (pRes.isValid) {
+          normalizedPhone = pRes.normalized;
         }
-      ],
-      activities: [],
-      socials: []
-    });
+      }
 
-    // Mark batch member claimed
-    member.claim_status = 'claimed';
-    member.claimed_at = new Date().toISOString();
+      const slug = `${member.official_name.toLowerCase().replace(/[^a-z0-9]/g, '-')}-bb6`.replace(/-+/g, '-');
+      const profileId = `prof-${member.student_id}`;
+
+      // Create Living Alumni Profile referencing canonical batch_member
+      profileService.createProfile({
+        profile: {
+          id: profileId,
+          user_id: `user-${member.student_id}`,
+          batch_member_id: member.id,
+          batch_id: member.batch_id,
+          slug,
+          official_name: member.official_name,
+          display_name: input.displayName || member.official_name,
+          headline: 'BBA 06 Graduate | IBA, University of Rajshahi',
+          bio: 'Official alumnus of the Institute of Business Administration (IBA), University of Rajshahi.',
+          division: input.division,
+          district: input.district,
+          upazila: input.upazila,
+          union_name: input.union_name,
+          location_city: input.district || 'Rajshahi',
+          location_country: 'Bangladesh',
+          is_email_public: false,
+          is_phone_public: false,
+          is_directory_visible: true,
+          private_email: input.verifiedEmail,
+          phone: normalizedPhone || rawPhone || undefined,
+          profile_status: 'published',
+          verification_status: 'student_id_verified',
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        },
+        employment: [],
+        education: [
+          {
+            id: `edu-${member.student_id}`,
+            profile_id: profileId,
+            institution: 'Institute of Business Administration (IBA), University of Rajshahi',
+            degree: 'Bachelor of Business Administration (BBA)',
+            start_year: 2021,
+            end_year: 2025,
+            created_at: new Date().toISOString()
+          }
+        ],
+        activities: [],
+        socials: []
+      });
+
+      // Atomically mark batch member claimed
+      member.claim_status = 'claimed';
+      member.claimed_at = new Date().toISOString();
+      member.claimed_by_user_id = `user-${member.student_id}`;
+
+      // Audit log the claim
+      auditService.logAction(
+        'STUDENT_ID_CLAIMED',
+        'batch_members',
+        member.id,
+        {
+          student_id: member.student_id,
+          official_name: member.official_name,
+          verified_email: input.verifiedEmail,
+          profile_id: profileId,
+          slug
+        },
+        undefined,
+        input.displayName || member.official_name
+      );
+
+      return {
+        success: true,
+        slug,
+        profileId,
+        message: 'Institutional identity successfully claimed! Your living profile is now established.'
+      };
+    } finally {
+      // Release lock
+      this.inFlightClaimLocks.delete(sId);
+    }
+  }
+
+  /**
+   * Authorized Reset: Revokes the old claim safely and preserves history.
+   * Can only be performed by Admin / Super Admin.
+   */
+  public revokeClaim(
+    studentId: string,
+    adminUser: string = 'Super Admin',
+    reason: string = 'Authorized reset request by institutional administration'
+  ): { success: boolean; message: string } {
+    const sId = studentId.trim();
+    const member = stagingService.findMemberByStudentId(sId);
+
+    if (!member) {
+      return { success: false, message: `No institutional member found with Student ID ${sId}.` };
+    }
+
+    if (member.claim_status !== 'claimed') {
+      return { success: false, message: `Student ID ${sId} is not currently claimed (Status: ${member.claim_status}).` };
+    }
+
+    const previousClaimSnapshot = {
+      claimed_at: member.claimed_at,
+      claimed_by_user_id: member.claimed_by_user_id,
+      official_name: member.official_name,
+      seed_email: member.seed_email
+    };
+
+    // Safely reset claim state on batch member
+    member.claim_status = 'unclaimed';
+    member.claimed_at = null;
+    member.claimed_by_user_id = null;
+    member.updated_at = new Date().toISOString();
+
+    // Preserve history: Record comprehensive audit entry
+    auditService.logAction(
+      'CLAIM_REVOKED_AND_RESET',
+      'batch_members',
+      member.id,
+      {
+        student_id: sId,
+        reason,
+        authorized_by: adminUser,
+        reset_timestamp: new Date().toISOString()
+      },
+      { previous_claim: previousClaimSnapshot },
+      adminUser
+    );
 
     return {
       success: true,
-      slug,
-      profileId,
-      message: 'Institutional identity successfully claimed! Your living profile is now established.'
+      message: `Claim for Student ID ${sId} (${member.official_name}) has been safely revoked and reset. Audit history preserved.`
     };
   }
 }

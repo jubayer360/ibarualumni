@@ -187,6 +187,7 @@ export interface EmploymentHistory {
   profile_id: string;
   organization_id: string;
   company_id?: string;
+  custom_company_name?: string;
   job_role_id?: string;
   job_title: string;
   department?: string;
@@ -249,6 +250,7 @@ export interface AlumniProfile {
   batch_member_id: string | null;
   student_id_registry_id?: string | null;
   batch_id: string;
+  batch_code?: string;
   program_id?: string;
   
   slug: string;
@@ -320,12 +322,14 @@ export interface ProfileSubmission {
   submitter_name: string;
   submitter_email: string;
   submitter_phone?: string;
+  normalized_phone?: string;
   student_id?: string;
   batch_code: string;
   submission_data: {
     headline?: string;
     bio?: string;
     current_company?: string;
+    current_company_id?: string; // Canonical Organization UUID
     current_role?: string;
     industry?: string;
     city?: string;

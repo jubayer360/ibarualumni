@@ -4,6 +4,7 @@ import { submissionService } from '../../services/submission-service';
 import { batchService } from '../../services/batch-service';
 import { organizationService } from '../../services/organization-service';
 import { BangladeshGeoDropdown, BangladeshGeoSelection } from '../shared/BangladeshGeoDropdown';
+import { normalizePhoneNumber } from '../../lib/phone-utils';
 
 interface PublicSubmissionFormProps {
   onSuccess: () => void;
@@ -231,14 +232,21 @@ export const PublicSubmissionForm: React.FC<PublicSubmissionFormProps> = ({
 
           {/* Phone */}
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">
-              Contact Phone (Optional)
+            <label className="block text-xs font-semibold text-slate-300 mb-1 flex items-center justify-between">
+              <span>Contact Phone (Optional)</span>
+              {phone.trim() && (
+                <span className={normalizePhoneNumber(phone).isValid ? 'text-emerald-400 font-mono text-[10px]' : 'text-amber-400 font-mono text-[10px]'}>
+                  {normalizePhoneNumber(phone).isValid 
+                    ? `✓ Normalized: ${normalizePhoneNumber(phone).formatted}` 
+                    : 'Format: 017XXXXXXXX'}
+                </span>
+              )}
             </label>
             <input
               type="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="e.g. +88017XXXXXXXX"
+              placeholder="e.g. 01712345678 or +88017XXXXXXXX"
               className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-blue-500/50"
             />
           </div>
@@ -327,9 +335,24 @@ export const PublicSubmissionForm: React.FC<PublicSubmissionFormProps> = ({
                     type="text"
                     value={role}
                     onChange={(e) => setRole(e.target.value)}
+                    list="role-suggestions"
                     placeholder="e.g. Brand Manager"
                     className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500/50"
                   />
+                  <datalist id="role-suggestions">
+                    <option value="Commercial Associate" />
+                    <option value="Brand Manager" />
+                    <option value="Assistant Manager" />
+                    <option value="Senior Manager" />
+                    <option value="Product Specialist" />
+                    <option value="Management Trainee" />
+                    <option value="Area Business Manager" />
+                    <option value="Financial Analyst" />
+                    <option value="Research Associate" />
+                    <option value="HR Business Partner" />
+                    <option value="Supply Chain Lead" />
+                    <option value="Software Engineer" />
+                  </datalist>
                 </div>
               </div>
             )}

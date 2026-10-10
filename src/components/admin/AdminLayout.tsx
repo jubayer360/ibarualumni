@@ -8,6 +8,7 @@ import { AdminPeopleView } from './AdminPeopleView';
 import { AdminCompaniesView } from './AdminCompaniesView';
 import { AdminBatchesView } from './AdminBatchesView';
 import { AdminActivitiesView } from './AdminActivitiesView';
+import { AdminSupabaseView } from './AdminSupabaseView';
 
 interface AdminLayoutProps {
   onBackToPublic: () => void;
@@ -65,6 +66,11 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPublic }) => {
           title: 'Activities',
           subtitle: 'Traceable administrative decisions, approvals, and audit trail.'
         };
+      case 'database':
+        return {
+          title: 'Database & Supabase',
+          subtitle: 'Live connection diagnostics, table health check, and PostgreSQL synchronization.'
+        };
       default:
         return {
           title: 'Dashboard',
@@ -98,6 +104,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPublic }) => {
             subtitle={subtitle}
             onLogout={handleLogout}
             onBackToPublic={onBackToPublic}
+            onNavigateToDatabase={() => setActiveTab('database')}
           />
 
           {/* Active Tab Screen */}
@@ -105,12 +112,14 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPublic }) => {
             {activeTab === 'dashboard' && (
               <AdminDashboardView
                 onViewAllUpdates={() => setActiveTab('activities')}
+                onNavigateToDatabase={() => setActiveTab('database')}
               />
             )}
             {activeTab === 'people' && <AdminPeopleView />}
             {activeTab === 'companies' && <AdminCompaniesView />}
             {activeTab === 'batches' && <AdminBatchesView />}
             {activeTab === 'activities' && <AdminActivitiesView />}
+            {activeTab === 'database' && <AdminSupabaseView />}
           </main>
         </div>
       </div>

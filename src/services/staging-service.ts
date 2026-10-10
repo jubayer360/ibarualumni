@@ -1,5 +1,6 @@
 import { RAW_BB6_SEED_DATA, RawSeedRow } from '../data/raw-seed-bb6';
 import { BatchMemberStaging, BatchMember, DuplicateType } from '../types/database.types';
+import { normalizePhoneNumber } from '../lib/phone-utils';
 
 // In-memory persistent state for staging & review pipeline
 class StagingService {
@@ -242,6 +243,200 @@ class StagingService {
   public findMemberByStudentId(studentId: string): BatchMember | undefined {
     return this.canonicalBatchMembers.find(m => m.student_id.trim() === studentId.trim());
   }
+
+  /**
+   * Super Admin can import student IDs and inspect import errors and duplicates.
+   */
+  public importStudentIds(
+    rawText: string,
+    defaultBatchCode: string = 'BB6',
+    adminActor: string = 'Super Admin'
+  ): StudentIdImportReport {
+    const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const errors: Array<{ row: number; rawText: string; studentId?: string; error: string }> = [];
+    const duplicates: Array<{ studentId: string; type: DuplicateType; message: string }> = [];
+    const validRows: RawSeedRow[] = [];
+
+    // Skip header row if present
+    const startIndex = (lines[0] && (lines[0].toLowerCase().includes('student_id') || lines[0].toLowerCase().includes('student id'))) ? 1 : 0;
+
+    for (let i = startIndex; i < lines.length; i++) {
+      const line = lines[i];
+      const rowNum = i + 1;
+      // Split by comma, tab, or pipe
+      const cols = line.split(/[,\t|]/).map(c => c.trim().replace(/^["']|["']$/g, ''));
+
+      if (cols.length < 2) {
+        errors.push({
+          row: rowNum,
+          rawText: line,
+          error: 'Insufficient columns: Requires at least Student ID and Name (format: StudentID, Name, Email, Phone, BatchCode).'
+        });
+        continue;
+      }
+
+      const rawStudentId = cols[0];
+      const rawName = cols[1];
+      const rawEmail = cols[2] || '';
+      const rawPhone = cols[3] || '';
+      const batchCode = cols[4] || defaultBatchCode;
+
+      // 1. Validate Student ID
+      if (!/^\d{7,12}$/.test(rawStudentId)) {
+        errors.push({
+          row: rowNum,
+          rawText: line,
+          studentId: rawStudentId,
+          error: `Invalid Student ID "${rawStudentId}". Must be 7 to 12 numeric digits (e.g., 2113285102).`
+        });
+        continue;
+      }
+
+      // 2. Validate Name
+      if (!rawName || rawName.length < 2) {
+        errors.push({
+          row: rowNum,
+          rawText: line,
+          studentId: rawStudentId,
+          error: 'Official name is required (minimum 2 characters).'
+        });
+        continue;
+      }
+
+      // 3. Validate Email format if provided
+      if (rawEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
+        errors.push({
+          row: rowNum,
+          rawText: line,
+          studentId: rawStudentId,
+          error: `Invalid institutional email format "${rawEmail}".`
+        });
+        continue;
+      }
+
+      // 4. Normalize Phone if provided
+      let cleanPhone = rawPhone;
+      if (rawPhone) {
+        const pRes = normalizePhoneNumber(rawPhone);
+        if (pRes.isValid) {
+          cleanPhone = pRes.normalized;
+        } else {
+          // Warning/error if phone is visibly corrupted
+          if (rawPhone.length > 5 && !rawPhone.includes('N/A')) {
+            errors.push({
+              row: rowNum,
+              rawText: line,
+              studentId: rawStudentId,
+              error: `Invalid phone number format "${rawPhone}". Expected Bangladesh mobile number (e.g. 017XXXXXXXX).`
+            });
+            continue;
+          }
+        }
+      }
+
+      validRows.push({
+        batch_code: batchCode,
+        student_id: rawStudentId,
+        name: rawName,
+        email: rawEmail || `student.${rawStudentId}@iba.edu.bd`,
+        phone: cleanPhone || '01700000000'
+      });
+    }
+
+    // Process valid rows against existing staging database for duplicates
+    let addedCount = 0;
+    for (const row of validRows) {
+      const existing = this.stagingRecords.filter(r => r.student_id === row.student_id);
+
+      if (existing.length === 0) {
+        // Unique new student record
+        this.stagingRecords.push({
+          id: `staging-${row.student_id}-${Date.now()}`,
+          batch_code: row.batch_code,
+          student_id: row.student_id,
+          raw_name: row.name,
+          raw_email: row.email,
+          raw_phone: row.phone,
+          row_hash: this.computeHash(row),
+          is_duplicate: false,
+          duplicate_type: 'none',
+          resolved: true,
+          resolution_notes: `Imported by ${adminActor}`,
+          created_at: new Date().toISOString()
+        });
+        addedCount++;
+      } else {
+        // Duplicate detected: Analyze type
+        const existingEmails = new Set(existing.map(r => r.raw_email.toLowerCase().trim()));
+        const existingNames = new Set(existing.map(r => r.raw_name.toLowerCase().trim()));
+
+        let dType: DuplicateType = 'exact_duplicate';
+        let dMsg = '';
+
+        if (!existingEmails.has(row.email.toLowerCase().trim())) {
+          dType = 'conflicting_contact';
+          dMsg = `Conflicting contact email: "${row.email}" vs existing "${Array.from(existingEmails).join(', ')}"`;
+        } else if (!existingNames.has(row.name.toLowerCase().trim())) {
+          dType = 'name_discrepancy';
+          dMsg = `Name discrepancy: "${row.name}" vs existing "${Array.from(existingNames).join(', ')}"`;
+        } else {
+          dType = 'exact_duplicate';
+          dMsg = `Exact duplicate of existing record for Student ID ${row.student_id}`;
+        }
+
+        duplicates.push({
+          studentId: row.student_id,
+          type: dType,
+          message: dMsg
+        });
+
+        // Add to staging as flagged duplicate row
+        this.stagingRecords.push({
+          id: `staging-${row.student_id}-${Date.now()}`,
+          batch_code: row.batch_code,
+          student_id: row.student_id,
+          raw_name: row.name,
+          raw_email: row.email,
+          raw_phone: row.phone,
+          row_hash: this.computeHash(row),
+          is_duplicate: true,
+          duplicate_type: dType,
+          resolved: false,
+          resolution_notes: `Import flag: ${dMsg}`,
+          created_at: new Date().toISOString()
+        });
+      }
+    }
+
+    this.refreshCanonicalMembers();
+
+    return {
+      totalRowsParsed: lines.length - startIndex,
+      validRowsAdded: addedCount,
+      errorCount: errors.length,
+      duplicateCount: duplicates.length,
+      errors,
+      duplicates
+    };
+  }
+}
+
+export interface StudentIdImportReport {
+  totalRowsParsed: number;
+  validRowsAdded: number;
+  errorCount: number;
+  duplicateCount: number;
+  errors: Array<{
+    row: number;
+    rawText: string;
+    studentId?: string;
+    error: string;
+  }>;
+  duplicates: Array<{
+    studentId: string;
+    type: DuplicateType;
+    message: string;
+  }>;
 }
 
 export const stagingService = new StagingService();

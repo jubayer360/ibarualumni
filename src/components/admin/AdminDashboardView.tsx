@@ -5,14 +5,17 @@ import { ReviewUpdatePanel } from './ReviewUpdatePanel';
 import { profileUpdateService, ProfileUpdateRecord } from '../../services/profile-update-service';
 import { profileService } from '../../services/profile-service';
 import { organizationService } from '../../services/organization-service';
-import { CheckCircle2, AlertCircle } from 'lucide-react';
+import { supabaseDataService } from '../../services/supabase-data-service';
+import { CheckCircle2, AlertCircle, Database, AlertTriangle, ArrowRight } from 'lucide-react';
 
 interface AdminDashboardViewProps {
   onViewAllUpdates?: () => void;
+  onNavigateToDatabase?: () => void;
 }
 
 export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
-  onViewAllUpdates
+  onViewAllUpdates,
+  onNavigateToDatabase
 }) => {
   const [updates, setUpdates] = useState<ProfileUpdateRecord[]>(() => 
     profileUpdateService.getPendingUpdates()
@@ -93,6 +96,36 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           <span>{notification.message}</span>
         </div>
       )}
+
+      {/* Supabase Status Banner */}
+      <div className="p-4 rounded-xl bg-gradient-to-r from-blue-950/40 via-indigo-950/30 to-blue-950/40 border border-blue-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded-lg bg-blue-600/20 border border-blue-500/30 flex items-center justify-center flex-shrink-0 text-blue-400">
+            <Database className="w-4 h-4" />
+          </div>
+          <div>
+            <div className="font-semibold text-white flex items-center gap-2">
+              <span>Supabase Database Hub</span>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                Action Available
+              </span>
+            </div>
+            <p className="text-slate-400 text-[11px] mt-0.5">
+              Run live database diagnostics, review PostgreSQL permissions (42501), or sync local records to Supabase.
+            </p>
+          </div>
+        </div>
+
+        {onNavigateToDatabase && (
+          <button
+            onClick={onNavigateToDatabase}
+            className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium flex items-center gap-1.5 transition-all cursor-pointer self-start sm:self-auto text-xs flex-shrink-0 shadow-md shadow-blue-600/20"
+          >
+            <span>Open Database Hub</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </div>
 
       {/* 1. Summary Cards Strip (4 Metrics) */}
       <AdminStats
