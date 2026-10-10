@@ -1,0 +1,10 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+# Local env files, including .env.local (Supabase URL and publishable key).
+.env*
+!.env.example
+.env.local

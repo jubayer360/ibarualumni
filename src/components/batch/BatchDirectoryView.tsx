@@ -1,0 +1,139 @@
+import React from 'react';
+import { GraduationCap, Users, ArrowRight, UserCheck } from 'lucide-react';
+import { BatchProfilePage } from './BatchProfilePage';
+import { batchService } from '../../services/batch-service';
+import { profileService } from '../../services/profile-service';
+import { useLiveRecords } from '../../hooks/useLiveRecords';
+
+interface BatchDirectoryViewProps {
+  selectedCode?: string;
+  onSelectBatch: (code: string) => void;
+  onSelectProfile: (slug: string) => void;
+  onSelectCompany: (slug: string) => void;
+  onNavigateToClaim: () => void;
+}
+
+export const BatchDirectoryView: React.FC<BatchDirectoryViewProps> = ({
+  selectedCode,
+  onSelectBatch,
+  onSelectProfile,
+  onSelectCompany
+}) => {
+  useLiveRecords();
+  const batches = batchService.getAllBatches();
+  const peopleCount = batches.reduce(
+    (total, batch) => total + profileService.getFullRecordsByBatch(batch.id).length,
+    0
+  );
+
+  if (selectedCode) {
+    return (
+      <BatchProfilePage
+        batchCode={selectedCode}
+        onBack={() => onSelectBatch('')}
+        onSelectCompany={onSelectCompany}
+        onSelectProfile={onSelectProfile}
+      />
+    );
+  }
+
+  return (
+    <div className="w-full max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 animate-in fade-in duration-200">
+      <div className="mb-6">
+        <span className="text-[11px] font-mono font-bold tracking-[0.25em] text-[#38BDF8] uppercase mb-1.5 block">
+          BATCHES
+        </span>
+        <h1 className="text-4xl sm:text-5xl font-black text-white tracking-tight mb-2">
+          BBA Batches
+        </h1>
+        <p className="text-base sm:text-lg text-slate-200 font-medium mb-1">
+          Every cohort. One IBA network.
+        </p>
+        <p className="text-xs sm:text-sm text-slate-400 font-normal max-w-3xl leading-relaxed">
+          Batches are cohorts in the alumni directory. A person’s studies or work are recorded on their profile, not as a label on the batch.
+        </p>
+      </div>
+
+      <div className="bg-[#070D1F]/80 border border-blue-500/20 rounded-2xl p-4 sm:p-5 mb-6 backdrop-blur-md">
+        <div className="grid grid-cols-2 divide-x divide-slate-800/80">
+          <div className="flex items-center gap-3.5 px-2 sm:px-4">
+            <div className="w-11 h-11 rounded-full bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-[#38BDF8]">
+              <GraduationCap className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="text-2xl sm:text-3xl font-extrabold text-white font-mono">{batches.length}</div>
+              <div className="text-xs text-slate-400">Batches</div>
+            </div>
+          </div>
+          <div className="flex items-center gap-3.5 px-2 sm:px-4">
+            <div className="w-11 h-11 rounded-full bg-amber-600/20 border border-amber-500/30 flex items-center justify-center text-amber-400">
+              <UserCheck className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="text-2xl sm:text-3xl font-extrabold text-white font-mono">{peopleCount}</div>
+              <div className="text-xs text-slate-400">People listed</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-[#050A18]/70 border border-blue-500/15 rounded-2xl p-5 sm:p-6 mb-6">
+        <div className="flex items-center justify-between gap-4 mb-4">
+          <div>
+            <h2 className="text-base sm:text-lg font-bold text-white">All batches</h2>
+            <p className="text-xs text-slate-400">Open a cohort to see the people listed in it.</p>
+          </div>
+          <span className="text-xs font-mono text-slate-400">{batches.length} batches</span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+          {batches.map((batch) => {
+            const count = profileService.getFullRecordsByBatch(batch.id).length;
+            const yearLabel = batch.graduation_year
+              ? `Class of ${batch.graduation_year}`
+              : batch.admission_year
+                ? `Intake ${batch.admission_year}`
+                : batch.code;
+            return (
+              <button
+                key={batch.id}
+                type="button"
+                onClick={() => onSelectBatch(batch.code)}
+                className="bg-[#070D1F]/90 border border-blue-500/20 rounded-xl p-4 text-left hover:border-blue-500/50 cursor-pointer"
+              >
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <h3 className="font-bold text-slate-100">{batch.name}</h3>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono text-slate-300 border border-slate-700">{yearLabel}</span>
+                </div>
+                <div className="flex items-center gap-2 text-slate-300">
+                  <Users className="w-3.5 h-3.5 text-blue-300" />
+                  <span className="text-sm font-mono">{count}</span>
+                  <span className="text-[11px] text-slate-400">people</span>
+                </div>
+                {batch.description && (
+                  <p className="text-[11px] text-slate-400 mt-3 line-clamp-2">{batch.description}</p>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="bg-[#070D1F]/90 border border-blue-500/20 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div>
+          <h3 className="text-base sm:text-lg font-bold text-white">Explore alumni by batch</h3>
+          <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
+            Discover where people from each cohort are working.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0066FF] hover:bg-blue-600 text-white text-xs sm:text-sm font-semibold cursor-pointer"
+        >
+          <span>Back to batches</span>
+          <ArrowRight className="w-4 h-4" />
+        </button>
+      </div>
+    </div>
+  );
+};

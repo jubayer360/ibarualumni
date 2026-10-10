@@ -1,0 +1,4 @@
+-- Retired.
+-- Do not apply this file and do not edit it as a second copy of the policies.
+-- Canonical database changes are supabase/migrations/003_sql_alignment.sql.
+-- supabase/schema.sql is the clean-install snapshot of that same result.
