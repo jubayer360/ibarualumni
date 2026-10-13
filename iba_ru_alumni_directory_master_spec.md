@@ -79,8 +79,9 @@ mockup.
 -   Admins may delete a pending submission from its Details workflow.
     They may also delete a company, sector, or job role through the
     directory admin functions when nothing still depends on that row.
-    They cannot arbitrarily delete profiles, audit events, or student ID
-    records.
+    They cannot arbitrarily delete profiles, audit events, or claimed
+    student ID records. Super Admin may delete an unclaimed roster
+    student through `delete_registry_student`.
 -   Super Admin is the only role that can grant Admin/Super Admin roles,
     manage batch master data, import student IDs, and reset student ID
     claims.
@@ -88,9 +89,11 @@ mockup.
 
 ## 0.3 Current system
 
-This section records the database behavior after the 2026-10-10 SQL alignment. `supabase/migrations/003_sql_alignment.sql` is the alignment change. Later same-day migrations `004` through `008` adjust public directory reads, instant catalog writes, logo storage, and sector/role deletion. `supabase/schema.sql` is the clean-install snapshot of that result. `supabase/governance.sql` is retired and is not a second copy.
+This section records the database behavior after the 2026-10-10 SQL alignment. `supabase/migrations/003_sql_alignment.sql` is the alignment change. Later same-day migrations `004` through `010` adjust public directory reads, instant catalog writes, logo storage, sector/role deletion, unclaimed-student removal, and the activity log. `supabase/schema.sql` is the clean-install snapshot of that result. `supabase/governance.sql` is retired and is not a second copy.
 
--   The publishable key can read published directory rows: active companies, industries, batches, and published profile, employment, education, activity, and social-link rows. Contact columns, student IDs, and admin tables stay hidden from anonymous clients. Writes still require a signed-in Admin or Super Admin.
+-   The publishable key can read published directory rows: active academic programs, companies, industries, batches, and published profile, employment, education, activity, and social-link rows. The readable profile columns are the public allowlist in migration `004_restore_public_directory_read.sql`. Contact columns, student IDs, `job_roles`, and admin tables stay hidden from anonymous clients. `job_roles` is readable only after an Admin or Super Admin Supabase session exists. Writes still require that signed-in session.
+-   `009_batch_students.sql` adds `delete_registry_student`. Super Admin only. An unclaimed registry row can be deleted. A claimed student must be reset first. Claim-event rows for that unclaimed student are removed with the registry row so the restrict foreign key does not block the delete. The function does not delete profiles, audit logs, or claimed students.
+-   `010_activity_log.sql` is the activity log in section 4.14.
 -   Ordinary users receive an allowlist of public profile columns. `contact_email`, `phone_local`, and student ID are not granted on `alumni_profiles`. Opted-in contact values are exposed only through `directory_shared_contacts`, and only when `share_contact_email` or `share_phone` is true on a published profile. Admins read private fields through `admin_read_profile`.
 -   Phone numbers are stored as Bangladesh local `01XXXXXXXXX`. `+880` input is converted at the boundary. Other international numbers are rejected.
 -   `claim_student_id` uses the signed-in user's confirmed auth email. It does not trust a client-supplied email. If the registry has no seed or secondary email, the claim returns `manual_verification_required` and does not claim the SID. A successful claim creates the profile as `pending_review`, links the account, and opens a `new_profile` submission with source `student_onboarding`. It does not set `published_by` or `published_at`.
@@ -111,7 +114,7 @@ These decisions supersede earlier notes that sample companies stay seeded, that 
 -   Creating, editing, or deleting a company, sector, or role uploads immediately. The admin Database screen no longer has a "Push Datasets to Supabase" button, and `syncAllDataToSupabase` is removed.
 -   The company list shown in the app is the Supabase `companies` table. The old local sample catalog (`INITIAL_ORGANIZATIONS` and the `iba_ru_organizations_v2` browser cache) is not merged into the directory. Company counts, the homepage marquee, and the companies page use that live list.
 -   The ten sample employers that were seeded with ids `44444444-4444-4444-4444-000000000001` through `...0010` were removed from the live database by `006_company_logos_and_remove_seed_companies.sql`. `supabase/seed.sql` no longer inserts companies.
--   A company logo is an image file in the public Storage bucket `company-logos`. `companies.logo_path` stores the object name, such as `ubl.png`, not a base64 data URL. Admins can insert, update, and delete objects in that bucket. Anonymous and signed-in users can read them. The public URL is `storage/v1/object/public/company-logos/<object>`.
+-   A company logo is an image file in the public Storage bucket `company-logos`. `companies.logo_path` stores the object name, such as `ubl.png`, not a base64 data URL. The app loads a logo only from the public object URL `storage/v1/object/public/company-logos/<object>`, built from that stored path. The bucket stays public so a known URL loads without a session. Anonymous clients have no SELECT policy on `storage.objects` for this bucket, so they cannot list every object. A public image load does not need that policy. Admin and Super Admin do have a SELECT policy, `Admins read company logos`, because Storage upload returns the inserted row and Postgres rejects the insert when the new row is not visible. They can also insert, update, and delete objects. The public client does not call Storage list on `company-logos`. `011_drop_company_logo_list_policy.sql` drops the old public SELECT policy `Public read company logos`. `012_admin_company_logo_read.sql` adds the admin SELECT. `006` and `schema.sql` keep that same split.
 -   Admin **Sectors & Roles** manages `industries` (shown as sectors) and `job_roles`. Add and edit set name, slug, description, and `is_active`, then call the save functions above.
 -   Delete is available on that same screen. Deleting a sector clears `companies.industry_id` for companies that used it, and is refused while a reference suggestion still points at the sector. Deleting a role is refused while an employment record or a reference suggestion still points at the role. Profiles, audit rows, and student ID records stay undeletable from this screen.
 
@@ -122,6 +125,36 @@ These decisions supersede any company-page mock that treats the directory as a s
 -   A company page is a directory record. It shows the company name, logo, sector, location, website, description, and the alumni who work there. It does not offer Follow, Following, or any other social subscription.
 -   The logo tile shows only the logo image, scaled to the tile. If the image file itself contains a wordmark, that wordmark stays because it is part of the asset. Do not add a second company-name label inside or under the tile. The page heading is the company name. A missing logo uses the placeholder initial, still without a name caption in the tile.
 -   The admin dashboard **Pending Updates** list is not seeded. `INITIAL_PROFILE_UPDATES` is removed. The list starts empty and shows "No pending profile updates at this time." A row appears only after someone submits a real profile update for review.
+
+## 0.6 Directory presentation and access, 2026-10-10
+
+These decisions supersede earlier notes that anonymous visitors see no directory data, that a batch is labeled a current batch, or that student ID records can never be removed.
+
+-   The site renders the approved directory with the publishable key and no visitor login. That does not publish contact email, phone, student ID, or admin tables. Unpublished profiles stay hidden.
+-   The project URL and publishable key ship in `src/lib/supabase.ts` so a fresh clone connects. `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` override them. The database URL stays in gitignored `.env.db`. The service-role key is never placed in frontend source or a `VITE_` variable. Retired browser keys `iba_supabase_url` and `iba_supabase_anon_key` are cleared and are not a credential store.
+-   The Super Admin account email is `jubayerahmad.c@gmail.com`. Do not invent or display an `@iba-ru.ac.bd` address. That domain is not a mailbox for this project.
+-   The homepage marquee title is "IBA ALUMNI WORK AT". It lists at most 15 live companies, ranked by how many alumni work there, then by name. The scroll starts at the center and loops, so the company with the fewest alumni in that list is followed by the company with the most. The marquee shows the logo and the company name.
+-   `companies.headquarters` is one "City, Country" string. Saving a company does not append the country again when it is already present.
+-   Super Admin batch management can create and edit a cohort, open its roster, add one student ID, upload a list of student IDs into that batch, and delete an unclaimed student. The only roster field is the student ID. Name, email, and phone stay empty until that student signs up. The upload uses `preview_student_id_import` and then `commit_student_id_import` for that batch. There is no separate hard-delete of a batch from this screen.
+-   The Student IDs screen adds the same ID-only rows. Target Batch Code is a dropdown of existing batches. It is not a free-text code.
+
+## 0.7 Public accounts, roster signup, and achievements, 2026-10-13
+
+These decisions supersede the public email-code claim for students and alumni. `claim_student_id` remains the authenticated staff claim path. The public site uses the functions in `supabase/migrations/013_phone_login.sql` and `supabase/migrations/014_roster_signup_achievements.sql`.
+
+-   A Super Admin roster upload creates the `student_id_registry` row. That row is a batch student with blank account fields. It is not an account yet.
+-   Sign up asks for the student ID first. `lookup_student_roll` only reads. It does not write, and it does not count an attempt. The ID must be digits. Letters are stripped in the sign-up and log-in fields and rejected by the database. When the ID is not on the roster, the page says: "This student ID is not found. Send an Email to hi@jubayer.pro, attaching your student id, admit card and HSC registration number." The same sentence is shown if registration itself returns `not_found`.
+-   The form opens only when that ID is on the roster, enabled, and `claimed_profile_id` is null. The batch shown is the roster batch. The Super Admin does not enter a name. The student types their own name on the sign-up form.
+-   Finishing sign up calls `register_student_account`. That creates the profile, stores the phone used to log in, and sets `claim_status` to `claimed` with `claimed_profile_id`. A roll is used only when that account exists. A second sign-up for the same ID returns `already_used`.
+-   Log in is `login_student_account`: student ID plus that phone. There is no email code. Edit Profile is shown only after that session exists and saves through `save_student_profile`.
+-   Alumni is a hosted form, not an emailed link. `submit_alumni_profile` stores a pending profile. The visitor does not receive a sign-in.
+-   Profiles from either path stay `pending_review` until an admin approves them. Batch name and graduation year are stored. The form does not ask for a graduated or current status.
+-   Experience accepts full-time, part-time, internship, contract, and founder for students and alumni.
+-   Achievements are rows on `achievements` with `kind` of `campus_ambassador` or `competition`. A known campus company locks the title: Grameenphone Campus Lead, Unilever SPARKS, Banglalink Aspire, Robi CampGem, BAT Xceed, bKash b-ACE, Reckitt ASCEND, Coca-Cola CCI CA, Marico IGNITE, Arla Foods Arla Stellar, Dabur Campus Star, Nestlé YOUth Influencer, Lotto Lotto Campus Icon. A company the person adds keeps an editable title. A competition stores event name, position (Champion, 1st Runner-up, 2nd Runner-up, Finalist, Semi-Finalist), organizer, year, and optional details.
+-   `lookup_student_roll`, `register_student_account`, `login_student_account`, `save_student_profile`, and `submit_alumni_profile` are granted to `anon`. Anonymous clients do not get direct write access to `student_id_registry`, `alumni_profiles`, or `achievements`. Those writes happen inside the security-definer functions. Checked on the live database on 2026-10-13: a second lookup stays `available`, a letter ID is `not_found`, signup sets `claimed` and links the profile, login with that phone succeeds, and a known campus company stores its fixed title.
+-   `supabase/schema.sql` includes the same profile columns, achievement columns, functions, and grants, so a clean install matches the live database. The versioned changes remain `013_phone_login.sql`, `014_roster_signup_achievements.sql`, `015_student_id_only_roster.sql`, and `016_company_requests_admin_edit.sql`. `015` accepts a roster row with a student ID and a batch, and stores a null name until sign-up.
+-   Experience uses the same company search as achievements, including `Add '{typed name}'` when the name is not already listed. Inserting that name, in experience or in a campus-ambassador achievement, creates one pending company request and an audit entry `COMPANY_DATA_REQUESTED` that every admin can read. Repeating the same name does not create a second request.
+-   An admin can list and edit every active profile at any time through `admin_list_profiles`, `admin_profile_payload`, and `admin_save_profile`, including profiles still pending review.
 
 ------------------------------------------------------------------------
 
@@ -149,13 +182,14 @@ These decisions supersede any company-page mock that treats the directory as a s
 15. Custom profile fields with definitions, types, options, and
     validation.
 16. Responsive, accessible interface.
-17. Search-engine privacy: directory/profile data is not public to
-    anonymous visitors.
+17. Published directory fields render without a visitor login. Contact
+    details, student IDs, job roles, and admin data stay hidden from
+    the publishable key.
 18. Database backups/export and operational documentation.
 
 ## 1.2 Not in the first release unless explicitly requested
 
--   Public anonymous profiles.
+-   Showing unpublished or unapproved profiles to anonymous visitors.
 -   Open self-registration that bypasses the student ID or
     invitation/onboarding policy.
 -   Automated scraping of LinkedIn or other sites.
@@ -260,8 +294,7 @@ profile.
   Capability              Super Admin                  Admin               Alumni             Viewer
   -------------------- -------------- ---------------------- -------------------- ------------------
   View approved                   Yes                    Yes                  Yes                Yes
-  directory after                                                                 
-  login                                                                           
+  directory                                                                       
 
   Create a profile                Yes                    Yes                  Yes                Yes
   submission                                                                      
@@ -323,7 +356,10 @@ profile.
 **Important:** Admin's Delete button is narrowly scoped to deleting the
 pending submission currently opened in the Details workflow. This must
 not grant general delete permissions through other pages, API endpoints,
-or direct database access.
+or direct database access. The approved directory is also readable with
+the publishable key before any visitor login, limited to the columns and
+tables in section 0.3. `job_roles` still requires a signed-in Admin or
+Super Admin.
 
 ## 3.2 Role assignment
 
@@ -420,9 +456,11 @@ program names throughout the application.
 -   `created_at`, `updated_at`
 -   Unique `(program_id, batch_number)`
 
-Only Super Admin can create or delete batches. Delete is refused while
-published people still belong to that batch. Do not hard-code batches
-1--11 in business logic. Seed known batches as migration/seed data.
+Only Super Admin can create or edit batches, through `upsert_batch`.
+Do not hard-code batches 1--11 in business logic. Seed known batches as
+migration/seed data. The batch screen can also add student IDs, one at
+a time or one per line, and remove an unclaimed student. A claimed
+student stays until the claim is reset.
 
 A batch is a cohort in the alumni directory. Do not label a batch as a
 "current batch." Student and alumni signup both choose a batch from one
@@ -587,7 +625,10 @@ Requirements: - Company values are canonical and managed by Admin/Super
 Admin through `save_directory_company` and `delete_directory_company`.
 The save happens when the admin form is submitted. - Store approved
 company logos in the public `company-logos` bucket and keep only the
-object path in `logo_path`. -
+object path in `logo_path`. Serve each logo by its public object URL.
+Do not add a SELECT policy that lets anonymous clients list the bucket.
+Admin and Super Admin need a SELECT policy so logo upload can return
+the new object. -
 Normalize names consistently for duplicate detection, but preserve the
 human-readable display name. - Do not silently merge similarly named
 companies. Provide a duplicate review/merge workflow later if needed. -
@@ -1077,9 +1118,9 @@ referential integrity.
 ## 5.1 Student ID CSV workflow
 
 1.  Super Admin opens Student ID Management.
-2.  Upload CSV. Accept a documented header format, for example
-    `student_id,program_slug,batch_number` or an explicitly selected
-    program/batch for the entire file.
+2.  Add student IDs only. One ID per line, or one ID typed on a batch
+    roster. Do not collect a name, email, or phone. Choose the batch from
+    a dropdown of existing batches. Do not type a batch code.
 3.  Parse the file server-side. Reject unsupported file types and
     enforce file-size/row limits.
 4.  Treat every student ID as a string.
@@ -1158,6 +1199,7 @@ Only Super Admin can reset or re-enable a claim.
 -   Active links are unique per profile and per account. Revoked link rows remain.
 -   Re-enable the SID only after confirming the intended correction.
 -   Never "fix" a bad claim by deleting its audit trail.
+-   Deleting an unclaimed roster student is a different operation, `delete_registry_student`. It does not apply to a claimed student and does not replace a claim reset.
 
 ------------------------------------------------------------------------
 
@@ -1282,6 +1324,11 @@ in `job_roles`.
 -   Use randomized storage object names; never trust the user-provided
     path.
 -   Keep storage path in `companies.logo_path`.
+-   The `company-logos` bucket is public. Visitors fetch a logo by the
+    public URL for a known `logo_path`. Grant SELECT on
+    `storage.objects` only to Admin and Super Admin, so an upload can
+    return the new object. Do not grant that SELECT to anonymous
+    clients, and do not list the bucket from the public client.
 -   Delete/replace storage objects safely and audit the change.
 -   Render a consistent placeholder when a logo is missing.
 -   Do not let untrusted users overwrite an existing canonical company's
@@ -1336,8 +1383,11 @@ RLS is mandatory for every table reachable from the browser.
 
 ## 9.1 Core security model
 
--   Anonymous users: can access only the login/onboarding entry points
-    and explicitly public static assets; no alumni directory data.
+-   Anonymous clients: can read the published directory rows and active
+    reference rows listed in section 0.3, and can load a company logo
+    by its known public object URL. They cannot list objects in
+    `company-logos`. They cannot read contact columns, student IDs,
+    `job_roles`, or admin tables, and they cannot write directory data.
 -   Authenticated Viewer/Alumni: can read published directory data,
     subject to field privacy rules; can create submissions; can read
     their own submission status.
@@ -1347,8 +1397,8 @@ RLS is mandatory for every table reachable from the browser.
     entities, and delete a pending submission only through the approval
     workflow.
 -   Super Admin: all Admin capabilities plus role management, batch
-    management, SID imports/claim resets, and permitted administrative
-    operations.
+    management, SID imports, claim resets, deletion of an unclaimed
+    roster student, and permitted administrative operations.
 -   No client can write arbitrary `user_roles`, `audit_logs`, approval
     outcomes, claim status, or published data directly.
 
@@ -1395,6 +1445,7 @@ use a service-role client for every ordinary request.
 -   User uploads an oversized or executable file as a photo/logo.
 -   User attempts path traversal or replaces another user's storage
     object.
+-   Anonymous or non-admin client lists every object in `company-logos`.
 -   User enumerates SIDs or profile IDs.
 -   A pending value appears in directory search before approval.
 -   A revoked profile-account link continues to grant access.
@@ -1419,11 +1470,22 @@ use a service-role client for every ordinary request.
 
 ## 10.2 Company logos
 
--   Use a separate bucket or separate access policy from profile photos.
--   If logos are public, they must be approved brand assets and contain
-    no sensitive content.
+-   Use the public bucket `company-logos`, with access separate from
+    profile photos.
+-   A logo loads from `storage/v1/object/public/company-logos/<object>`
+    using the path stored on the company row. The bucket being public
+    is what makes that URL work.
+-   Do not create a SELECT policy for anonymous clients. That is what
+    lets them list every file. Public object URLs do not need it.
+-   Do create a SELECT policy for Admin and Super Admin. Storage upload
+    returns the inserted row, and Postgres rejects the insert when that
+    row is not selectable.
+-   Keep insert, update, and delete limited to Admin and Super Admin.
+-   Logos must be approved brand assets and contain no sensitive
+    content.
 -   Use placeholders for missing logos.
 -   Ensure upload/replace/delete is authorized and audited.
+-   Do not call Storage list from the client for this bucket.
 
 ------------------------------------------------------------------------
 
@@ -1510,17 +1572,26 @@ changes become public only after approval.
 
 ### Student ID management
 
--   CSV upload, preview, validation summary, commit, error download,
-    search, enable/disable, correction, claim reset.
--   Require reason for reset.
--   Show import history and who uploaded each file.
+-   Add student IDs only. Paste one ID per line, or upload a list with
+    one ID per line. Do not collect a name, email, or phone.
+-   Target Batch Code is a dropdown of existing batches.
+-   Preview, then commit. Show a validation summary. Require a reason
+    for claim reset.
 
 ### Batch management
 
--   Create/edit/deactivate batch.
--   Avoid hard deletion of batches referenced by profiles or SIDs.
--   Display program, batch number, admission/graduation year, and active
-    status.
+-   Create and edit a batch: display name, code such as `BB12`, and
+    optional admission and graduation years.
+-   Avoid hard deletion of batches referenced by profiles or SIDs. This
+    screen does not offer batch deletion.
+-   Open the roster for a batch. Show the student ID and whether that
+    roll has signed up.
+-   Add one student ID, or upload a list with one student ID per line.
+    Do not collect a name, email, or phone on this screen. Preview, then
+    commit through the student ID import functions.
+-   Delete an unclaimed roster student. Refuse the delete while the
+    student is claimed, and tell the Super Admin to reset the claim
+    first.
 
 ### User and role management
 
@@ -1555,8 +1626,8 @@ changes become public only after approval.
 
 ## 13.1 Migrations
 
--   Apply `supabase/migrations` in numeric order. `003_sql_alignment.sql` is the alignment migration.
--   `supabase/schema.sql` is the clean-install snapshot and must match that migration.
+-   Apply `supabase/migrations` in numeric order. `003_sql_alignment.sql` is the alignment migration. `004` through `010` are the later same-day adjustments.
+-   `supabase/schema.sql` is the clean-install snapshot and must match the result of those migrations.
 -   `supabase/governance.sql` is retired. Do not edit it as a second copy of policies or functions.
 -   `supabase/accessgrantor.sql` only drops retired open policies.
 -   Include constraints, indexes, functions, grants, and RLS policies.
@@ -1575,8 +1646,10 @@ Do not seed sample student IDs or other personal records. Keep career status off
     institutions, skills, and batches.
 -   Use `RESTRICT` or equivalent behavior when deletion would destroy
     meaningful history.
--   Never cascade-delete audit events, approval events, student ID claim
-    events, or import history.
+-   Never cascade-delete audit events, approval events, or import
+    history. Claim events for an unclaimed student are removed only by
+    `delete_registry_student`, and only so that delete can succeed.
+    Claim events for a claimed student stay.
 -   Merge/retire canonical entities with an explicit audited operation.
 -   Admin's pending-submission Delete operation is a status change, not
     unrestricted physical deletion.

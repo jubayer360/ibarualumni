@@ -1,11 +1,11 @@
-import React from 'react';
-import { 
-  Landmark, 
-  LayoutDashboard, 
-  Users, 
-  Building2, 
-  GraduationCap, 
-  FileText, 
+import React, { useEffect, useState } from 'react';
+import {
+  Landmark,
+  LayoutDashboard,
+  Users,
+  Building2,
+  GraduationCap,
+  FileText,
   LogOut,
   ArrowLeft,
   Database,
@@ -13,6 +13,8 @@ import {
   Upload,
   Layers
 } from 'lucide-react';
+import { adminProfileService } from '../../services/admin-profile-service';
+import { getSupabase } from '../../lib/supabase';
 
 export type AdminTab = 'dashboard' | 'people' | 'companies' | 'catalog' | 'batches' | 'submissions' | 'roster' | 'activities' | 'database';
 
@@ -29,23 +31,90 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   onLogout,
   onBackToPublic
 }) => {
-  const navItems = [
-    { id: 'dashboard' as AdminTab, label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'people' as AdminTab, label: 'People', icon: Users },
-    { id: 'companies' as AdminTab, label: 'Companies', icon: Building2 },
-    { id: 'catalog' as AdminTab, label: 'Sectors & Roles', icon: Layers },
-    { id: 'batches' as AdminTab, label: 'Batches', icon: GraduationCap },
-    { id: 'submissions' as AdminTab, label: 'Submissions', icon: ClipboardList },
-    { id: 'roster' as AdminTab, label: 'Student IDs', icon: Upload },
-    { id: 'activities' as AdminTab, label: 'Activities', icon: FileText },
-    { id: 'database' as AdminTab, label: 'Database & Supabase', icon: Database }
+  const [submissionCount, setSubmissionCount] = useState(0);
+  const [companyAlertCount, setCompanyAlertCount] = useState(0);
+  const [roleAlertCount, setRoleAlertCount] = useState(0);
+
+  useEffect(() => {
+    // Load pending submissions count
+    adminProfileService.pendingUpdates()
+      .then((rows) => setSubmissionCount(rows.length))
+      .catch(() => {/* silent */});
+
+    // Load custom company requests count
+    adminProfileService.companyRequests()
+      .then((requests) => setCompanyAlertCount(requests.length))
+      .catch(() => {/* silent */});
+
+    // Load custom job titles count from pending submissions
+    const client = getSupabase();
+    if (!client) return;
+    void client
+      .from('staging_submissions')
+      .select('id, submission_data')
+      .eq('status', 'pending')
+      .limit(50)
+      .then(({ data }) => {
+        if (!data) return;
+        const seen = new Set<string>();
+        for (const row of data) {
+          try {
+            const parsed = typeof row.submission_data === 'string'
+              ? JSON.parse(row.submission_data)
+              : row.submission_data;
+            const roles: any[] = parsed?.roles || parsed?.employment_history || [];
+            for (const r of roles) {
+              if (r?.job_title) seen.add(String(r.job_title).toLowerCase().trim());
+            }
+          } catch {
+            // ignore
+          }
+        }
+        setRoleAlertCount(seen.size);
+      });
+  }, []);
+
+  const navItems: Array<{
+    id: AdminTab;
+    label: string;
+    icon: React.ElementType;
+    badge?: number;
+    badgeTone?: string;
+  }> = [
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'people', label: 'People', icon: Users },
+    {
+      id: 'companies',
+      label: 'Companies',
+      icon: Building2,
+      badge: companyAlertCount > 0 ? companyAlertCount : undefined,
+      badgeTone: 'bg-amber-500 text-white',
+    },
+    {
+      id: 'catalog',
+      label: 'Sectors & Roles',
+      icon: Layers,
+      badge: roleAlertCount > 0 ? roleAlertCount : undefined,
+      badgeTone: 'bg-violet-500 text-white',
+    },
+    { id: 'batches', label: 'Batches', icon: GraduationCap },
+    {
+      id: 'submissions',
+      label: 'Submissions',
+      icon: ClipboardList,
+      badge: submissionCount > 0 ? submissionCount : undefined,
+      badgeTone: 'bg-blue-500 text-white',
+    },
+    { id: 'roster', label: 'Student IDs', icon: Upload },
+    { id: 'activities', label: 'Activities', icon: FileText },
+    { id: 'database', label: 'Database & Supabase', icon: Database }
   ];
 
   return (
     <aside className="w-64 bg-[#050A18]/95 border-r border-slate-800/80 flex flex-col justify-between p-5 min-h-screen flex-shrink-0 z-30">
       <div>
         {/* Institutional Brand */}
-        <div 
+        <div
           onClick={onBackToPublic}
           className="flex items-center gap-3 cursor-pointer group mb-8 pl-1 select-none"
           title="Return to Public Alumni Network"
@@ -73,14 +142,25 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
               <button
                 key={item.id}
                 onClick={() => onSelectTab(item.id)}
-                className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                className={`w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                   isActive
                     ? 'bg-[#0066FF] text-white shadow-lg shadow-blue-600/25'
                     : 'text-slate-400 hover:text-white hover:bg-slate-900/60'
                 }`}
               >
-                <Icon className={`w-4 h-4 stroke-[2] ${isActive ? 'text-white' : 'text-slate-400'}`} />
-                <span>{item.label}</span>
+                <span className="flex items-center gap-3 min-w-0">
+                  <Icon className={`w-4 h-4 stroke-[2] flex-shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+                  <span className="truncate">{item.label}</span>
+                </span>
+                {item.badge !== undefined && item.badge > 0 && (
+                  <span
+                    className={`flex-shrink-0 min-w-[18px] h-[18px] rounded-full text-[10px] font-bold flex items-center justify-center px-1 ${
+                      isActive ? 'bg-white/20 text-white' : item.badgeTone || 'bg-blue-500 text-white'
+                    }`}
+                  >
+                    {item.badge > 99 ? '99+' : item.badge}
+                  </span>
+                )}
               </button>
             );
           })}

@@ -92,12 +92,12 @@ export const CustomFieldsManager: React.FC = () => {
               onChange={(e) => setFieldType(e.target.value as CustomFieldType)}
               className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500/50"
             >
-              <option value="text">Text</option>
+              <option value="date">Date</option>
               <option value="select">Dropdown Select</option>
               <option value="multi_select">Multi-Select</option>
-              <option value="boolean">Yes / No (Boolean)</option>
               <option value="number">Numeric</option>
-              <option value="date">Date</option>
+              <option value="text">Text</option>
+              <option value="boolean">Yes / No (Boolean)</option>
             </select>
           </div>
 

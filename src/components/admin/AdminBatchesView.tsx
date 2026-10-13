@@ -3,6 +3,7 @@ import { GraduationCap, Pencil, Plus, Trash2, Upload, X } from 'lucide-react';
 import { supabaseDataService } from '../../services/supabase-data-service';
 import { adminAuthService } from '../../services/admin-auth-service';
 import { CANONICAL_BBA_PROGRAM_ID } from '../../lib/uuid';
+import { parseStudentIdList } from '../../lib/student-id';
 import { Batch } from '../../types/database.types';
 
 interface RosterStudent {
@@ -20,24 +21,10 @@ function batchNumberFromCode(code: string): number | null {
   return Number.isInteger(number) && number > 0 ? number : null;
 }
 
-function parseStudentCsv(text: string): Array<Record<string, string>> {
-  const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  if (lines.length === 0) return [];
-  const delimiter = lines[0].includes('\t') ? '\t' : ',';
-  const first = lines[0].toLowerCase();
-  const hasHeader = first.includes('student');
-  const headers = hasHeader
-    ? lines[0].split(delimiter).map((cell) => cell.trim().toLowerCase().replace(/\s+/g, '_'))
-    : ['student_id', 'official_name', 'email', 'phone', 'batch_code'];
-  return lines.slice(hasHeader ? 1 : 0).map((line) => {
-    const cells = line.split(delimiter).map((cell) => cell.trim().replace(/^"|"$/g, ''));
-    const row: Record<string, string> = {};
-    headers.forEach((header, index) => {
-      row[header] = cells[index] || '';
-    });
-    if (!row.name && row.official_name) row.name = row.official_name;
-    return row;
-  }).filter((row) => row.student_id);
+function claimLabel(status: string): string {
+  if (status === 'claimed') return 'Signed up';
+  if (status === 'disabled') return 'Disabled';
+  return 'Not signed up';
 }
 
 export const AdminBatchesView: React.FC = () => {
@@ -52,6 +39,7 @@ export const AdminBatchesView: React.FC = () => {
   const [code, setCode] = useState('');
   const [admissionYear, setAdmissionYear] = useState('');
   const [graduationYear, setGraduationYear] = useState('');
+  const [studentIdDraft, setStudentIdDraft] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -133,31 +121,62 @@ export const AdminBatchesView: React.FC = () => {
     await loadStudents(batchId);
   };
 
+  const addStudentIds = async (batchId: string, fileName: string, ids: string[]) => {
+    const result = await supabaseDataService.importStudentCsv(
+      fileName,
+      batchId,
+      ids.map((studentId) => ({ student_id: studentId })),
+    );
+    if (!result.ok) {
+      const detail = Array.isArray(result.errors) && result.errors.length
+        ? ` ${result.errors.length} ID${result.errors.length === 1 ? '' : 's'} need a correction.`
+        : '';
+      setError((result.error || 'Could not add those student IDs.') + detail);
+      return false;
+    }
+    const added = result.inserted ?? result.valid ?? 0;
+    setMessage(added === 1 ? '1 student ID added.' : `${added} student IDs added.`);
+    setOpenBatchId(batchId);
+    await loadStudents(batchId);
+    return true;
+  };
+
+  const handleAddStudent = async (event: React.FormEvent, batchId: string) => {
+    event.preventDefault();
+    const studentId = studentIdDraft.replace(/\D/g, '');
+    setError(null);
+    setMessage(null);
+    if (!/^\d{7,12}$/.test(studentId)) {
+      setError('Student ID must be 7 to 12 digits.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const added = await addStudentIds(batchId, `student-id-${studentId}.csv`, [studentId]);
+      if (added) setStudentIdDraft('');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleCsv = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     const batchId = uploadBatchRef.current;
     event.target.value = '';
     if (!file || !batchId) return;
     setError(null);
+    setMessage(null);
     setSaving(true);
     try {
-      const text = await file.text();
-      const rows = parseStudentCsv(text);
-      if (rows.length === 0) {
-        setError('That CSV has no student rows.');
+      const parsed = parseStudentIdList(await file.text());
+      if (parsed.ids.length === 0) {
+        setError(parsed.errors[0]?.error || 'That file has no student IDs. Put one ID on each line.');
         return;
       }
-      const result = await supabaseDataService.importStudentCsv(file.name, batchId, rows);
-      if (!result.ok) {
-        const detail = Array.isArray(result.errors) && result.errors.length
-          ? ` ${result.errors.length} row${result.errors.length === 1 ? '' : 's'} need a correction.`
-          : '';
-        setError((result.error || 'Could not import the CSV.') + detail);
-        return;
+      if (parsed.errors.length > 0) {
+        setError(`${parsed.errors.length} line${parsed.errors.length === 1 ? '' : 's'} skipped. Each line needs one student ID.`);
       }
-      setMessage(`Uploaded ${file.name}. ${result.inserted ?? result.valid ?? 0} students added.`);
-      setOpenBatchId(batchId);
-      await loadStudents(batchId);
+      await addStudentIds(batchId, file.name, parsed.ids);
     } finally {
       setSaving(false);
     }
@@ -168,7 +187,7 @@ export const AdminBatchesView: React.FC = () => {
       <div>
         <h2 className="text-xl font-bold text-white tracking-tight">Batches</h2>
         <p className="text-xs text-slate-400 mt-0.5">
-          Edit a cohort, remove an attached student, or upload a CSV straight into that batch. Columns: student_id, official_name, email, phone.
+          Edit a cohort, then add student IDs to that batch. One ID at a time, or a file with one ID per line. The student fills in their name later.
         </p>
       </div>
 
@@ -224,7 +243,6 @@ export const AdminBatchesView: React.FC = () => {
             <div key={batch.id} className="bg-[#091124] border border-slate-800 rounded-xl p-4 flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-base font-bold text-white">{batch.name}</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono text-slate-300 border border-slate-700">{batch.code}</span>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="text-slate-400 font-mono inline-flex items-center gap-1.5">
@@ -258,7 +276,7 @@ export const AdminBatchesView: React.FC = () => {
                         className="inline-flex items-center gap-1 text-slate-300 hover:text-white cursor-pointer"
                       >
                         <Upload className="w-3.5 h-3.5" />
-                        Upload CSV
+                        Upload IDs
                       </button>
                     </>
                   )}
@@ -267,12 +285,32 @@ export const AdminBatchesView: React.FC = () => {
 
               {open && (
                 <div className="border-t border-slate-800 pt-3 space-y-2">
-                  {roster.length === 0 && <p className="text-xs text-slate-500">No students are attached to this batch yet.</p>}
+                  {isSuperAdmin && (
+                    <form onSubmit={(event) => handleAddStudent(event, batch.id)} className="flex items-center gap-2">
+                      <input
+                        inputMode="numeric"
+                        autoComplete="off"
+                        value={openBatchId === batch.id ? studentIdDraft : ''}
+                        onChange={(event) => setStudentIdDraft(event.target.value.replace(/\D/g, '').slice(0, 12))}
+                        placeholder="Student ID"
+                        className="min-w-0 flex-1 bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono"
+                      />
+                      <button
+                        type="submit"
+                        disabled={saving}
+                        className="shrink-0 inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        Add ID
+                      </button>
+                    </form>
+                  )}
+                  {roster.length === 0 && <p className="text-xs text-slate-500">No student IDs are attached to this batch yet.</p>}
                   {roster.map((student) => (
                     <div key={student.id} className="flex items-center justify-between gap-2 text-xs">
                       <div className="min-w-0">
                         <p className="text-white font-mono">{student.student_id}</p>
-                        <p className="text-slate-400 truncate">{student.official_name || 'No name'}{student.seed_email ? ` · ${student.seed_email}` : ''}</p>
+                        <p className="text-slate-400">{claimLabel(student.claim_status)}</p>
                       </div>
                       {isSuperAdmin && (
                         <button

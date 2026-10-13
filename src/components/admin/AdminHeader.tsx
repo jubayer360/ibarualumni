@@ -72,7 +72,11 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
                 <span>{currentUser?.role === 'super_admin' ? 'Super Administrator' : 'Staff Admin'}</span>
               </div>
               <div className="text-[11px] text-slate-400 truncate mt-0.5 font-mono">
-                {currentUser?.email || 'admin@iba-ru.ac.bd'}
+                {currentUser?.role === 'super_admin'
+                  ? 'jubayerahmad.c@gmail.com'
+                  : currentUser?.email && !currentUser.email.toLowerCase().endsWith('@iba-ru.ac.bd')
+                    ? currentUser.email
+                    : ''}
               </div>
             </div>
 

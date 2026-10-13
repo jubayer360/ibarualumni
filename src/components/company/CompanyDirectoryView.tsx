@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Search
 } from 'lucide-react';
+import { sortByLabel } from '../../lib/sort-alpha';
 import { organizationService } from '../../services/organization-service';
 import { profileService } from '../../services/profile-service';
 import { batchService } from '../../services/batch-service';
@@ -184,9 +185,12 @@ export const CompanyDirectoryView: React.FC<CompanyDirectoryViewProps> = ({
   let accumulatedOffset = 0;
 
   // Filter organizations for switcher
-  const filteredOrgs = allOrganizations.filter(o => 
-    o.name.toLowerCase().includes(companySearchQuery.toLowerCase()) ||
-    o.slug.includes(companySearchQuery.toLowerCase())
+  const filteredOrgs = sortByLabel(
+    allOrganizations.filter(o =>
+      o.name.toLowerCase().includes(companySearchQuery.toLowerCase()) ||
+      o.slug.includes(companySearchQuery.toLowerCase())
+    ),
+    (o) => o.name
   );
 
   return (
@@ -276,11 +280,15 @@ export const CompanyDirectoryView: React.FC<CompanyDirectoryViewProps> = ({
                   <Building2 className="w-3.5 h-3.5 text-slate-400" />
                   <span>{industry?.name ? industry.name.split(' ')[0] : 'FMCG'}</span>
                 </span>
-                <span className="text-slate-600">•</span>
-                <span className="flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                  <span>{org.headquarters_city}, {org.country}</span>
-                </span>
+                {org.country?.trim() && (
+                  <>
+                    <span className="text-slate-600">•</span>
+                    <span className="flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                      <span>{org.country.trim()}</span>
+                    </span>
+                  </>
+                )}
                 {org.website && (
                   <>
                     <span className="text-slate-600">•</span>
@@ -297,10 +305,11 @@ export const CompanyDirectoryView: React.FC<CompanyDirectoryViewProps> = ({
                 )}
               </div>
 
-              {/* Description */}
-              <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed font-normal">
-                {org.description || 'Leading global organization with active alumni presence and leadership from IBA, University of Rajshahi.'}
-              </p>
+              {org.description?.trim() && (
+                <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed font-normal">
+                  {org.description}
+                </p>
+              )}
             </div>
           </div>
 

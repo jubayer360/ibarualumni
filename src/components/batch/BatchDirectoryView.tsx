@@ -92,7 +92,7 @@ export const BatchDirectoryView: React.FC<BatchDirectoryViewProps> = ({
               ? `Class of ${batch.graduation_year}`
               : batch.admission_year
                 ? `Intake ${batch.admission_year}`
-                : batch.code;
+                : '';
             return (
               <button
                 key={batch.id}
@@ -102,7 +102,9 @@ export const BatchDirectoryView: React.FC<BatchDirectoryViewProps> = ({
               >
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <h3 className="font-bold text-slate-100">{batch.name}</h3>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono text-slate-300 border border-slate-700">{yearLabel}</span>
+                  {yearLabel && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-mono text-slate-300 border border-slate-700">{yearLabel}</span>
+                  )}
                 </div>
                 <div className="flex items-center gap-2 text-slate-300">
                   <Users className="w-3.5 h-3.5 text-blue-300" />

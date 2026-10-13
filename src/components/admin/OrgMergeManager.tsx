@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useLiveRecords } from '../../hooks/useLiveRecords';
+import { sortByLabel } from '../../lib/sort-alpha';
 import { organizationService } from '../../services/organization-service';
 import { auditService } from '../../services/audit-service';
 import { Building2, GitMerge, Plus, CheckCircle2, AlertTriangle } from 'lucide-react';
@@ -18,8 +19,8 @@ export const OrgMergeManager: React.FC = () => {
 
   // New Organization Modal State
   const [newOrgName, setNewOrgName] = useState('');
-  const [newOrgIndustryId, setNewOrgIndustryId] = useState('ind-fmcg');
-  const [newOrgCity, setNewOrgCity] = useState('Dhaka');
+  const [newOrgIndustryId, setNewOrgIndustryId] = useState('');
+  const [newOrgCountry, setNewOrgCountry] = useState('Bangladesh');
 
   const industries = organizationService.getAllIndustries();
 
@@ -51,7 +52,7 @@ export const OrgMergeManager: React.FC = () => {
 
   const handleCreateOrg = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newOrgName.trim()) return;
+    if (!newOrgName.trim() || !newOrgIndustryId) return;
 
     const slug = newOrgName.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-');
     const created = organizationService.createOrganization({
@@ -59,8 +60,8 @@ export const OrgMergeManager: React.FC = () => {
       normalized_name: newOrgName.trim().toLowerCase(),
       slug,
       industry_id: newOrgIndustryId,
-      headquarters_city: newOrgCity,
-      country: 'Bangladesh',
+      headquarters_city: '',
+      country: newOrgCountry.trim() || 'Bangladesh',
       is_active: true,
       is_verified: true
     });
@@ -105,7 +106,7 @@ export const OrgMergeManager: React.FC = () => {
               className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500/50"
             >
               <option value="">Select source company...</option>
-              {organizations.map(o => (
+              {sortByLabel(organizations, (o) => o.name).map(o => (
                 <option key={o.id} value={o.id}>
                   {o.name}
                 </option>
@@ -123,7 +124,7 @@ export const OrgMergeManager: React.FC = () => {
               className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500/50"
             >
               <option value="">Select target canonical company...</option>
-              {organizations.map(o => (
+              {sortByLabel(organizations, (o) => o.name).map(o => (
                 <option key={o.id} value={o.id}>
                   {o.name}
                 </option>
@@ -169,25 +170,27 @@ export const OrgMergeManager: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-xs text-slate-400 mb-1">Industry Sector</label>
+            <label className="block text-xs text-slate-400 mb-1">Industry Sector *</label>
             <select
+              required
               value={newOrgIndustryId}
               onChange={(e) => setNewOrgIndustryId(e.target.value)}
               className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500/50"
             >
-              {industries.map(ind => (
+              <option value="" disabled>Select Industry</option>
+              {sortByLabel(industries, (ind) => ind.name).map(ind => (
                 <option key={ind.id} value={ind.id}>{ind.name}</option>
               ))}
             </select>
           </div>
 
           <div>
-            <label className="block text-xs text-slate-400 mb-1">Headquarters City</label>
+            <label className="block text-xs text-slate-400 mb-1">Country</label>
             <input
               type="text"
-              value={newOrgCity}
-              onChange={(e) => setNewOrgCity(e.target.value)}
-              placeholder="e.g. Dhaka"
+              value={newOrgCountry}
+              onChange={(e) => setNewOrgCountry(e.target.value)}
+              placeholder="e.g. Bangladesh"
               className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500/50"
             />
           </div>

@@ -3,8 +3,10 @@ import { useLiveRecords } from '../../hooks/useLiveRecords';
 import { Search, Filter, Building2, Layers, MapPin, ExternalLink, X, Briefcase } from 'lucide-react';
 import { profileService, DirectoryFilterParams } from '../../services/profile-service';
 import { batchService } from '../../services/batch-service';
+import { sortByLabel } from '../../lib/sort-alpha';
 import { organizationService } from '../../services/organization-service';
 import { AlumniProfile } from '../../types/database.types';
+import { useFullDirectory } from '../../lib/directory-access';
 
 interface DirectoryViewProps {
   initialQuery?: string;
@@ -23,6 +25,7 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
   onSelectBatch,
   onSelectCompany
 }) => {
+  const fullDirectory = useFullDirectory();
   const [searchQuery, setSearchQuery] = useState(initialQuery);
   const [selectedBatchId, setSelectedBatchId] = useState<string>(() => {
     if (initialBatchCode) {
@@ -61,7 +64,10 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
   // Unique cities from active profiles for filter dropdown
   const availableCities = useMemo(() => {
     const all = profileService.getAllProfiles();
-    return Array.from(new Set(all.map(p => p.location_city).filter(Boolean))) as string[];
+    return sortByLabel(
+      Array.from(new Set(all.map(p => p.location_city).filter(Boolean))) as string[],
+      (city) => city
+    );
   }, [liveTick]);
 
   const resetFilters = () => {
@@ -130,9 +136,9 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
               className="w-full bg-slate-900/80 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-blue-500/50"
             >
               <option value="">All Batches (BBA 01–11)</option>
-              {batches.map(b => (
+              {sortByLabel(batches, (b) => b.name).map(b => (
                 <option key={b.id} value={b.id}>
-                  {b.name} ({b.code}) — {b.status === 'graduated' ? 'Graduated' : 'Current'}
+                  {b.name}{b.graduation_year ? ` · ${b.graduation_year}` : ''}
                 </option>
               ))}
             </select>
@@ -146,7 +152,7 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
               className="w-full bg-slate-900/80 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-blue-500/50"
             >
               <option value="">All Organizations</option>
-              {organizations.map(org => (
+              {sortByLabel(organizations, (org) => org.name).map(org => (
                 <option key={org.id} value={org.id}>
                   {org.name}
                 </option>
@@ -162,7 +168,7 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
               className="w-full bg-slate-900/80 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-blue-500/50"
             >
               <option value="">All Industries</option>
-              {industries.map(ind => (
+              {sortByLabel(industries, (ind) => ind.name).map(ind => (
                 <option key={ind.id} value={ind.id}>
                   {ind.name}
                 </option>
@@ -221,11 +227,11 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-900/90 border-b border-slate-800 text-slate-400 font-medium uppercase font-mono tracking-wider text-[11px]">
                 <tr>
-                  <th className="py-3 px-4">Alumnus / Display Name</th>
-                  <th className="py-3 px-4">Batch</th>
-                  <th className="py-3 px-4">Current Organization</th>
-                  <th className="py-3 px-4">Role / Designation</th>
-                  <th className="py-3 px-4">Location</th>
+                  <th className="py-3 px-4">Name</th>
+                  {fullDirectory && <th className="py-3 px-4">Batch</th>}
+                  <th className="py-3 px-4">Company</th>
+                  {fullDirectory && <th className="py-3 px-4">Role / Designation</th>}
+                  {fullDirectory && <th className="py-3 px-4">Location</th>}
                   <th className="py-3 px-4 text-right">Profile</th>
                 </tr>
               </thead>
@@ -241,32 +247,38 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
                       {/* Name & Headline */}
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-700 to-indigo-800 flex items-center justify-center font-bold text-xs text-white">
-                            {p.display_name.charAt(0)}
+                          <div className="w-8 h-8 rounded-lg overflow-hidden bg-gradient-to-br from-blue-700 to-indigo-800 flex items-center justify-center font-bold text-xs text-white">
+                            {p.avatar_url ? (
+                              <img src={p.avatar_url} alt="" className="w-full h-full object-cover object-top" loading="lazy" decoding="async" />
+                            ) : p.display_name.charAt(0)}
                           </div>
                           <div>
                             <div className="font-semibold text-slate-100 group-hover:text-blue-300 transition-colors text-sm">
                               {p.display_name}
                             </div>
+                            {fullDirectory && (
                             <div className="text-[11px] text-slate-500 truncate max-w-xs">
                               {p.headline || 'IBA RU Alumnus'}
                             </div>
+                            )}
                           </div>
                         </div>
                       </td>
 
                       {/* Batch Navigation Tag */}
+                      {fullDirectory && (
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
                             if (batch) onSelectBatch(batch.code.toLowerCase());
                           }}
-                          className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-purple-500/15 text-purple-300 border border-purple-500/30 hover:bg-purple-500/25 transition-colors"
+                          className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-purple-500/15 text-purple-300 border border-purple-500/30 hover:bg-purple-500/25 transition-colors"
                         >
                           {batch?.name || 'BBA'}
                         </button>
                       </td>
+                      )}
 
                       {/* Organization */}
                       <td className="py-3.5 px-4">
@@ -289,20 +301,22 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
                         )}
                       </td>
 
-                      {/* Role / Job Title */}
+                      {fullDirectory && (
                       <td className="py-3.5 px-4">
                         <span className="text-slate-300 truncate max-w-[180px] block">
                           {p.current_job_title || '—'}
                         </span>
                       </td>
+                      )}
 
-                      {/* Location */}
+                      {fullDirectory && (
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <span className="text-slate-400 flex items-center gap-1">
                           <MapPin className="w-3 h-3 text-slate-500" />
-                          {p.location_city ? `${p.location_city}, ${p.location_country}` : p.location_country}
+                          {p.location_city ? `${p.location_city}, ${p.location_country || ''}` : (p.location_country || '—')}
                         </span>
                       </td>
+                      )}
 
                       {/* Action */}
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">

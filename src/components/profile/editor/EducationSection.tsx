@@ -11,29 +11,29 @@ interface EducationSectionProps {
 
 export const EducationSection: React.FC<EducationSectionProps> = ({
   education,
-  batchName = 'BBA 04',
-  batchCode = 'BB4',
+  batchName: _batchName = '',
+  batchCode: _batchCode = '',
   onChange
 }) => {
   const [isAdding, setIsAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
-    institution: 'Institute of Business Administration, University of Rajshahi',
-    degree: 'Bachelor of Business Administration (BBA)',
-    field_of_study: 'Marketing & Strategic Management',
-    start_year: 2015,
-    end_year: 2019
+    institution: '',
+    degree: '',
+    field_of_study: '',
+    start_year: '',
+    end_year: ''
   });
 
   const handleStartAdd = () => {
     setEditingId(null);
     setFormData({
       institution: '',
-      degree: 'Master of Business Administration (MBA)',
-      field_of_study: 'Finance & Banking',
-      start_year: 2020,
-      end_year: 2022
+      degree: '',
+      field_of_study: '',
+      start_year: '',
+      end_year: ''
     });
     setIsAdding(true);
   };
@@ -44,8 +44,8 @@ export const EducationSection: React.FC<EducationSectionProps> = ({
       institution: edu.institution,
       degree: edu.degree,
       field_of_study: edu.field_of_study || '',
-      start_year: edu.start_year || 2015,
-      end_year: edu.end_year || 2019
+      start_year: edu.start_year ? String(edu.start_year) : '',
+      end_year: edu.end_year ? String(edu.end_year) : ''
     });
     setIsAdding(true);
   };
@@ -63,7 +63,7 @@ export const EducationSection: React.FC<EducationSectionProps> = ({
             degree: formData.degree.trim(),
             field_of_study: formData.field_of_study.trim() || undefined,
             start_year: Number(formData.start_year),
-            end_year: Number(formData.end_year) || null
+            end_year: formData.end_year ? Number(formData.end_year) : null
           };
         }
         return item;
@@ -77,7 +77,7 @@ export const EducationSection: React.FC<EducationSectionProps> = ({
         degree: formData.degree.trim(),
         field_of_study: formData.field_of_study.trim() || undefined,
         start_year: Number(formData.start_year),
-        end_year: Number(formData.end_year) || null,
+        end_year: formData.end_year ? Number(formData.end_year) : null,
         created_at: new Date().toISOString()
       };
       onChange([...education, newEdu]);
@@ -182,7 +182,7 @@ export const EducationSection: React.FC<EducationSectionProps> = ({
                 <input
                   type="number"
                   value={formData.start_year}
-                  onChange={(e) => setFormData({ ...formData, start_year: Number(e.target.value) })}
+                  onChange={(e) => setFormData({ ...formData, start_year: e.target.value })}
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-purple-500"
                 />
               </div>
@@ -193,7 +193,7 @@ export const EducationSection: React.FC<EducationSectionProps> = ({
                 <input
                   type="number"
                   value={formData.end_year}
-                  onChange={(e) => setFormData({ ...formData, end_year: Number(e.target.value) })}
+                  onChange={(e) => setFormData({ ...formData, end_year: e.target.value })}
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-purple-500"
                 />
               </div>

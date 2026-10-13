@@ -7,12 +7,25 @@
     --accent-glow: rgba(59, 130, 246, 0.15);
   }
 
+  html, body {
+    font-family: Poppins, Arial, sans-serif;
+  }
+
   body {
     background-color: #040711;
     color: #F1F5F9;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     overflow-x: hidden;
   }
+
+  button, input, textarea, select {
+    font-family: inherit;
+  }
+}
+
+.font-mono,
+.font-sans,
+.font-serif {
+  font-family: Poppins, Arial, sans-serif !important;
 }
 
 /* Atmospheric Cosmic Background with Planetary Orbitals (as in reference image) */
@@ -82,16 +95,17 @@
   box-shadow: 0 0 40px -5px rgba(56, 189, 248, 0.35), 0 10px 25px -5px rgba(0, 0, 0, 0.5);
 }
 
-/* Marquee infinite scroll. The track is two equal copies, so moving
-   by half its width repeats seamlessly. The parent padding places the
-   first company at the horizontal center instead of the left edge. */
+/* Shimmer sweep for hero CTA button */
+@keyframes shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+/* Marquee infinite scroll. The track is two equal groups, so moving
+   by half its width repeats seamlessly from the left edge. */
 @keyframes marquee {
   0% { transform: translateX(0); }
   100% { transform: translateX(-50%); }
-}
-
-.marquee-start-center {
-  padding-left: 50%;
 }
 
 .animate-marquee {

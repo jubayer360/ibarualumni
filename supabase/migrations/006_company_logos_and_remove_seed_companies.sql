@@ -1,16 +1,21 @@
 -- Company logos belong in the public company-logos bucket.
+-- A known object URL loads with no session. Anonymous clients have no
+-- SELECT policy, so they cannot list the bucket. Admins have one:
+-- upload uses INSERT ... RETURNING, and Postgres rejects the insert
+-- when the new row is not visible.
 -- The original seed companies were sample rows, not alumni employers.
 -- Safe to re-run.
 
 DROP POLICY IF EXISTS "Public read company logos" ON storage.objects;
+DROP POLICY IF EXISTS "Admins read company logos" ON storage.objects;
 DROP POLICY IF EXISTS "Admins insert company logos" ON storage.objects;
 DROP POLICY IF EXISTS "Admins update company logos" ON storage.objects;
 DROP POLICY IF EXISTS "Admins delete company logos" ON storage.objects;
 
-CREATE POLICY "Public read company logos"
+CREATE POLICY "Admins read company logos"
   ON storage.objects FOR SELECT
-  TO anon, authenticated
-  USING (bucket_id = 'company-logos');
+  TO authenticated
+  USING (bucket_id = 'company-logos' AND public.is_admin_or_super());
 
 CREATE POLICY "Admins insert company logos"
   ON storage.objects FOR INSERT

@@ -2,17 +2,20 @@ import React, { useState } from 'react';
 import { UserCheck, ShieldAlert, CheckCircle2, ArrowRight, Sparkles, KeyRound, Mail, AlertTriangle } from 'lucide-react';
 import { claimService, ClaimVerificationResult } from '../../services/claim-service';
 import { BangladeshGeoDropdown, BangladeshGeoSelection } from '../shared/BangladeshGeoDropdown';
+import { ProfilePhotoField } from '../profile/ProfilePhotoField';
 
 interface ClaimWizardProps {
   initialStudentId?: string;
-  onSuccess: (slug: string) => void;
+  onSuccess: (slug: string, profileId: string) => void;
   onNavigateToSubmit: () => void;
+  onNavigateToLogin: () => void;
 }
 
 export const ClaimWizard: React.FC<ClaimWizardProps> = ({
   initialStudentId = '',
   onSuccess,
-  onNavigateToSubmit
+  onNavigateToSubmit,
+  onNavigateToLogin
 }) => {
   const [step, setStep] = useState<'lookup' | 'otp' | 'complete'>('lookup');
   const [studentId, setStudentId] = useState(initialStudentId);
@@ -20,7 +23,8 @@ export const ClaimWizard: React.FC<ClaimWizardProps> = ({
   const [otpCode, setOtpCode] = useState('123456');
   const [displayName, setDisplayName] = useState('');
   const [phone, setPhone] = useState('');
-  const [photo, setPhoto] = useState<File | null>(null);
+  const [photo, setPhoto] = useState<Blob | null>(null);
+  const [photoPreview, setPhotoPreview] = useState('');
   const [geoData, setGeoData] = useState<BangladeshGeoSelection>({
     division: 'Rajshahi',
     district: 'Rajshahi',
@@ -69,8 +73,8 @@ export const ClaimWizard: React.FC<ClaimWizardProps> = ({
       });
       setLoading(false);
 
-      if (result.success && result.slug) {
-        onSuccess(result.slug);
+      if (result.success && result.slug && result.profileId) {
+        onSuccess(result.slug, result.profileId);
       } else {
         setErrorMessage(result.message);
       }
@@ -83,13 +87,13 @@ export const ClaimWizard: React.FC<ClaimWizardProps> = ({
       <div className="text-center mb-8">
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/25 text-blue-300 text-xs font-medium mb-3">
           <Sparkles className="w-3.5 h-3.5 text-blue-400" />
-          <span>Official Institutional Claim Protocol</span>
+          <span>Student account</span>
         </div>
         <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-          Claim Your Living Profile
+          Sign up
         </h1>
         <p className="text-xs sm:text-sm text-slate-400 mt-1 max-w-md mx-auto">
-        Verify your institutional record. A claim stays private until an Admin approves it.
+          Create your account with your student ID and registered email. An admin still approves the profile before it appears in the directory.
         </p>
       </div>
 
@@ -103,9 +107,11 @@ export const ClaimWizard: React.FC<ClaimWizardProps> = ({
               </label>
               <input
                 type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
                 required
                 value={studentId}
-                onChange={(e) => setStudentId(e.target.value)}
+                onChange={(e) => setStudentId(e.target.value.replace(/\D/g, ''))}
                 placeholder="e.g. 2113285102"
                 className="w-full bg-slate-900/90 border border-slate-800 rounded-lg px-3.5 py-2.5 text-sm text-white font-mono placeholder-slate-600 focus:outline-none focus:border-blue-500/60"
               />
@@ -172,8 +178,15 @@ export const ClaimWizard: React.FC<ClaimWizardProps> = ({
             )}
 
             {verificationResult && verificationResult.status === 'already_claimed' && (
-              <div className="p-4 rounded-xl bg-blue-950/40 border border-blue-500/30 text-blue-200 text-xs">
-                {verificationResult.message}
+              <div className="p-4 rounded-xl bg-blue-950/40 border border-blue-500/30 text-blue-200 text-xs space-y-2">
+                <p>{verificationResult.message}</p>
+                <button
+                  type="button"
+                  onClick={onNavigateToLogin}
+                  className="text-[11px] underline text-blue-300 hover:text-white block"
+                >
+                  Log in →
+                </button>
               </div>
             )}
 
@@ -251,26 +264,20 @@ export const ClaimWizard: React.FC<ClaimWizardProps> = ({
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
-                Formal profile photo
-              </label>
-              <input
-                type="file"
-                required
-                accept="image/jpeg,image/png,image/webp"
-                onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
-                className="w-full text-xs text-slate-300"
-              />
-            </div>
+            <ProfilePhotoField
+              preview={photoPreview}
+              onChange={(next, previewUrl) => {
+                setPhoto(next);
+                setPhotoPreview(previewUrl);
+              }}
+            />
 
-            {/* Geographic Origin Dropdown */}
-            <div className="pt-2 border-t border-slate-800/80">
+            <div>
+              <span className="block text-xs font-semibold text-slate-300 mb-1.5">Home district</span>
               <BangladeshGeoDropdown
                 initialDivision={geoData.division}
                 initialDistrict={geoData.district}
                 initialUpazila={geoData.upazila}
-                initialUnion={geoData.union_name}
                 onChange={setGeoData}
               />
             </div>
@@ -294,7 +301,7 @@ export const ClaimWizard: React.FC<ClaimWizardProps> = ({
                 disabled={loading}
                 className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs shadow-md shadow-blue-600/20 transition-all flex items-center justify-center gap-2"
               >
-                {loading ? 'Submitting claim for review...' : 'Confirm and submit for approval'}
+                {loading ? 'Creating your account...' : 'Create account'}
               </button>
             </div>
           </form>

@@ -8,6 +8,7 @@ import { BatchStats } from './BatchStats';
 import { OrganizationDistribution } from './OrganizationDistribution';
 import { LocationDistribution } from './LocationDistribution';
 import { CompanyLogo } from '../shared/CompanyLogo';
+import { useFullDirectory } from '../../lib/directory-access';
 
 interface BatchProfilePageProps {
   batchCode: string;
@@ -22,6 +23,7 @@ export const BatchProfilePage: React.FC<BatchProfilePageProps> = ({
   onSelectCompany,
   onSelectProfile
 }) => {
+  const fullDirectory = useFullDirectory();
   const liveTick = useLiveRecords();
   const analytics = useMemo(
     () => batchAnalyticsService.getBatchAnalytics(batchCode),
@@ -36,7 +38,7 @@ export const BatchProfilePage: React.FC<BatchProfilePageProps> = ({
         <div className="bg-[#070D1F]/90 border border-slate-800 rounded-2xl p-8 max-w-md mx-auto">
           <h2 className="text-xl font-bold text-white mb-2">Batch Not Found</h2>
           <p className="text-xs text-slate-400 mb-6">
-            The requested batch cohort code "{batchCode}" could not be located in the directory.
+            That batch could not be located in the directory.
           </p>
           <button
             onClick={onBack}
@@ -137,11 +139,19 @@ export const BatchProfilePage: React.FC<BatchProfilePageProps> = ({
                   className="bg-[#091124]/70 border border-slate-800/80 hover:border-blue-500/40 rounded-xl p-3.5 flex items-center justify-between gap-3 group cursor-pointer transition-all hover:bg-[#0B152E]"
                 >
                   <div className="flex items-center gap-3 min-w-0">
+                    {record.profile.avatar_url ? (
                     <img
-                      src={record.profile.avatar_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=200'}
-                      alt={record.profile.display_name}
+                      src={record.profile.avatar_url}
+                      alt=""
                       className="w-10 h-10 rounded-full object-cover border border-slate-700/80 flex-shrink-0"
+                      loading="lazy"
+                      decoding="async"
                     />
+                    ) : (
+                    <div className="w-10 h-10 rounded-full bg-blue-700 text-white text-xs font-semibold flex items-center justify-center flex-shrink-0">
+                      {record.profile.display_name.charAt(0)}
+                    </div>
+                    )}
                     <div className="min-w-0">
                       <div className="text-xs font-semibold text-white group-hover:text-blue-300 transition-colors truncate">
                         {record.profile.display_name}
@@ -149,10 +159,12 @@ export const BatchProfilePage: React.FC<BatchProfilePageProps> = ({
                       <div className="text-[11px] text-slate-400 truncate flex items-center gap-1.5 mt-0.5">
                         <Briefcase className="w-3 h-3 text-slate-500 flex-shrink-0" />
                         <span className="truncate">
-                          {record.profile.current_job_title || 'Alumnus'} • {record.profile.current_organization_name || 'Enterprise'}
+                          {fullDirectory
+                            ? `${record.profile.current_job_title || 'Alumnus'} • ${record.profile.current_organization_name || 'Enterprise'}`
+                            : (record.profile.current_organization_name || 'Company not listed')}
                         </span>
                       </div>
-                      {record.profile.location_city && (
+                      {fullDirectory && record.profile.location_city && (
                         <div className="text-[10px] text-slate-500 truncate flex items-center gap-1 mt-0.5">
                           <MapPin className="w-2.5 h-2.5 text-slate-500 flex-shrink-0" />
                           <span>{record.profile.location_city}, {record.profile.location_country || 'Bangladesh'}</span>

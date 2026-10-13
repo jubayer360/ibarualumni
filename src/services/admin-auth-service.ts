@@ -29,12 +29,38 @@ class AdminAuthService {
     this.restoreSession();
   }
 
+  /** @iba-ru.ac.bd is not a mailbox this project can use. Super Admin keeps the real account email. */
+  private canonicalUser(user: AdminUser): AdminUser {
+    const email = user.email?.trim().toLowerCase() ?? '';
+    const retiredDomain = email.endsWith('@iba-ru.ac.bd');
+    if (user.role === 'super_admin' || retiredDomain) {
+      if (user.role === 'super_admin' || email === 'superadmin@iba-ru.ac.bd' || email === 'admin@iba-ru.ac.bd') {
+        return { ...SUPERADMIN_USER };
+      }
+      return { ...user, email: '' };
+    }
+    return { ...user, email };
+  }
+
+  private persistUser(user: AdminUser, rememberMe: boolean) {
+    const serialized = JSON.stringify(user);
+    if (rememberMe) {
+      localStorage.setItem(this.storageKey, serialized);
+      sessionStorage.removeItem(this.storageKey);
+    } else {
+      sessionStorage.setItem(this.storageKey, serialized);
+      localStorage.removeItem(this.storageKey);
+    }
+  }
+
   private restoreSession() {
     try {
-      const stored = localStorage.getItem(this.storageKey) || sessionStorage.getItem(this.storageKey);
-      if (stored) {
-        this.currentUser = JSON.parse(stored);
-      }
+      const fromLocal = localStorage.getItem(this.storageKey);
+      const stored = fromLocal || sessionStorage.getItem(this.storageKey);
+      if (!stored) return;
+      const user = this.canonicalUser(JSON.parse(stored) as AdminUser);
+      this.currentUser = user;
+      this.persistUser(user, Boolean(fromLocal));
     } catch {
       this.currentUser = null;
     }
@@ -71,7 +97,6 @@ class AdminAuthService {
     const isSuperadminMatch = (
       cleanInput === DEFAULT_SUPERADMIN_KEY.toLowerCase() ||
       cleanInput === SUPERADMIN_USER.email ||
-      cleanInput === 'admin@iba-ru.ac.bd' ||
       cleanInput === 'admin'
     );
 
@@ -81,13 +106,7 @@ class AdminAuthService {
           ...SUPERADMIN_USER
         };
         this.currentUser = user;
-
-        const serialized = JSON.stringify(user);
-        if (rememberMe) {
-          localStorage.setItem(this.storageKey, serialized);
-        } else {
-          sessionStorage.setItem(this.storageKey, serialized);
-        }
+        this.persistUser(user, rememberMe);
 
         await this.ensureSupabaseSession();
         return { success: true, user };
@@ -99,23 +118,18 @@ class AdminAuthService {
       }
     }
 
-    // 2. Staff moderator login fallback with valid password
-    if (cleanPass === DEFAULT_SUPERADMIN_PASSWORD || cleanPass.length >= 6) {
+    // 2. Staff moderator login fallback with valid password.
+    // A real email must be typed in. Do not invent an @iba-ru.ac.bd address.
+    if ((cleanPass === DEFAULT_SUPERADMIN_PASSWORD || cleanPass.length >= 6) && cleanInput.includes('@') && !cleanInput.endsWith('@iba-ru.ac.bd')) {
       const user: AdminUser = {
         id: `usr-admin-${Date.now()}`,
-        email: cleanInput.includes('@') ? cleanInput : `${cleanInput}@iba-ru.ac.bd`,
+        email: cleanInput,
         name: cleanInput.replace(/[@._-]/g, ' ').toUpperCase(),
         role: 'moderator',
         initials: cleanInput.slice(0, 2).toUpperCase()
       };
       this.currentUser = user;
-      
-      const serialized = JSON.stringify(user);
-      if (rememberMe) {
-        localStorage.setItem(this.storageKey, serialized);
-      } else {
-        sessionStorage.setItem(this.storageKey, serialized);
-      }
+      this.persistUser(user, rememberMe);
 
       return { success: true, user };
     }

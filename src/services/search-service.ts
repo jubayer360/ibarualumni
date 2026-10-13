@@ -23,7 +23,8 @@ export interface UnifiedSearchOutput {
 }
 
 class SearchService {
-  public executeSearch(rawQuery: string): UnifiedSearchOutput {
+  public executeSearch(rawQuery: string, options?: { fullDirectory?: boolean }): UnifiedSearchOutput {
+    const fullDirectory = options?.fullDirectory !== false;
     const query = rawQuery.trim().toLowerCase();
     if (!query) {
       return { query: rawQuery, detectedType: 'general', results: [], totalMatches: 0 };
@@ -32,14 +33,17 @@ class SearchService {
     const results: SearchResultItem[] = [];
 
     // 1. Detect Student ID pattern (10-digit numeric e.g. 2113285101)
-    if (/^\d{6,12}$/.test(query)) {
+    if (fullDirectory && /^\d{6,12}$/.test(query)) {
       const seedMember = stagingService.findMemberByStudentId(query);
       if (seedMember) {
+        const batch = batchService.getBatchById(seedMember.batch_id);
         results.push({
           id: seedMember.id,
           type: 'student_id',
           title: seedMember.official_name,
-          subtitle: `Institutional Student ID: ${seedMember.student_id} (Batch BB6)`,
+          subtitle: batch
+            ? `Institutional Student ID: ${seedMember.student_id} · ${batch.name}`
+            : `Institutional Student ID: ${seedMember.student_id}`,
           badge: seedMember.claim_status === 'claimed' ? 'Claimed Profile' : 'Seed Record (Unclaimed)',
           targetUrl: `/claim?studentId=${seedMember.student_id}`,
           score: 100
@@ -59,8 +63,10 @@ class SearchService {
       results.push({
         id: matchedBatch.id,
         type: 'batch',
-        title: `${matchedBatch.name} (${matchedBatch.code})`,
-        subtitle: `${matchedBatch.status.toUpperCase()} • ${matchedBatch.graduation_year ? `Graduation ${matchedBatch.graduation_year}` : `Admission ${matchedBatch.admission_year}`}`,
+        title: matchedBatch.name,
+        subtitle: matchedBatch.graduation_year
+          ? `${matchedBatch.name} · ${matchedBatch.graduation_year}`
+          : matchedBatch.name,
         badge: 'Batch Navigation',
         targetUrl: `/batches/${matchedBatch.code.toLowerCase()}`,
         score: 95
@@ -75,7 +81,9 @@ class SearchService {
         id: matchedOrg.id,
         type: 'organization',
         title: matchedOrg.name,
-        subtitle: `${alumniAtOrg.length} IBA Alumni represented • HQ: ${matchedOrg.headquarters_city}, ${matchedOrg.country}`,
+        subtitle: matchedOrg.country?.trim()
+          ? `${alumniAtOrg.length} IBA Alumni represented • ${matchedOrg.country.trim()}`
+          : `${alumniAtOrg.length} IBA Alumni represented`,
         badge: 'Organization Intelligence',
         targetUrl: `/companies/${matchedOrg.slug}`,
         score: 90
@@ -95,7 +103,9 @@ class SearchService {
         id: p.id,
         type: 'person',
         title: p.display_name,
-        subtitle: `${p.headline || 'Alumnus'} • ${batch?.name || ''}`,
+        subtitle: fullDirectory
+          ? `${p.headline || 'Alumnus'} • ${batch?.name || ''}`
+          : (p.current_organization_name || ''),
         badge: 'Alumni Profile',
         targetUrl: `/alumni/${p.slug}`,
         score: 80
@@ -115,8 +125,10 @@ class SearchService {
           results.push({
             id: p.id,
             type: 'career_role',
-            title: `${p.display_name} — ${p.current_job_title || p.headline}`,
-            subtitle: `${p.current_organization_name || 'Organization'} • ${p.location_city}, ${p.location_country}`,
+            title: fullDirectory ? `${p.display_name} — ${p.current_job_title || p.headline}` : p.display_name,
+            subtitle: fullDirectory
+              ? `${p.current_organization_name || 'Organization'}${p.location_city ? ` • ${p.location_city}` : ''}`
+              : (p.current_organization_name || ''),
             badge: 'Career Role',
             targetUrl: `/alumni/${p.slug}`,
             score: 75
@@ -126,10 +138,10 @@ class SearchService {
     }
 
     // 6. Check Location (e.g. Dhaka, Rajshahi, London)
-    const locationMatches = allProfiles.filter(p => 
+    const locationMatches = fullDirectory ? allProfiles.filter(p => 
       p.location_city?.toLowerCase().includes(query) ||
-      p.location_country.toLowerCase().includes(query)
-    );
+      p.location_country?.toLowerCase().includes(query)
+    ) : [];
 
     if (locationMatches.length > 0 && results.length < 3) {
       results.push({

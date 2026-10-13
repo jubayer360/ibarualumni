@@ -9,7 +9,8 @@ export interface ProfileUpdateRecord {
   person_batch: string;
   person_batch_code: string;
   linkedin_url?: string;
-  update_type: 'New employment' | 'Profile update' | 'Added experience' | 'Updated designation' | 'New company';
+  update_type: 'New employment' | 'Profile update' | 'Added experience' | 'Updated designation' | 'New company' | 'New profile' | 'Alumni submission';
+  current_version?: number;
   submitted_at: string;
   display_date: string;
   status: 'pending' | 'approved' | 'changes_requested' | 'rejected';

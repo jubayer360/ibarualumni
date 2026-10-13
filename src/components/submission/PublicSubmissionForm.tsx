@@ -7,21 +7,25 @@ import { BatchSearchField } from '../shared/BatchSearchField';
 import { emptyRole, RoleDraft, RoleHistoryFields } from './RoleHistoryFields';
 import { BangladeshGeoDropdown, BangladeshGeoSelection } from '../shared/BangladeshGeoDropdown';
 import { normalizePhoneNumber } from '../../lib/phone-utils';
+import { alumniInviteService } from '../../services/alumni-invite-service';
 
 interface PublicSubmissionFormProps {
   onSuccess: () => void;
   onRequestSignIn?: () => void;
   defaultMode?: 'student' | 'alumni';
+  invite?: { token: string; email: string; used: boolean } | null;
 }
 
 export const PublicSubmissionForm: React.FC<PublicSubmissionFormProps> = ({ 
   onSuccess,
   onRequestSignIn,
-  defaultMode = 'student'
+  defaultMode = 'student',
+  invite = null
 }) => {
-  const [formMode, setFormMode] = useState<'student' | 'alumni'>(defaultMode);
+  const lockedAlumni = Boolean(invite);
+  const [formMode, setFormMode] = useState<'student' | 'alumni'>(lockedAlumni ? 'alumni' : defaultMode);
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(invite?.email || '');
   const [phone, setPhone] = useState('');
   const [studentId, setStudentId] = useState('');
   const [batchCode, setBatchCode] = useState('');
@@ -42,7 +46,6 @@ export const PublicSubmissionForm: React.FC<PublicSubmissionFormProps> = ({
   const [bio, setBio] = useState('');
 
   const [submitted, setSubmitted] = useState(false);
-  const signedIn = Boolean(localStorage.getItem('iba_active_profile_id'));
   const batches = batchService.getAllBatches();
   const organizations = organizationService.getAllOrganizations();
 
@@ -60,10 +63,11 @@ export const PublicSubmissionForm: React.FC<PublicSubmissionFormProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!localStorage.getItem('iba_active_profile_id')) return;
 
     const filledRoles = roles.filter((roleItem) => roleItem.organization_name.trim() && roleItem.job_title.trim());
     const currentRole = filledRoles.find((roleItem) => roleItem.is_current) || filledRoles[0];
+
+    if (invite) alumniInviteService.consume(invite.token);
 
     submissionService.submitProfile({
       submitter_name: name,
@@ -98,6 +102,19 @@ export const PublicSubmissionForm: React.FC<PublicSubmissionFormProps> = ({
     setSubmitted(true);
   };
 
+  if (invite?.used) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-16 text-center animate-in fade-in duration-200">
+        <div className="glass-panel p-8 rounded-2xl border border-slate-700">
+          <h2 className="text-xl font-bold text-white mb-2">This link has already been used</h2>
+          <p className="text-xs text-slate-300 leading-relaxed">
+            Ask for a new alumni link if you still need to submit your profile.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   if (submitted) {
     return (
       <div className="max-w-xl mx-auto px-4 py-16 text-center animate-in fade-in duration-200">
@@ -109,32 +126,13 @@ export const PublicSubmissionForm: React.FC<PublicSubmissionFormProps> = ({
             {formMode === 'student' ? 'Student Registration Received' : 'Alumni Submission Received'}
           </h2>
           <p className="text-xs text-slate-300 leading-relaxed mb-6">
-            Thank you, <span className="text-white font-semibold">{name}</span>. Your details and geographic profile have been recorded for administrative verification against official university records.
+            Thank you, <span className="text-white font-semibold">{name}</span>. Your details have been recorded for administrative verification against official university records.
           </p>
           <button
             onClick={onSuccess}
             className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold"
           >
             Return to Directory
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  if (!signedIn) {
-    return (
-      <div className="max-w-xl mx-auto px-4 py-16 text-center animate-in fade-in duration-200">
-        <div className="glass-panel p-8 rounded-2xl border border-blue-500/30">
-          <h2 className="text-xl font-bold text-white mb-2">Sign in to submit alumni data</h2>
-          <p className="text-xs text-slate-300 leading-relaxed mb-6">
-            A Viewer submits alumni data only after signing in. Claim your institutional record to open a session, then return here.
-          </p>
-          <button
-            onClick={onRequestSignIn}
-            className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold"
-          >
-            Claim profile to sign in
           </button>
         </div>
       </div>
@@ -150,15 +148,27 @@ export const PublicSubmissionForm: React.FC<PublicSubmissionFormProps> = ({
           <span>Institutional Registration Portal</span>
         </div>
         <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-          {formMode === 'student' ? 'Student sign up' : 'Alumni submission'}
+          {lockedAlumni ? 'Submit your profile' : 'Submit your details'}
         </h1>
         <p className="text-xs sm:text-sm text-slate-400 mt-1 max-w-md mx-auto">
-          {formMode === 'student'
+          {lockedAlumni
+            ? 'This private link is yours. Fill in your own alumni details for review.'
+            : formMode === 'student'
             ? 'Enrolled undergraduate students can register their living profile and home location into the IBA RU directory.'
             : 'Submit your alumni profile details for administrative verification and publication in the IBA RU directory.'}
         </p>
+        {onRequestSignIn && !lockedAlumni && (
+          <button
+            type="button"
+            onClick={onRequestSignIn}
+            className="mt-3 text-[11px] text-slate-400 hover:text-blue-300 underline underline-offset-2"
+          >
+            Already have an account? Log in
+          </button>
+        )}
 
         {/* Toggle Pills */}
+        {!lockedAlumni && (
         <div className="inline-flex p-1 rounded-xl bg-slate-900/90 border border-slate-800 mt-4">
           <button
             type="button"
@@ -185,6 +195,7 @@ export const PublicSubmissionForm: React.FC<PublicSubmissionFormProps> = ({
             Alumni Submission
           </button>
         </div>
+        )}
       </div>
 
       <div className="glass-panel p-6 sm:p-8 rounded-2xl border border-blue-500/20">
@@ -209,7 +220,15 @@ export const PublicSubmissionForm: React.FC<PublicSubmissionFormProps> = ({
               <label className="block text-xs font-semibold text-slate-300 mb-1">
                 Batch Cohort *
               </label>
-              <BatchSearchField batches={batches} value={batchCode} onChange={setBatchCode} />
+              <BatchSearchField
+                options={batches.map((batch) => ({
+                  value: batch.code,
+                  label: batch.name,
+                  searchText: `${batch.name} ${batch.code}`,
+                }))}
+                value={batchCode}
+                onChange={setBatchCode}
+              />
             </div>
           </div>
 
@@ -222,10 +241,11 @@ export const PublicSubmissionForm: React.FC<PublicSubmissionFormProps> = ({
               <input
                 type="email"
                 required
+                readOnly={lockedAlumni}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="e.g. student@iba.edu.bd"
-                className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500/50"
+                className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500/50 read-only:text-slate-400"
               />
             </div>
 
@@ -238,9 +258,11 @@ export const PublicSubmissionForm: React.FC<PublicSubmissionFormProps> = ({
               </label>
               <input
                 type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
                 required={formMode === 'student'}
                 value={studentId}
-                onChange={(e) => setStudentId(e.target.value)}
+                onChange={(e) => setStudentId(e.target.value.replace(/\D/g, ''))}
                 placeholder="e.g. 2113285102"
                 className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-blue-500/50"
               />
@@ -268,13 +290,12 @@ export const PublicSubmissionForm: React.FC<PublicSubmissionFormProps> = ({
             />
           </div>
 
-          {/* Conditional Bangladesh Geographic Hierarchy: Division -> Zila -> Upazila -> Union */}
-          <div className="pt-2 pb-1 border-t border-slate-800/80">
+          <div className="pt-2 pb-1">
+            <span className="block text-xs font-semibold text-slate-300 mb-1.5">Home district</span>
             <BangladeshGeoDropdown
               initialDivision={geoData.division}
               initialDistrict={geoData.district}
               initialUpazila={geoData.upazila}
-              initialUnion={geoData.union_name}
               onChange={setGeoData}
               required={formMode === 'student'}
             />
@@ -294,12 +315,18 @@ export const PublicSubmissionForm: React.FC<PublicSubmissionFormProps> = ({
                   onChange={(e) => setAcademicStatus(e.target.value)}
                   className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500/50"
                 >
-                  <option value="Undergraduate Student">Undergraduate Student</option>
                   <option value="Final Year / Graduating">Final Year / Graduating</option>
+                  <option value="Undergraduate Student">Undergraduate Student</option>
                 </select>
               </div>
             )}
-            <RoleHistoryFields roles={roles} organizations={organizations} mode={formMode} onChange={setRoles} />
+            <RoleHistoryFields
+              roles={roles}
+              organizations={organizations}
+              mode={formMode}
+              onChange={setRoles}
+              onAdd={() => setRoles((prev) => [emptyRole(formMode), ...prev])}
+            />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-3">
               <div>

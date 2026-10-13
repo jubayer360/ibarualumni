@@ -1,7 +1,10 @@
 import { getCurrentAppRole } from '../lib/access';
+import { publicBatchName } from '../lib/batch-label';
+import { formatHeadquarters, splitHeadquarters } from '../lib/location';
 import { adminAuthService } from './admin-auth-service';
-import { 
-  getSupabase, 
+import {
+  getSupabase,
+  profilePhotoPublicUrl,
   isSupabaseConfigured, 
   getActiveSupabaseUrl,
   runSupabaseDiagnostics,
@@ -123,7 +126,7 @@ export class SupabaseDataService {
         .from('alumni_profiles')
         .select(`
           id, public_slug, full_name, preferred_name, program_id, batch_id,
-          profile_photo_path, bio, division, district, upazila, union_name,
+          profile_photo_path, bio, headline, division, district, upazila, union_name,
           academic_status, career_status, profile_state, publication_status,
           verification_status, source_type, published_at, created_at, updated_at,
           batch:batches(id, batch_number, display_name, admission_year, graduation_year, is_active),
@@ -141,6 +144,9 @@ export class SupabaseDataService {
           ),
           activities:alumni_activities(
             id, profile_id, custom_activity_name, role_title, start_date, end_date, is_current, description
+          ),
+          achievements(
+            id, kind, title, event_name, position, organizer, company_name, year, description
           )
         `)
         .eq('profile_state', 'active')
@@ -181,7 +187,7 @@ export class SupabaseDataService {
         .from('alumni_profiles')
         .select(`
           id, public_slug, full_name, preferred_name, program_id, batch_id,
-          profile_photo_path, bio, division, district, upazila, union_name,
+          profile_photo_path, bio, headline, division, district, upazila, union_name,
           academic_status, career_status, profile_state, publication_status,
           verification_status, source_type, published_at, created_at, updated_at,
           batch:batches(id, batch_number, display_name, admission_year, graduation_year, is_active),
@@ -199,6 +205,9 @@ export class SupabaseDataService {
           ),
           activities:alumni_activities(
             id, profile_id, custom_activity_name, role_title, start_date, end_date, is_current, description
+          ),
+          achievements(
+            id, kind, title, event_name, position, organizer, company_name, year, description
           )
         `)
         .eq('public_slug', slug)
@@ -351,7 +360,7 @@ export class SupabaseDataService {
         id: b.id,
         program_id: b.program_id,
         batch_number: b.batch_number,
-        name: b.display_name,
+        name: publicBatchName(String(b.display_name || '')),
         code: `BB${b.batch_number}`,
         admission_year: b.admission_year,
         graduation_year: b.graduation_year,
@@ -472,23 +481,26 @@ export class SupabaseDataService {
 
       if (!data) return { ok: true, data: [] };
 
-      return { ok: true, data: data.map((c: any) => ({
-        id: c.id,
-        industry_id: c.industry_id,
-        name: c.name,
-        normalized_name: c.normalized_name,
-        slug: c.slug,
-        website: c.website_url,
-        website_url: c.website_url,
-        logo_url: companyLogoPublicUrl(c.logo_path),
-        country: 'Bangladesh',
-        headquarters_city: c.headquarters || 'Dhaka',
-        description: c.description || undefined,
-        is_active: c.is_active,
-        is_verified: true,
-        created_at: c.created_at,
-        updated_at: c.updated_at
-      }))};
+      return { ok: true, data: data.map((c: any) => {
+        const place = splitHeadquarters(c.headquarters);
+        return {
+          id: c.id,
+          industry_id: c.industry_id,
+          name: c.name,
+          normalized_name: c.normalized_name,
+          slug: c.slug,
+          website: c.website_url,
+          website_url: c.website_url,
+          logo_url: companyLogoPublicUrl(c.logo_path),
+          headquarters_city: place.city,
+          country: place.country,
+          description: c.description || undefined,
+          is_active: c.is_active,
+          is_verified: true,
+          created_at: c.created_at,
+          updated_at: c.updated_at
+        };
+      })};
     } catch {
       return { ok: false, data: [] };
     }
@@ -566,9 +578,7 @@ export class SupabaseDataService {
         logo_path: logoPath,
         industry_id: org.industry_id && isValidUUID(org.industry_id) ? org.industry_id : null,
         description: org.description || null,
-        headquarters: org.headquarters_city
-          ? `${org.headquarters_city}${org.country ? `, ${org.country}` : ''}`
-          : (org.country || null),
+        headquarters: formatHeadquarters(org.headquarters_city, org.country) || null,
         is_active: org.is_active ?? true
       };
 
@@ -769,9 +779,9 @@ export class SupabaseDataService {
       slug: row.public_slug,
       official_name: row.full_name,
       display_name: row.preferred_name || row.full_name,
-      headline: row.career_status || row.academic_status || '',
+      headline: row.headline || row.career_status || row.academic_status || '',
       bio: row.bio || '',
-      avatar_url: row.profile_photo_path || '',
+      avatar_url: profilePhotoPublicUrl(row.profile_photo_path),
       
       current_job_title: currentEmp?.custom_job_title || undefined,
       current_organization_id: currentEmp?.company_id || undefined,
@@ -782,8 +792,8 @@ export class SupabaseDataService {
       upazila: row.upazila || undefined,
       union_name: row.union_name || undefined,
 
-      location_city: row.district || row.location_city || 'Rajshahi',
-      location_country: 'Bangladesh',
+      location_city: row.district || row.location_city || undefined,
+      location_country: (row.district || row.location_city) ? 'Bangladesh' : '',
 
       is_email_public: false,
       is_phone_public: false,
@@ -804,9 +814,9 @@ export class SupabaseDataService {
       organization_id: e.company_id || e.company?.id || e.custom_company_name || 'org-general',
       job_title: e.custom_job_title || 'Alumnus',
       employment_type: 'full_time',
-      location_city: e.location_text || row.district || 'Rajshahi',
-      location_country: 'Bangladesh',
-      start_date: e.start_date ? String(e.start_date).slice(0, 4) : '2023',
+      location_city: e.location_text || row.district || undefined,
+      location_country: e.location_text || row.district ? 'Bangladesh' : undefined,
+      start_date: e.start_date ? String(e.start_date).slice(0, 4) : '',
       end_date: e.end_date ? String(e.end_date).slice(0, 4) : null,
       is_current: Boolean(e.is_current),
       description: e.description || undefined,
@@ -835,18 +845,43 @@ export class SupabaseDataService {
       created_at: row.created_at
     }));
 
-    const activities: ProfileActivity[] = (row.activities || []).map((a: any) => ({
-      id: a.id,
-      profile_id: row.id,
-      activity_type: 'Club',
-      name: a.custom_activity_name || 'Campus Activity',
-      role: a.role_title || undefined,
-      start_date: a.start_date || undefined,
-      end_date: a.end_date || undefined,
-      description: a.description || undefined,
-      verification_status: 'verified',
-      created_at: row.created_at
-    }));
+    const activities: ProfileActivity[] = [
+      ...(row.activities || []).map((a: any) => ({
+        id: a.id,
+        profile_id: row.id,
+        activity_type: 'Club' as const,
+        name: a.custom_activity_name || 'Campus Activity',
+        role: a.role_title || undefined,
+        start_date: a.start_date || undefined,
+        end_date: a.end_date || undefined,
+        description: a.description || undefined,
+        verification_status: 'verified' as const,
+        created_at: row.created_at
+      })),
+      ...(row.achievements || []).map((a: any) => {
+        const kind = String(a.kind || 'other');
+        const activityType = kind === 'campus_ambassador'
+          ? 'Campus Ambassador'
+          : kind === 'competition'
+            ? 'Competition'
+            : 'Other';
+        return {
+          id: a.id,
+          profile_id: row.id,
+          activity_type: activityType as ProfileActivity['activity_type'],
+          name: kind === 'competition'
+            ? (a.event_name || a.title || 'Competition')
+            : (a.title || a.event_name || 'Achievement'),
+          organization: a.organizer || a.company_name || undefined,
+          role: kind === 'campus_ambassador' ? (a.title || undefined) : undefined,
+          result: kind === 'competition' ? (a.position || undefined) : undefined,
+          description: a.description || undefined,
+          start_date: a.year ? String(a.year) : undefined,
+          verification_status: 'verified' as const,
+          created_at: row.created_at
+        };
+      }),
+    ];
 
     return {
       profile,

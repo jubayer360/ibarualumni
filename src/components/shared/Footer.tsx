@@ -1,11 +1,13 @@
 import React from 'react';
-import { Shield, Sparkles } from 'lucide-react';
+import { Shield } from 'lucide-react';
+import { getStudentSession } from '../../lib/session';
 
 interface FooterProps {
   onNavigate: (tab: string, param?: string) => void;
 }
 
 export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
+  const signedIn = Boolean(getStudentSession());
   return (
     <footer className="w-full border-t border-slate-800/80 bg-slate-950/70 text-slate-400 py-10 mt-20 relative z-10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -16,7 +18,6 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               <span className="font-semibold text-slate-200 text-sm tracking-tight">
                 IBA RU Alumni Directory
               </span>
-              <span className="text-xs text-blue-400 font-mono">BBA 01 – BBA 11+</span>
             </div>
             <p className="text-xs text-slate-500">
               Institute of Business Administration (IBA) • University of Rajshahi, Rajshahi-6205, Bangladesh.
@@ -40,12 +41,19 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
             <button onClick={() => onNavigate('analytics')} className="hover:text-blue-400 transition-colors">
               Career Landscape
             </button>
-            <button onClick={() => onNavigate('claim')} className="hover:text-blue-400 transition-colors text-blue-400/90 flex items-center gap-1">
-              <Sparkles className="w-3 h-3" />
-              Claim Profile
+            <button onClick={() => onNavigate('claim')} className="hover:text-blue-400 transition-colors">
+              Sign up
             </button>
-            <button onClick={() => onNavigate('submit')} className="hover:text-blue-400 transition-colors">
-              Public Submission
+            <button onClick={() => onNavigate('login')} className="hover:text-blue-400 transition-colors">
+              Log in
+            </button>
+            {signedIn && (
+              <button onClick={() => onNavigate('update_profile')} className="hover:text-blue-400 transition-colors">
+                Edit Profile
+              </button>
+            )}
+            <button onClick={() => onNavigate('alumni_link')} className="hover:text-blue-400 transition-colors">
+              Alumni
             </button>
           </div>
 
@@ -62,11 +70,8 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
           </div>
         </div>
 
-        <div className="mt-8 pt-6 border-t border-slate-900 text-center flex flex-col sm:flex-row items-center justify-between text-[11px] text-slate-600">
-          <span>© {new Date().getFullYear()} IBA RU Alumni Directory. All institutional rights reserved.</span>
-          <span className="mt-2 sm:mt-0 font-mono text-[10px]">
-            Privacy & Field-Level Security Enforced
-          </span>
+        <div className="mt-8 pt-6 border-t border-slate-900 text-[11px] text-slate-600">
+          <span>© {new Date().getFullYear()} IBA RU Alumni Directory.</span>
         </div>
       </div>
     </footer>

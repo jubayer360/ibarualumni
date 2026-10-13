@@ -310,7 +310,7 @@ class AnalyticsService {
           batchCode: b.code,
           industry: ind,
           count,
-          intensity: Math.max(0.1, count / 10)
+          intensity: count > 0 ? Math.min(1, count / 10) : 0
         });
       });
     });

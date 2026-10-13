@@ -1,8 +1,100 @@
-import React, { useState } from 'react';
-import { Briefcase, Building2, Plus, Trash2, Edit2, Calendar, MapPin, Check, ArrowUp, ArrowDown } from 'lucide-react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
+import { Briefcase, Building2, Plus, Trash2, Edit2, ArrowUp, ArrowDown, ChevronDown } from 'lucide-react';
 import { EmploymentHistory, Organization } from '../../../types/database.types';
+import { sortByLabel } from '../../../lib/sort-alpha';
 import { organizationService } from '../../../services/organization-service';
 import { CompanyLogo } from '../../shared/CompanyLogo';
+import { getSupabase } from '../../../lib/supabase';
+
+interface JobRoleOption {
+  id: string;
+  name: string;
+}
+
+const JobRoleSuggestInput: React.FC<{
+  value: string;
+  roles: JobRoleOption[];
+  onChange: (name: string) => void;
+  placeholder?: string;
+}> = ({ value, roles, onChange, placeholder = 'Job title' }) => {
+  const listId = useId();
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const needle = value.trim().toLowerCase();
+
+  const matches = useMemo(() => {
+    const list = needle ? roles.filter((r) => r.name.toLowerCase().includes(needle)) : roles;
+    return list.slice(0, 8);
+  }, [roles, needle]);
+  const exact = roles.some((r) => r.name.toLowerCase() === value.trim().toLowerCase());
+  const showAdd = Boolean(value.trim()) && !exact;
+
+  useEffect(() => { setActive(0); }, [needle, open]);
+
+  const choose = (name: string) => { onChange(name); setOpen(false); };
+
+  return (
+    <div className="relative">
+      <input
+        value={value}
+        onChange={(e) => { onChange(e.target.value); setOpen(true); }}
+        onMouseDown={() => setOpen(true)}
+        onFocus={() => setOpen(true)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') { e.preventDefault(); if (!open) setOpen(true); else setActive((i) => (i + 1) % matches.length); }
+          if (e.key === 'ArrowUp') { e.preventDefault(); setActive((i) => (i - 1 + matches.length) % matches.length); }
+          if (e.key === 'Escape') setOpen(false);
+          if (e.key === 'Enter' && open) { e.preventDefault(); if (matches[active]) choose(matches[active].name); else if (showAdd) choose(value.trim()); }
+        }}
+        placeholder={placeholder}
+        autoComplete="off"
+        role="combobox"
+        aria-expanded={open}
+        aria-autocomplete="list"
+        aria-controls={listId}
+        className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-3 pr-8 py-2 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-blue-500"
+      />
+      <button
+        type="button" tabIndex={-1}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => setOpen((o) => !o)}
+        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+      >
+        <ChevronDown className={`w-3.5 h-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <ul id={listId} role="listbox" className="absolute z-40 mt-1 max-h-52 w-full overflow-auto rounded-xl border border-slate-700 bg-[#0B1224] py-1 shadow-xl">
+          {matches.map((role, index) => (
+            <li key={role.id} role="option" aria-selected={index === active}>
+              <button
+                type="button"
+                className={`w-full px-3 py-2 text-left text-xs cursor-pointer ${
+                  index === active ? 'bg-blue-600/20 text-white' : 'text-slate-200 hover:bg-blue-600/20'
+                }`}
+                onMouseDown={(e) => e.preventDefault()}
+                onMouseEnter={() => setActive(index)}
+                onClick={() => choose(role.name)}
+              >{role.name}</button>
+            </li>
+          ))}
+          {showAdd && (
+            <li role="option" aria-selected={matches.length === 0}>
+              <button
+                type="button"
+                className="w-full px-3 py-2 text-left text-xs text-blue-300 hover:bg-blue-600/20 cursor-pointer"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => choose(value.trim())}
+              >Add '{value.trim()}'</button>
+            </li>
+          )}
+          {roles.length === 0 && !showAdd && (
+            <li className="px-3 py-2 text-[11px] text-slate-400">Roles loading. You can type a custom title.</li>
+          )}
+        </ul>
+      )}
+    </div>
+  );
+};
 
 interface CareerHistorySectionProps {
   employment: EmploymentHistory[];
@@ -17,6 +109,7 @@ export const CareerHistorySection: React.FC<CareerHistorySectionProps> = ({
 }) => {
   const [isAdding, setIsAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [jobRoles, setJobRoles] = useState<JobRoleOption[]>([]);
 
   const [formData, setFormData] = useState<{
     job_title: string;
@@ -29,24 +122,32 @@ export const CareerHistorySection: React.FC<CareerHistorySectionProps> = ({
   }>({
     job_title: '',
     organization_name: '',
-    start_date: '2021',
+    start_date: '',
     end_date: '',
     is_current: false,
-    location_city: 'Dhaka',
+    location_city: '',
     description: ''
   });
 
   const organizations = organizationService.getAllOrganizations();
 
+  // Fetch job roles from Supabase
+  useEffect(() => {
+    const client = getSupabase();
+    void client?.from('job_roles').select('id, name').eq('is_active', true).order('name', { ascending: true }).then(({ data }) => {
+      if (data) setJobRoles(data.map((r: any) => ({ id: String(r.id), name: String(r.name) })));
+    });
+  }, []);
+
   const handleStartAdd = () => {
     setEditingId(null);
     setFormData({
       job_title: '',
-      organization_name: organizations[0]?.name || 'Unilever Bangladesh',
-      start_date: '2021',
-      end_date: '2023',
+      organization_name: '',
+      start_date: '',
+      end_date: '',
       is_current: false,
-      location_city: 'Dhaka',
+      location_city: '',
       description: ''
     });
     setIsAdding(true);
@@ -61,7 +162,7 @@ export const CareerHistorySection: React.FC<CareerHistorySectionProps> = ({
       start_date: emp.start_date,
       end_date: emp.end_date || '',
       is_current: Boolean(emp.is_current),
-      location_city: emp.location_city || 'Dhaka',
+      location_city: emp.location_city || '',
       description: emp.description || ''
     });
     setIsAdding(true);
@@ -108,8 +209,8 @@ export const CareerHistorySection: React.FC<CareerHistorySectionProps> = ({
         organization_id: org.id,
         job_title: formData.job_title.trim(),
         employment_type: 'full_time',
-        start_date: formData.start_date.trim() || '2021',
-        end_date: formData.is_current ? null : (formData.end_date.trim() || '2023'),
+        start_date: formData.start_date.trim(),
+        end_date: formData.is_current ? null : (formData.end_date.trim() || null),
         is_current: formData.is_current,
         location_city: formData.location_city.trim() || undefined,
         description: formData.description.trim() || undefined,
@@ -193,7 +294,7 @@ export const CareerHistorySection: React.FC<CareerHistorySectionProps> = ({
                 className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
               />
               <datalist id="org-suggestions">
-                {organizations.map((o: Organization) => (
+                {sortByLabel(organizations, (o: Organization) => o.name).map((o: Organization) => (
                   <option key={o.id} value={o.name} />
                 ))}
               </datalist>
@@ -203,13 +304,11 @@ export const CareerHistorySection: React.FC<CareerHistorySectionProps> = ({
               <label className="block text-xs font-semibold text-slate-300 mb-1">
                 Job Title *
               </label>
-              <input
-                type="text"
-                required
+              <JobRoleSuggestInput
                 value={formData.job_title}
-                onChange={(e) => setFormData({ ...formData, job_title: e.target.value })}
+                roles={jobRoles}
+                onChange={(title) => setFormData({ ...formData, job_title: title })}
                 placeholder="e.g. Assistant Brand Manager"
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
               />
             </div>
           </div>
@@ -294,7 +393,7 @@ export const CareerHistorySection: React.FC<CareerHistorySectionProps> = ({
               type="submit"
               className="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-md shadow-blue-600/30"
             >
-              {editingId ? 'Update Role' : 'Add Role'}
+              {editingId ? 'Update' : 'Add'}
             </button>
           </div>
         </form>

@@ -75,11 +75,17 @@ export const PendingUpdatesTable: React.FC<PendingUpdatesTableProps> = ({
                     {/* Person */}
                     <td className="py-3 px-3">
                       <div className="flex items-center gap-3">
-                        <img
-                          src={item.person_avatar}
-                          alt={item.person_name}
-                          className="w-8 h-8 rounded-full object-cover border border-slate-700 flex-shrink-0"
-                        />
+                        {item.person_avatar ? (
+                          <img
+                            src={item.person_avatar}
+                            alt={item.person_name}
+                            className="w-8 h-8 rounded-full object-cover border border-slate-700 flex-shrink-0"
+                          />
+                        ) : (
+                          <span className="w-8 h-8 rounded-full bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold flex items-center justify-center flex-shrink-0">
+                            {item.person_name.charAt(0) || '?'}
+                          </span>
+                        )}
                         <span className="font-semibold text-white">
                           {item.person_name}
                         </span>

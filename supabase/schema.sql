@@ -123,6 +123,8 @@ CREATE TABLE IF NOT EXISTS public.alumni_profiles (
     union_name TEXT,
     contact_email TEXT,
     phone_local TEXT,
+    headline TEXT,
+    graduation_year INTEGER,
     share_contact_email BOOLEAN NOT NULL DEFAULT false,
     share_phone BOOLEAN NOT NULL DEFAULT false,
     academic_status TEXT DEFAULT 'Graduated',
@@ -193,6 +195,7 @@ CREATE TABLE IF NOT EXISTS public.companies (
     normalized_name TEXT NOT NULL UNIQUE,
     slug TEXT NOT NULL UNIQUE,
     logo_path TEXT,
+    logo_url TEXT,
     website_url TEXT,
     industry_id UUID REFERENCES public.industries(id) ON DELETE SET NULL,
     description TEXT,
@@ -433,6 +436,12 @@ CREATE TABLE IF NOT EXISTS public.achievements (
     achievement_date DATE,
     description TEXT,
     url TEXT,
+    kind TEXT CHECK (kind IS NULL OR kind IN ('campus_ambassador', 'competition')),
+    company_name TEXT,
+    position TEXT,
+    organizer TEXT,
+    event_name TEXT,
+    year INTEGER,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -2606,9 +2615,9 @@ BEGIN
       CONTINUE;
     END IF;
     v_seen := v_seen || v_student_id;
+    -- A Super Admin roster row is the student ID only. Name and contact stay blank until sign-up.
     IF char_length(v_name) < 2 THEN
-      v_errors := v_errors || jsonb_build_array(jsonb_build_object('row', v_index, 'student_id', v_student_id, 'error', 'Official name is required'));
-      CONTINUE;
+      v_name := NULL;
     END IF;
     IF v_email IS NOT NULL AND v_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' THEN
       v_errors := v_errors || jsonb_build_array(jsonb_build_object('row', v_index, 'student_id', v_student_id, 'error', 'Invalid email'));
@@ -2633,8 +2642,9 @@ BEGIN
         'row', v_index,
         'student_id', v_student_id,
         'type', CASE
-          WHEN v_email IS NOT NULL AND lower(coalesce(v_existing.seed_email, '')) <> v_email THEN 'conflicting_contact'
-          WHEN lower(coalesce(v_existing.official_name, '')) <> lower(v_name) THEN 'name_discrepancy'
+          WHEN v_email IS NOT NULL AND nullif(lower(coalesce(v_existing.seed_email, '')), '') IS NOT NULL
+               AND lower(coalesce(v_existing.seed_email, '')) <> v_email THEN 'conflicting_contact'
+          WHEN v_name IS NOT NULL AND lower(coalesce(v_existing.official_name, '')) <> lower(v_name) THEN 'name_discrepancy'
           ELSE 'exact_duplicate'
         END
       ));
@@ -2736,10 +2746,10 @@ BEGIN
         v_imp.id,
         'available',
         true,
-        v_row->>'official_name',
-        v_row->>'seed_email',
-        v_row->>'phone_local',
-        v_row->>'phone_local',
+        nullif(btrim(coalesce(v_row->>'official_name', '')), ''),
+        nullif(btrim(coalesce(v_row->>'seed_email', '')), ''),
+        nullif(btrim(coalesce(v_row->>'phone_local', '')), ''),
+        nullif(btrim(coalesce(v_row->>'phone_local', '')), ''),
         auth.uid()
       );
       v_inserted := v_inserted + 1;
@@ -3378,7 +3388,7 @@ GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
 
 GRANT SELECT (
   id, public_slug, full_name, preferred_name, program_id, batch_id,
-  profile_photo_path, bio, division, district, upazila, union_name,
+  profile_photo_path, bio, headline, division, district, upazila, union_name,
   academic_status, career_status, profile_state, publication_status,
   verification_status, source_type, published_at, created_at, updated_at,
   share_contact_email, share_phone
@@ -3429,7 +3439,7 @@ TO authenticated;
 -- Publishable key reads. Contact columns and admin tables stay revoked.
 GRANT SELECT (
   id, public_slug, full_name, preferred_name, program_id, batch_id,
-  profile_photo_path, bio, division, district, upazila, union_name,
+  profile_photo_path, bio, headline, division, district, upazila, union_name,
   academic_status, career_status, profile_state, publication_status,
   verification_status, source_type, published_at, created_at, updated_at
 ) ON public.alumni_profiles TO anon;
@@ -3442,7 +3452,8 @@ GRANT SELECT ON
   public.employment_records,
   public.education_history,
   public.profile_social_links,
-  public.alumni_activities
+  public.alumni_activities,
+  public.achievements
 TO anon;
 
 DO $policies$
@@ -3608,7 +3619,7 @@ CREATE POLICY "Published certifications are readable"
   );
 
 CREATE POLICY "Published achievements are readable"
-  ON public.achievements FOR SELECT TO authenticated
+  ON public.achievements FOR SELECT TO anon, authenticated
   USING (
     public.is_admin_or_super()
     OR EXISTS (
@@ -3960,15 +3971,19 @@ REVOKE ALL ON FUNCTION public.delete_directory_company(UUID, TEXT) FROM PUBLIC, 
 GRANT EXECUTE ON FUNCTION public.save_directory_company(JSONB) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.delete_directory_company(UUID, TEXT) TO authenticated;
 
+-- Public bucket: a known object URL loads with no session.
+-- Anonymous clients have no SELECT policy, so they cannot list files.
+-- Admins need SELECT because upload returns the inserted row.
 DROP POLICY IF EXISTS "Public read company logos" ON storage.objects;
+DROP POLICY IF EXISTS "Admins read company logos" ON storage.objects;
 DROP POLICY IF EXISTS "Admins insert company logos" ON storage.objects;
 DROP POLICY IF EXISTS "Admins update company logos" ON storage.objects;
 DROP POLICY IF EXISTS "Admins delete company logos" ON storage.objects;
 
-CREATE POLICY "Public read company logos"
+CREATE POLICY "Admins read company logos"
   ON storage.objects FOR SELECT
-  TO anon, authenticated
-  USING (bucket_id = 'company-logos');
+  TO authenticated
+  USING (bucket_id = 'company-logos' AND public.is_admin_or_super());
 
 CREATE POLICY "Admins insert company logos"
   ON storage.objects FOR INSERT
@@ -4564,3 +4579,1947 @@ BEGIN
   END IF;
 END;
 $realtime$;
+
+-- ------------------------------------------------------------------------------
+-- Public roster signup, phone login, and achievements.
+-- Same end state as migrations 013_phone_login.sql and 014_roster_signup_achievements.sql.
+-- ------------------------------------------------------------------------------
+-- Student accounts log in with student ID and phone. No email code.
+-- Alumni use the hosted form and submit their own profile.
+-- A person is described by batch name and graduation year.
+
+ALTER TABLE public.alumni_profiles
+  ADD COLUMN IF NOT EXISTS graduation_year INTEGER,
+  ADD COLUMN IF NOT EXISTS headline TEXT;
+
+CREATE OR REPLACE FUNCTION public.replace_submitted_roles(p_profile_id UUID, p_employment JSONB)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_item JSONB;
+  v_index INTEGER := 0;
+  v_type TEXT;
+  v_type_id UUID;
+  v_start DATE;
+  v_end DATE;
+  v_current BOOLEAN;
+BEGIN
+  DELETE FROM public.employment_records WHERE profile_id = p_profile_id;
+  IF p_employment IS NULL OR jsonb_typeof(p_employment) <> 'array' THEN
+    RETURN;
+  END IF;
+
+  FOR v_item IN SELECT value FROM jsonb_array_elements(p_employment)
+  LOOP
+    IF nullif(btrim(coalesce(v_item->>'organization_name', '')), '') IS NULL
+       OR nullif(btrim(coalesce(v_item->>'job_title', '')), '') IS NULL THEN
+      CONTINUE;
+    END IF;
+
+    v_type := replace(lower(btrim(coalesce(v_item->>'employment_type', ''))), '_', '-');
+    IF v_type IN ('self-employed', 'freelance') THEN
+      v_type := 'founder';
+    END IF;
+    SELECT id INTO v_type_id FROM public.employment_types WHERE slug = v_type AND is_active;
+
+    v_current := coalesce((v_item->>'is_current')::boolean, false);
+    v_start := NULL;
+    v_end := NULL;
+    IF coalesce(v_item->>'start_year', '') ~ '^[0-9]{4}$' THEN
+      v_start := (v_item->>'start_year' || '-01-01')::date;
+    END IF;
+    IF NOT v_current AND coalesce(v_item->>'end_year', '') ~ '^[0-9]{4}$' THEN
+      v_end := (v_item->>'end_year' || '-01-01')::date;
+    END IF;
+
+    INSERT INTO public.employment_records (
+      profile_id, employment_type_id, custom_company_name, custom_job_title,
+      start_date, end_date, is_current, canonical_exception, exception_reason, sort_order
+    ) VALUES (
+      p_profile_id, v_type_id, btrim(v_item->>'organization_name'), btrim(v_item->>'job_title'),
+      v_start, CASE WHEN v_current THEN NULL ELSE v_end END, v_current,
+      true, 'Submitted by the person. Company and title are not catalogued yet.', v_index
+    );
+    v_index := v_index + 1;
+  END LOOP;
+END;
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.profile_payload(p_profile_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_profile public.alumni_profiles%ROWTYPE;
+  v_batch public.batches%ROWTYPE;
+  v_student TEXT;
+  v_roles JSONB;
+BEGIN
+  SELECT * INTO v_profile FROM public.alumni_profiles WHERE id = p_profile_id;
+  IF NOT FOUND THEN
+    RETURN NULL;
+  END IF;
+  SELECT * INTO v_batch FROM public.batches WHERE id = v_profile.batch_id;
+  SELECT student_id INTO v_student
+  FROM public.student_id_registry
+  WHERE id = v_profile.student_id_registry_id;
+
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'organization_name', r.custom_company_name,
+    'job_title', r.custom_job_title,
+    'employment_type', replace(coalesce(t.slug, 'part-time'), '-', '_'),
+    'start_year', to_char(r.start_date, 'YYYY'),
+    'end_year', to_char(r.end_date, 'YYYY'),
+    'is_current', r.is_current
+  ) ORDER BY r.sort_order), '[]'::jsonb)
+  INTO v_roles
+  FROM public.employment_records r
+  LEFT JOIN public.employment_types t ON t.id = r.employment_type_id
+  WHERE r.profile_id = p_profile_id;
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'profile_id', v_profile.id,
+    'slug', v_profile.public_slug,
+    'student_id', v_student,
+    'full_name', v_profile.full_name,
+    'phone', v_profile.phone_local,
+    'email', v_profile.contact_email,
+    'headline', v_profile.headline,
+    'bio', v_profile.bio,
+    'batch_id', v_profile.batch_id,
+    'batch_name', v_batch.display_name,
+    'graduation_year', v_profile.graduation_year,
+    'employment', v_roles
+  );
+END;
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.register_student_account(
+  p_student_id TEXT,
+  p_full_name TEXT,
+  p_phone TEXT,
+  p_batch_id UUID,
+  p_graduation_year INTEGER,
+  p_email TEXT,
+  p_headline TEXT,
+  p_bio TEXT,
+  p_employment JSONB
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_student_id TEXT := btrim(coalesce(p_student_id, ''));
+  v_name TEXT := btrim(coalesce(p_full_name, ''));
+  v_phone TEXT;
+  v_email TEXT := nullif(lower(btrim(coalesce(p_email, ''))), '');
+  v_year INTEGER := p_graduation_year;
+  v_batch public.batches%ROWTYPE;
+  v_reg public.student_id_registry%ROWTYPE;
+  v_profile_id UUID;
+  v_slug TEXT;
+BEGIN
+  IF v_student_id = '' OR char_length(v_student_id) < 4 THEN
+    RAISE EXCEPTION 'Student ID is required';
+  END IF;
+  IF char_length(v_name) < 2 THEN
+    RAISE EXCEPTION 'Full name is required';
+  END IF;
+  v_phone := public.normalize_phone_number(p_phone);
+  IF v_phone IS NULL THEN
+    RAISE EXCEPTION 'Enter a Bangladesh mobile number as 01XXXXXXXXX';
+  END IF;
+  IF v_year IS NOT NULL AND (v_year < 1990 OR v_year > 2100) THEN
+    RAISE EXCEPTION 'Graduation year is not valid';
+  END IF;
+
+  SELECT * INTO v_batch FROM public.batches WHERE id = p_batch_id AND is_active;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Choose a batch';
+  END IF;
+
+  SELECT * INTO v_reg FROM public.student_id_registry WHERE student_id = v_student_id FOR UPDATE;
+  IF FOUND AND v_reg.normalized_phone IS NOT NULL AND v_reg.normalized_phone <> v_phone THEN
+    RETURN jsonb_build_object('success', false, 'status', 'already_registered');
+  END IF;
+  IF FOUND AND v_reg.claimed_profile_id IS NOT NULL AND v_reg.normalized_phone = v_phone THEN
+    RETURN jsonb_build_object('success', false, 'status', 'already_registered', 'profile_id', v_reg.claimed_profile_id);
+  END IF;
+
+  IF NOT FOUND THEN
+    INSERT INTO public.student_id_registry (
+      student_id, program_id, batch_id, claim_status, official_name, seed_phone, normalized_phone, enabled
+    ) VALUES (
+      v_student_id, v_batch.program_id, v_batch.id, 'available', v_name, v_phone, v_phone, true
+    )
+    RETURNING * INTO v_reg;
+  ELSE
+    UPDATE public.student_id_registry
+    SET official_name = coalesce(official_name, v_name),
+        seed_phone = v_phone,
+        normalized_phone = v_phone,
+        batch_id = v_batch.id,
+        updated_at = now()
+    WHERE id = v_reg.id
+    RETURNING * INTO v_reg;
+  END IF;
+
+  v_slug := trim(both '-' FROM regexp_replace(lower(v_name), '[^a-z0-9]+', '-', 'g'));
+  IF v_slug = '' THEN
+    v_slug := 'student';
+  END IF;
+  v_slug := v_slug || '-' || substr(v_reg.id::text, 1, 8);
+
+  INSERT INTO public.alumni_profiles (
+    public_slug, full_name, preferred_name, program_id, batch_id, student_id_registry_id,
+    headline, bio, contact_email, phone_local, graduation_year,
+    academic_status, career_status, profile_state, publication_status, verification_status, source_type
+  ) VALUES (
+    v_slug, v_name, v_name, v_batch.program_id, v_batch.id, v_reg.id,
+    nullif(btrim(coalesce(p_headline, '')), ''), nullif(btrim(coalesce(p_bio, '')), ''), v_email, v_phone, v_year,
+    NULL, NULL, 'active', 'pending_review', 'student_id_verified', 'student_onboarding'
+  )
+  RETURNING id INTO v_profile_id;
+
+  UPDATE public.student_id_registry
+  SET claim_status = 'claimed',
+      claimed_profile_id = v_profile_id,
+      claimed_at = now(),
+      updated_at = now()
+  WHERE id = v_reg.id;
+
+  PERFORM public.replace_submitted_roles(v_profile_id, p_employment);
+
+  INSERT INTO public.submissions (
+    profile_id, submission_type, status, source_type, summary, normalized_phone, current_version, submitted_at
+  ) VALUES (
+    v_profile_id, 'new_profile', 'pending', 'student_onboarding', v_name, v_phone, 1, now()
+  );
+
+  RETURN public.profile_payload(v_profile_id);
+END;
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.login_student_account(p_student_id TEXT, p_phone TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_phone TEXT;
+  v_profile_id UUID;
+BEGIN
+  v_phone := public.normalize_phone_number(p_phone);
+  IF v_phone IS NULL OR btrim(coalesce(p_student_id, '')) !~ '^[0-9]+$' THEN
+    RETURN jsonb_build_object('success', false, 'status', 'not_found');
+  END IF;
+
+  SELECT claimed_profile_id INTO v_profile_id
+  FROM public.student_id_registry
+  WHERE student_id = btrim(p_student_id)
+    AND normalized_phone = v_phone
+    AND claim_status = 'claimed'
+    AND claimed_profile_id IS NOT NULL;
+
+  IF v_profile_id IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'status', 'not_found');
+  END IF;
+  RETURN public.profile_payload(v_profile_id);
+END;
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.save_student_profile(
+  p_student_id TEXT,
+  p_phone TEXT,
+  p_full_name TEXT,
+  p_batch_id UUID,
+  p_graduation_year INTEGER,
+  p_email TEXT,
+  p_headline TEXT,
+  p_bio TEXT,
+  p_employment JSONB
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_phone TEXT;
+  v_profile_id UUID;
+  v_name TEXT := btrim(coalesce(p_full_name, ''));
+  v_batch public.batches%ROWTYPE;
+  v_year INTEGER := p_graduation_year;
+BEGIN
+  v_phone := public.normalize_phone_number(p_phone);
+  SELECT claimed_profile_id INTO v_profile_id
+  FROM public.student_id_registry
+  WHERE student_id = btrim(coalesce(p_student_id, ''))
+    AND normalized_phone = v_phone
+    AND claim_status = 'claimed';
+  IF v_profile_id IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'status', 'not_found');
+  END IF;
+  IF char_length(v_name) < 2 THEN
+    RAISE EXCEPTION 'Full name is required';
+  END IF;
+  IF v_year IS NOT NULL AND (v_year < 1990 OR v_year > 2100) THEN
+    RAISE EXCEPTION 'Graduation year is not valid';
+  END IF;
+  SELECT * INTO v_batch FROM public.batches WHERE id = p_batch_id AND is_active;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Choose a batch';
+  END IF;
+
+  UPDATE public.alumni_profiles
+  SET full_name = v_name,
+      preferred_name = v_name,
+      batch_id = v_batch.id,
+      program_id = v_batch.program_id,
+      graduation_year = v_year,
+      headline = nullif(btrim(coalesce(p_headline, '')), ''),
+      bio = nullif(btrim(coalesce(p_bio, '')), ''),
+      contact_email = nullif(lower(btrim(coalesce(p_email, ''))), ''),
+      academic_status = NULL,
+      career_status = NULL,
+      updated_at = now()
+  WHERE id = v_profile_id;
+
+  UPDATE public.student_id_registry
+  SET official_name = v_name, batch_id = v_batch.id, updated_at = now()
+  WHERE claimed_profile_id = v_profile_id;
+
+  PERFORM public.replace_submitted_roles(v_profile_id, p_employment);
+  RETURN public.profile_payload(v_profile_id);
+END;
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.submit_alumni_profile(
+  p_full_name TEXT,
+  p_phone TEXT,
+  p_batch_id UUID,
+  p_graduation_year INTEGER,
+  p_email TEXT,
+  p_headline TEXT,
+  p_bio TEXT,
+  p_employment JSONB
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_name TEXT := btrim(coalesce(p_full_name, ''));
+  v_phone TEXT;
+  v_year INTEGER := p_graduation_year;
+  v_batch public.batches%ROWTYPE;
+  v_profile_id UUID;
+  v_slug TEXT;
+BEGIN
+  IF char_length(v_name) < 2 THEN
+    RAISE EXCEPTION 'Full name is required';
+  END IF;
+  v_phone := public.normalize_phone_number(p_phone);
+  IF v_phone IS NULL THEN
+    RAISE EXCEPTION 'Enter a Bangladesh mobile number as 01XXXXXXXXX';
+  END IF;
+  IF v_year IS NOT NULL AND (v_year < 1990 OR v_year > 2100) THEN
+    RAISE EXCEPTION 'Graduation year is not valid';
+  END IF;
+  SELECT * INTO v_batch FROM public.batches WHERE id = p_batch_id AND is_active;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Choose a batch';
+  END IF;
+
+  v_slug := trim(both '-' FROM regexp_replace(lower(v_name), '[^a-z0-9]+', '-', 'g'));
+  IF v_slug = '' THEN
+    v_slug := 'alumnus';
+  END IF;
+  v_slug := v_slug || '-' || substr(md5(v_phone || clock_timestamp()::text), 1, 8);
+
+  INSERT INTO public.alumni_profiles (
+    public_slug, full_name, preferred_name, program_id, batch_id,
+    headline, bio, contact_email, phone_local, graduation_year,
+    academic_status, career_status, profile_state, publication_status, verification_status, source_type
+  ) VALUES (
+    v_slug, v_name, v_name, v_batch.program_id, v_batch.id,
+    nullif(btrim(coalesce(p_headline, '')), ''), nullif(btrim(coalesce(p_bio, '')), ''),
+    nullif(lower(btrim(coalesce(p_email, ''))), ''), v_phone, v_year,
+    NULL, NULL, 'active', 'pending_review', 'unverified', 'alumni_self_submission'
+  )
+  RETURNING id INTO v_profile_id;
+
+  PERFORM public.replace_submitted_roles(v_profile_id, p_employment);
+
+  INSERT INTO public.submissions (
+    profile_id, submission_type, status, source_type, summary, normalized_phone, current_version, submitted_at
+  ) VALUES (
+    v_profile_id, 'new_profile', 'pending', 'alumni_self_submission', v_name, v_phone, 1, now()
+  );
+
+  RETURN jsonb_build_object('success', true, 'profile_id', v_profile_id, 'slug', v_slug);
+END;
+$fn$;
+
+REVOKE ALL ON FUNCTION public.replace_submitted_roles(UUID, JSONB) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.profile_payload(UUID) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.register_student_account(TEXT, TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.login_student_account(TEXT, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.save_student_profile(TEXT, TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.submit_alumni_profile(TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB) FROM PUBLIC;
+
+GRANT EXECUTE ON FUNCTION public.register_student_account(TEXT, TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.login_student_account(TEXT, TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.save_student_profile(TEXT, TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.submit_alumni_profile(TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB) TO anon, authenticated;
+
+NOTIFY pgrst, 'reload schema';
+
+-- A roll uploaded by a Super Admin stays unused until sign-up finishes.
+-- Looking up a student ID does not create an account and does not count an attempt.
+-- Achievements are campus-ambassador roles or competitions.
+
+ALTER TABLE public.achievements
+  ADD COLUMN IF NOT EXISTS kind TEXT,
+  ADD COLUMN IF NOT EXISTS company_name TEXT,
+  ADD COLUMN IF NOT EXISTS position TEXT,
+  ADD COLUMN IF NOT EXISTS organizer TEXT,
+  ADD COLUMN IF NOT EXISTS event_name TEXT,
+  ADD COLUMN IF NOT EXISTS year INTEGER;
+
+ALTER TABLE public.achievements
+  DROP CONSTRAINT IF EXISTS achievements_kind_ok;
+ALTER TABLE public.achievements
+  ADD CONSTRAINT achievements_kind_ok CHECK (kind IS NULL OR kind IN ('campus_ambassador', 'competition'));
+
+CREATE OR REPLACE FUNCTION public.campus_ambassador_title(p_company TEXT)
+RETURNS TEXT
+LANGUAGE sql
+IMMUTABLE
+SET search_path = ''
+AS $fn$
+  SELECT CASE regexp_replace(
+    replace(replace(lower(coalesce(p_company, '')), 'é', 'e'), 'è', 'e'),
+    '[^a-z0-9]+', '', 'g'
+  )
+    WHEN 'grameenphone' THEN 'Campus Lead'
+    WHEN 'unilever' THEN 'SPARKS'
+    WHEN 'banglalink' THEN 'Aspire'
+    WHEN 'robi' THEN 'CampGem'
+    WHEN 'bat' THEN 'Xceed'
+    WHEN 'bkash' THEN 'b-ACE'
+    WHEN 'reckitt' THEN 'ASCEND'
+    WHEN 'cocacola' THEN 'CCI CA'
+    WHEN 'marico' THEN 'IGNITE'
+    WHEN 'arlafoods' THEN 'Arla Stellar'
+    WHEN 'dabur' THEN 'Campus Star'
+    WHEN 'nestle' THEN 'YOUth Influencer'
+    WHEN 'lotto' THEN 'Lotto Campus Icon'
+    ELSE NULL
+  END;
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.replace_submitted_achievements(p_profile_id UUID, p_achievements JSONB)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_item JSONB;
+  v_kind TEXT;
+  v_company TEXT;
+  v_fixed_title TEXT;
+  v_title TEXT;
+  v_year INTEGER;
+  v_position TEXT;
+BEGIN
+  DELETE FROM public.achievements WHERE profile_id = p_profile_id;
+  IF p_achievements IS NULL OR jsonb_typeof(p_achievements) <> 'array' THEN
+    RETURN;
+  END IF;
+
+  FOR v_item IN SELECT value FROM jsonb_array_elements(p_achievements)
+  LOOP
+    v_kind := v_item->>'kind';
+    v_year := NULL;
+    IF coalesce(v_item->>'year', '') ~ '^[0-9]{4}$' THEN
+      v_year := (v_item->>'year')::integer;
+    END IF;
+
+    IF v_kind = 'campus_ambassador' THEN
+      v_company := nullif(btrim(coalesce(v_item->>'company_name', '')), '');
+      IF v_company IS NULL OR v_year IS NULL THEN
+        CONTINUE;
+      END IF;
+      v_fixed_title := public.campus_ambassador_title(v_company);
+      v_title := coalesce(v_fixed_title, nullif(btrim(coalesce(v_item->>'title', '')), ''));
+      IF v_title IS NULL THEN
+        CONTINUE;
+      END IF;
+      INSERT INTO public.achievements (
+        profile_id, kind, title, company_name, issuer_or_organization, year, achievement_date, description
+      ) VALUES (
+        p_profile_id, 'campus_ambassador', v_title, v_company, v_company, v_year,
+        make_date(v_year, 1, 1), nullif(btrim(coalesce(v_item->>'experience', '')), '')
+      );
+    ELSIF v_kind = 'competition' THEN
+      v_title := nullif(btrim(coalesce(v_item->>'event_name', '')), '');
+      v_position := btrim(coalesce(v_item->>'position', ''));
+      IF v_title IS NULL OR v_year IS NULL OR nullif(btrim(coalesce(v_item->>'organizer', '')), '') IS NULL THEN
+        CONTINUE;
+      END IF;
+      IF v_position NOT IN ('Champion', '1st Runner-up', '2nd Runner-up', 'Finalist', 'Semi-Finalist') THEN
+        CONTINUE;
+      END IF;
+      INSERT INTO public.achievements (
+        profile_id, kind, title, event_name, position, organizer, issuer_or_organization,
+        year, achievement_date, description
+      ) VALUES (
+        p_profile_id, 'competition', v_title, v_title, v_position, btrim(v_item->>'organizer'), btrim(v_item->>'organizer'),
+        v_year, make_date(v_year, 1, 1), nullif(btrim(coalesce(v_item->>'details', '')), '')
+      );
+    END IF;
+  END LOOP;
+END;
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.profile_payload(p_profile_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_profile public.alumni_profiles%ROWTYPE;
+  v_batch public.batches%ROWTYPE;
+  v_student TEXT;
+  v_roles JSONB;
+  v_achievements JSONB;
+BEGIN
+  SELECT * INTO v_profile FROM public.alumni_profiles WHERE id = p_profile_id;
+  IF NOT FOUND THEN
+    RETURN NULL;
+  END IF;
+  SELECT * INTO v_batch FROM public.batches WHERE id = v_profile.batch_id;
+  SELECT student_id INTO v_student
+  FROM public.student_id_registry
+  WHERE id = v_profile.student_id_registry_id;
+
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'organization_name', r.custom_company_name,
+    'job_title', r.custom_job_title,
+    'employment_type', replace(coalesce(t.slug, 'part-time'), '-', '_'),
+    'start_year', to_char(r.start_date, 'YYYY'),
+    'end_year', to_char(r.end_date, 'YYYY'),
+    'is_current', r.is_current
+  ) ORDER BY r.sort_order), '[]'::jsonb)
+  INTO v_roles
+  FROM public.employment_records r
+  LEFT JOIN public.employment_types t ON t.id = r.employment_type_id
+  WHERE r.profile_id = p_profile_id;
+
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'kind', a.kind,
+    'company_name', a.company_name,
+    'title', a.title,
+    'year', a.year,
+    'experience', CASE WHEN a.kind = 'campus_ambassador' THEN a.description ELSE NULL END,
+    'event_name', a.event_name,
+    'position', a.position,
+    'organizer', a.organizer,
+    'details', CASE WHEN a.kind = 'competition' THEN a.description ELSE NULL END
+  ) ORDER BY a.created_at), '[]'::jsonb)
+  INTO v_achievements
+  FROM public.achievements a
+  WHERE a.profile_id = p_profile_id;
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'profile_id', v_profile.id,
+    'slug', v_profile.public_slug,
+    'student_id', v_student,
+    'full_name', v_profile.full_name,
+    'phone', v_profile.phone_local,
+    'email', v_profile.contact_email,
+    'headline', v_profile.headline,
+    'bio', v_profile.bio,
+    'batch_id', v_profile.batch_id,
+    'batch_name', v_batch.display_name,
+    'graduation_year', v_profile.graduation_year,
+    'employment', v_roles,
+    'achievements', v_achievements
+  );
+END;
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.lookup_student_roll(p_student_id TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_reg public.student_id_registry%ROWTYPE;
+  v_batch_name TEXT;
+  v_year INTEGER;
+BEGIN
+  IF btrim(coalesce(p_student_id, '')) !~ '^[0-9]+$' THEN
+    RETURN jsonb_build_object('success', false, 'status', 'not_found');
+  END IF;
+
+  SELECT * INTO v_reg
+  FROM public.student_id_registry
+  WHERE student_id = btrim(p_student_id);
+
+  IF NOT FOUND OR v_reg.enabled IS NOT TRUE OR v_reg.claim_status = 'disabled' THEN
+    RETURN jsonb_build_object('success', false, 'status', 'not_found');
+  END IF;
+
+  IF v_reg.claimed_profile_id IS NOT NULL THEN
+    RETURN jsonb_build_object('success', false, 'status', 'already_used');
+  END IF;
+
+  SELECT display_name, graduation_year INTO v_batch_name, v_year
+  FROM public.batches WHERE id = v_reg.batch_id;
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'status', 'available',
+    'student_id', v_reg.student_id,
+    'official_name', v_reg.official_name,
+    'batch_id', v_reg.batch_id,
+    'batch_name', v_batch_name,
+    'graduation_year', v_year
+  );
+END;
+$fn$;
+
+DROP FUNCTION IF EXISTS public.register_student_account(TEXT, TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB);
+
+CREATE OR REPLACE FUNCTION public.register_student_account(
+  p_student_id TEXT,
+  p_full_name TEXT,
+  p_phone TEXT,
+  p_batch_id UUID,
+  p_graduation_year INTEGER,
+  p_email TEXT,
+  p_headline TEXT,
+  p_bio TEXT,
+  p_employment JSONB,
+  p_achievements JSONB
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_student_id TEXT := btrim(coalesce(p_student_id, ''));
+  v_name TEXT := btrim(coalesce(p_full_name, ''));
+  v_phone TEXT;
+  v_email TEXT := nullif(lower(btrim(coalesce(p_email, ''))), '');
+  v_year INTEGER := p_graduation_year;
+  v_reg public.student_id_registry%ROWTYPE;
+  v_batch public.batches%ROWTYPE;
+  v_profile_id UUID;
+  v_slug TEXT;
+BEGIN
+  IF v_student_id !~ '^[0-9]+$' THEN
+    RETURN jsonb_build_object('success', false, 'status', 'not_found');
+  END IF;
+  IF char_length(v_name) < 2 THEN
+    RAISE EXCEPTION 'Full name is required';
+  END IF;
+  v_phone := public.normalize_phone_number(p_phone);
+  IF v_phone IS NULL THEN
+    RAISE EXCEPTION 'Enter a Bangladesh mobile number as 01XXXXXXXXX';
+  END IF;
+  IF v_year IS NOT NULL AND (v_year < 1990 OR v_year > 2100) THEN
+    RAISE EXCEPTION 'Graduation year is not valid';
+  END IF;
+
+  SELECT * INTO v_reg FROM public.student_id_registry WHERE student_id = v_student_id FOR UPDATE;
+  IF NOT FOUND OR v_reg.enabled IS NOT TRUE OR v_reg.claim_status = 'disabled' THEN
+    RETURN jsonb_build_object('success', false, 'status', 'not_found');
+  END IF;
+  IF v_reg.claimed_profile_id IS NOT NULL THEN
+    RETURN jsonb_build_object('success', false, 'status', 'already_used');
+  END IF;
+
+  SELECT * INTO v_batch FROM public.batches WHERE id = v_reg.batch_id AND is_active;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'This roll is not attached to an active batch';
+  END IF;
+
+  v_slug := trim(both '-' FROM regexp_replace(lower(v_name), '[^a-z0-9]+', '-', 'g'));
+  IF v_slug = '' THEN
+    v_slug := 'student';
+  END IF;
+  v_slug := v_slug || '-' || substr(v_reg.id::text, 1, 8);
+
+  INSERT INTO public.alumni_profiles (
+    public_slug, full_name, preferred_name, program_id, batch_id, student_id_registry_id,
+    headline, bio, contact_email, phone_local, graduation_year,
+    academic_status, career_status, profile_state, publication_status, verification_status, source_type
+  ) VALUES (
+    v_slug, v_name, v_name, v_batch.program_id, v_batch.id, v_reg.id,
+    nullif(btrim(coalesce(p_headline, '')), ''), nullif(btrim(coalesce(p_bio, '')), ''), v_email, v_phone,
+    coalesce(v_year, v_batch.graduation_year),
+    NULL, NULL, 'active', 'pending_review', 'student_id_verified', 'student_onboarding'
+  )
+  RETURNING id INTO v_profile_id;
+
+  UPDATE public.student_id_registry
+  SET official_name = coalesce(official_name, v_name),
+      seed_phone = coalesce(seed_phone, v_phone),
+      normalized_phone = v_phone,
+      claim_status = 'claimed',
+      claimed_profile_id = v_profile_id,
+      claimed_at = now(),
+      updated_at = now()
+  WHERE id = v_reg.id AND claimed_profile_id IS NULL;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'This student ID already has an account';
+  END IF;
+
+  PERFORM public.replace_submitted_roles(v_profile_id, p_employment);
+  PERFORM public.replace_submitted_achievements(v_profile_id, p_achievements);
+
+  INSERT INTO public.submissions (
+    profile_id, submission_type, status, source_type, summary, normalized_phone, current_version, submitted_at
+  ) VALUES (
+    v_profile_id, 'new_profile', 'pending', 'student_onboarding', v_name, v_phone, 1, now()
+  );
+
+  RETURN public.profile_payload(v_profile_id);
+END;
+$fn$;
+
+DROP FUNCTION IF EXISTS public.save_student_profile(TEXT, TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB);
+
+CREATE OR REPLACE FUNCTION public.save_student_profile(
+  p_student_id TEXT,
+  p_phone TEXT,
+  p_full_name TEXT,
+  p_batch_id UUID,
+  p_graduation_year INTEGER,
+  p_email TEXT,
+  p_headline TEXT,
+  p_bio TEXT,
+  p_employment JSONB,
+  p_achievements JSONB
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_phone TEXT;
+  v_profile_id UUID;
+  v_name TEXT := btrim(coalesce(p_full_name, ''));
+  v_batch public.batches%ROWTYPE;
+  v_year INTEGER := p_graduation_year;
+BEGIN
+  v_phone := public.normalize_phone_number(p_phone);
+  SELECT claimed_profile_id INTO v_profile_id
+  FROM public.student_id_registry
+  WHERE student_id = btrim(coalesce(p_student_id, ''))
+    AND normalized_phone = v_phone
+    AND claimed_profile_id IS NOT NULL;
+  IF v_profile_id IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'status', 'not_found');
+  END IF;
+  IF char_length(v_name) < 2 THEN
+    RAISE EXCEPTION 'Full name is required';
+  END IF;
+  IF v_year IS NOT NULL AND (v_year < 1990 OR v_year > 2100) THEN
+    RAISE EXCEPTION 'Graduation year is not valid';
+  END IF;
+  SELECT * INTO v_batch FROM public.batches WHERE id = p_batch_id AND is_active;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Choose a batch';
+  END IF;
+
+  UPDATE public.alumni_profiles
+  SET full_name = v_name,
+      preferred_name = v_name,
+      batch_id = v_batch.id,
+      program_id = v_batch.program_id,
+      graduation_year = v_year,
+      headline = nullif(btrim(coalesce(p_headline, '')), ''),
+      bio = nullif(btrim(coalesce(p_bio, '')), ''),
+      contact_email = nullif(lower(btrim(coalesce(p_email, ''))), ''),
+      academic_status = NULL,
+      career_status = NULL,
+      updated_at = now()
+  WHERE id = v_profile_id;
+
+  UPDATE public.student_id_registry
+  SET batch_id = v_batch.id, updated_at = now()
+  WHERE claimed_profile_id = v_profile_id;
+
+  PERFORM public.replace_submitted_roles(v_profile_id, p_employment);
+  PERFORM public.replace_submitted_achievements(v_profile_id, p_achievements);
+  RETURN public.profile_payload(v_profile_id);
+END;
+$fn$;
+
+DROP FUNCTION IF EXISTS public.submit_alumni_profile(TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB);
+
+CREATE OR REPLACE FUNCTION public.submit_alumni_profile(
+  p_full_name TEXT,
+  p_phone TEXT,
+  p_batch_id UUID,
+  p_graduation_year INTEGER,
+  p_email TEXT,
+  p_headline TEXT,
+  p_bio TEXT,
+  p_employment JSONB,
+  p_achievements JSONB
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_name TEXT := btrim(coalesce(p_full_name, ''));
+  v_phone TEXT;
+  v_year INTEGER := p_graduation_year;
+  v_batch public.batches%ROWTYPE;
+  v_profile_id UUID;
+  v_slug TEXT;
+BEGIN
+  IF char_length(v_name) < 2 THEN
+    RAISE EXCEPTION 'Full name is required';
+  END IF;
+  v_phone := public.normalize_phone_number(p_phone);
+  IF v_phone IS NULL THEN
+    RAISE EXCEPTION 'Enter a Bangladesh mobile number as 01XXXXXXXXX';
+  END IF;
+  IF v_year IS NOT NULL AND (v_year < 1990 OR v_year > 2100) THEN
+    RAISE EXCEPTION 'Graduation year is not valid';
+  END IF;
+  SELECT * INTO v_batch FROM public.batches WHERE id = p_batch_id AND is_active;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Choose a batch';
+  END IF;
+
+  v_slug := trim(both '-' FROM regexp_replace(lower(v_name), '[^a-z0-9]+', '-', 'g'));
+  IF v_slug = '' THEN
+    v_slug := 'alumnus';
+  END IF;
+  v_slug := v_slug || '-' || substr(md5(v_phone || clock_timestamp()::text), 1, 8);
+
+  INSERT INTO public.alumni_profiles (
+    public_slug, full_name, preferred_name, program_id, batch_id,
+    headline, bio, contact_email, phone_local, graduation_year,
+    academic_status, career_status, profile_state, publication_status, verification_status, source_type
+  ) VALUES (
+    v_slug, v_name, v_name, v_batch.program_id, v_batch.id,
+    nullif(btrim(coalesce(p_headline, '')), ''), nullif(btrim(coalesce(p_bio, '')), ''),
+    nullif(lower(btrim(coalesce(p_email, ''))), ''), v_phone, v_year,
+    NULL, NULL, 'active', 'pending_review', 'unverified', 'alumni_self_submission'
+  )
+  RETURNING id INTO v_profile_id;
+
+  PERFORM public.replace_submitted_roles(v_profile_id, p_employment);
+  PERFORM public.replace_submitted_achievements(v_profile_id, p_achievements);
+
+  INSERT INTO public.submissions (
+    profile_id, submission_type, status, source_type, summary, normalized_phone, current_version, submitted_at
+  ) VALUES (
+    v_profile_id, 'new_profile', 'pending', 'alumni_self_submission', v_name, v_phone, 1, now()
+  );
+
+  RETURN jsonb_build_object('success', true, 'profile_id', v_profile_id, 'slug', v_slug);
+END;
+$fn$;
+
+REVOKE ALL ON FUNCTION public.campus_ambassador_title(TEXT) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.replace_submitted_achievements(UUID, JSONB) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.profile_payload(UUID) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.lookup_student_roll(TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.register_student_account(TEXT, TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.save_student_profile(TEXT, TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.submit_alumni_profile(TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB) FROM PUBLIC;
+
+GRANT EXECUTE ON FUNCTION public.lookup_student_roll(TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.register_student_account(TEXT, TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.save_student_profile(TEXT, TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.submit_alumni_profile(TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB) TO anon, authenticated;
+
+NOTIFY pgrst, 'reload schema';
+
+-- ------------------------------------------------------------------------------
+-- Unknown-company admin requests and admin profile editing.
+-- Same end state as migration 016_company_requests_admin_edit.sql.
+-- ------------------------------------------------------------------------------
+-- A company typed during onboarding, and not already in the directory,
+-- becomes a pending request every admin can see. Admins can edit any profile.
+
+CREATE OR REPLACE FUNCTION public.notify_unknown_company()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_name TEXT;
+  v_normalized TEXT;
+  v_person TEXT;
+  v_source TEXT;
+BEGIN
+  IF TG_TABLE_NAME = 'employment_records' THEN
+    v_name := nullif(btrim(coalesce(NEW.custom_company_name, '')), '');
+    v_source := 'experience';
+  ELSE
+    v_name := nullif(btrim(coalesce(NEW.company_name, '')), '');
+    v_source := 'achievement';
+  END IF;
+  IF v_name IS NULL THEN
+    RETURN NEW;
+  END IF;
+
+  v_normalized := public.normalize_entity_name(v_name);
+  IF v_normalized IS NULL THEN
+    RETURN NEW;
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.companies
+    WHERE normalized_name = v_normalized AND is_active
+  ) THEN
+    RETURN NEW;
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.reference_data_suggestions
+    WHERE entity_type = 'company'
+      AND normalized_name = v_normalized
+      AND status = 'pending'
+  ) THEN
+    RETURN NEW;
+  END IF;
+
+  SELECT full_name INTO v_person FROM public.alumni_profiles WHERE id = NEW.profile_id;
+
+  INSERT INTO public.reference_data_suggestions (
+    entity_type, proposed_name, normalized_name, payload, status
+  ) VALUES (
+    'company',
+    v_name,
+    v_normalized,
+    jsonb_build_object(
+      'profile_id', NEW.profile_id,
+      'person_name', v_person,
+      'source', v_source
+    ),
+    'pending'
+  );
+
+  PERFORM public.write_audit_log(
+    'COMPANY_DATA_REQUESTED',
+    'companies',
+    NULL,
+    NEW.profile_id,
+    NULL,
+    NULL,
+    jsonb_build_object(
+      'company_name', v_name,
+      'person_name', v_person,
+      'source', v_source,
+      'message', 'Add company data for ' || v_name || coalesce(' (' || v_person || ')', '')
+    )
+  );
+
+  RETURN NEW;
+END;
+$fn$;
+
+DROP TRIGGER IF EXISTS employment_unknown_company ON public.employment_records;
+CREATE TRIGGER employment_unknown_company
+  AFTER INSERT ON public.employment_records
+  FOR EACH ROW EXECUTE FUNCTION public.notify_unknown_company();
+
+DROP TRIGGER IF EXISTS achievement_unknown_company ON public.achievements;
+CREATE TRIGGER achievement_unknown_company
+  AFTER INSERT ON public.achievements
+  FOR EACH ROW EXECUTE FUNCTION public.notify_unknown_company();
+
+CREATE OR REPLACE FUNCTION public.admin_company_requests()
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+BEGIN
+  IF NOT public.is_admin_or_super() THEN
+    RAISE EXCEPTION 'Only an Admin can read company requests';
+  END IF;
+  RETURN coalesce((
+    SELECT jsonb_agg(jsonb_build_object(
+      'id', s.id,
+      'company_name', s.proposed_name,
+      'profile_id', s.payload->>'profile_id',
+      'person_name', s.payload->>'person_name',
+      'source', s.payload->>'source',
+      'created_at', s.created_at
+    ) ORDER BY s.created_at DESC)
+    FROM public.reference_data_suggestions s
+    WHERE s.entity_type = 'company' AND s.status = 'pending'
+  ), '[]'::jsonb);
+END;
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.admin_list_profiles()
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+BEGIN
+  IF NOT public.is_admin_or_super() THEN
+    RAISE EXCEPTION 'Only an Admin can list profiles';
+  END IF;
+  RETURN coalesce((
+    SELECT jsonb_agg(jsonb_build_object(
+      'id', p.id,
+      'full_name', p.full_name,
+      'phone', p.phone_local,
+      'batch_name', b.display_name,
+      'publication_status', p.publication_status,
+      'student_id', r.student_id,
+      'updated_at', p.updated_at
+    ) ORDER BY p.updated_at DESC)
+    FROM public.alumni_profiles p
+    LEFT JOIN public.batches b ON b.id = p.batch_id
+    LEFT JOIN public.student_id_registry r ON r.id = p.student_id_registry_id
+    WHERE p.profile_state = 'active'
+  ), '[]'::jsonb);
+END;
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.admin_profile_payload(p_profile_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+BEGIN
+  IF NOT public.is_admin_or_super() THEN
+    RAISE EXCEPTION 'Only an Admin can read a profile';
+  END IF;
+  RETURN public.profile_payload(p_profile_id);
+END;
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.admin_save_profile(
+  p_profile_id UUID,
+  p_full_name TEXT,
+  p_phone TEXT,
+  p_batch_id UUID,
+  p_graduation_year INTEGER,
+  p_email TEXT,
+  p_headline TEXT,
+  p_bio TEXT,
+  p_employment JSONB,
+  p_achievements JSONB
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_name TEXT := btrim(coalesce(p_full_name, ''));
+  v_phone TEXT;
+  v_batch public.batches%ROWTYPE;
+  v_year INTEGER := p_graduation_year;
+BEGIN
+  IF NOT public.is_admin_or_super() THEN
+    RAISE EXCEPTION 'Only an Admin can edit a profile';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.alumni_profiles WHERE id = p_profile_id) THEN
+    RAISE EXCEPTION 'Profile was not found';
+  END IF;
+  IF char_length(v_name) < 2 THEN
+    RAISE EXCEPTION 'Full name is required';
+  END IF;
+  v_phone := public.normalize_phone_number(p_phone);
+  IF v_phone IS NULL THEN
+    RAISE EXCEPTION 'Enter a Bangladesh mobile number as 01XXXXXXXXX';
+  END IF;
+  IF v_year IS NOT NULL AND (v_year < 1990 OR v_year > 2100) THEN
+    RAISE EXCEPTION 'Graduation year is not valid';
+  END IF;
+  SELECT * INTO v_batch FROM public.batches WHERE id = p_batch_id AND is_active;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Choose a batch';
+  END IF;
+
+  UPDATE public.alumni_profiles
+  SET full_name = v_name,
+      preferred_name = v_name,
+      batch_id = v_batch.id,
+      program_id = v_batch.program_id,
+      graduation_year = v_year,
+      headline = nullif(btrim(coalesce(p_headline, '')), ''),
+      bio = nullif(btrim(coalesce(p_bio, '')), ''),
+      contact_email = nullif(lower(btrim(coalesce(p_email, ''))), ''),
+      phone_local = v_phone,
+      updated_by = auth.uid(),
+      updated_at = now()
+  WHERE id = p_profile_id;
+
+  UPDATE public.student_id_registry
+  SET batch_id = v_batch.id,
+      normalized_phone = v_phone,
+      updated_by = auth.uid(),
+      updated_at = now()
+  WHERE claimed_profile_id = p_profile_id;
+
+  PERFORM public.replace_submitted_roles(p_profile_id, p_employment);
+  PERFORM public.replace_submitted_achievements(p_profile_id, p_achievements);
+
+  PERFORM public.write_audit_log(
+    'PROFILE_EDITED_BY_ADMIN', 'alumni_profiles', p_profile_id, p_profile_id, NULL,
+    NULL, jsonb_build_object('full_name', v_name)
+  );
+
+  RETURN public.profile_payload(p_profile_id);
+END;
+$fn$;
+
+REVOKE ALL ON FUNCTION public.notify_unknown_company() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.admin_company_requests() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.admin_list_profiles() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.admin_profile_payload(UUID) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.admin_save_profile(UUID, TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB) FROM PUBLIC;
+
+GRANT EXECUTE ON FUNCTION public.admin_company_requests() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_list_profiles() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_profile_payload(UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_save_profile(UUID, TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB) TO authenticated;
+
+NOTIFY pgrst, 'reload schema';
+
+-- Pending updates for the admin dashboard.
+-- Same end state as migration 017_admin_pending_updates.sql.
+-- Pending Updates on the admin dashboard reads live submissions.
+
+CREATE OR REPLACE FUNCTION public.admin_pending_updates()
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+BEGIN
+  IF NOT public.is_admin_or_super() THEN
+    RAISE EXCEPTION 'Only an Admin can read pending updates';
+  END IF;
+
+  RETURN coalesce((
+    SELECT jsonb_agg(jsonb_build_object(
+      'id', s.id,
+      'profile_id', s.profile_id,
+      'person_name', coalesce(p.full_name, s.summary, 'Unnamed'),
+      'batch_name', b.display_name,
+      'source_type', s.source_type,
+      'submission_type', s.submission_type,
+      'headline', p.headline,
+      'status', s.status,
+      'current_version', s.current_version,
+      'submitted_at', s.submitted_at
+    ) ORDER BY s.submitted_at DESC NULLS LAST)
+    FROM public.submissions s
+    LEFT JOIN public.alumni_profiles p ON p.id = s.profile_id
+    LEFT JOIN public.batches b ON b.id = p.batch_id
+    WHERE s.status = 'pending'
+  ), '[]'::jsonb);
+END;
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.admin_decide_submission(
+  p_submission_id UUID,
+  p_action TEXT,
+  p_note TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_sub public.submissions%ROWTYPE;
+  v_note TEXT := nullif(btrim(coalesce(p_note, '')), '');
+  v_status TEXT;
+BEGIN
+  IF NOT public.is_admin_or_super() THEN
+    RAISE EXCEPTION 'Only an Admin can review a submission';
+  END IF;
+  IF p_action NOT IN ('approved', 'rejected', 'returned_for_changes') THEN
+    RAISE EXCEPTION 'Unsupported review action';
+  END IF;
+
+  SELECT * INTO v_sub FROM public.submissions WHERE id = p_submission_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Submission not found';
+  END IF;
+  IF v_sub.status <> 'pending' THEN
+    RAISE EXCEPTION 'Only a pending submission can be reviewed';
+  END IF;
+
+  v_status := CASE p_action
+    WHEN 'approved' THEN 'approved'
+    WHEN 'rejected' THEN 'rejected'
+    ELSE 'in_review'
+  END;
+
+  UPDATE public.submissions
+  SET status = v_status,
+      review_note = coalesce(v_note, 'Reviewed by admin'),
+      reviewed_by = auth.uid(),
+      reviewed_at = now(),
+      updated_at = now()
+  WHERE id = p_submission_id;
+
+  IF p_action = 'approved' AND v_sub.profile_id IS NOT NULL THEN
+    UPDATE public.alumni_profiles
+    SET publication_status = 'published',
+        published_by = auth.uid(),
+        published_at = now(),
+        updated_at = now()
+    WHERE id = v_sub.profile_id;
+  ELSIF p_action = 'rejected' AND v_sub.profile_id IS NOT NULL THEN
+    UPDATE public.alumni_profiles
+    SET publication_status = 'rejected',
+        updated_at = now()
+    WHERE id = v_sub.profile_id;
+  END IF;
+
+  PERFORM public.write_audit_log(
+    'SUBMISSION_REVIEWED', 'submissions', p_submission_id, v_sub.profile_id, p_submission_id,
+    jsonb_build_object('status', 'pending'),
+    jsonb_build_object('status', v_status, 'note', coalesce(v_note, 'Reviewed by admin'))
+  );
+
+  RETURN jsonb_build_object('success', true, 'status', v_status);
+END;
+$fn$;
+
+REVOKE ALL ON FUNCTION public.admin_pending_updates() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.admin_decide_submission(UUID, TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.admin_pending_updates() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_decide_submission(UUID, TEXT, TEXT) TO authenticated;
+
+-- Social links written during signup and profile edit.
+-- Same end state as migration 017_social_links_sync.sql.
+
+CREATE OR REPLACE FUNCTION public.replace_submitted_social_links(
+  p_profile_id UUID,
+  p_linkedin TEXT,
+  p_facebook TEXT
+)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+BEGIN
+  DELETE FROM public.profile_social_links
+  WHERE profile_id = p_profile_id AND platform IN ('linkedin', 'facebook');
+
+  IF nullif(btrim(coalesce(p_linkedin, '')), '') IS NOT NULL THEN
+    INSERT INTO public.profile_social_links (profile_id, platform, url, label, sort_order)
+    VALUES (p_profile_id, 'linkedin', btrim(p_linkedin), 'LinkedIn', 0);
+  END IF;
+
+  IF nullif(btrim(coalesce(p_facebook, '')), '') IS NOT NULL THEN
+    INSERT INTO public.profile_social_links (profile_id, platform, url, label, sort_order)
+    VALUES (p_profile_id, 'facebook', btrim(p_facebook), 'Facebook', 1);
+  END IF;
+END;
+$fn$;
+
+REVOKE ALL ON FUNCTION public.replace_submitted_social_links(UUID, TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.replace_submitted_social_links(UUID, TEXT, TEXT) TO anon, authenticated;
+
+NOTIFY pgrst, 'reload schema';
+
+-- Same end state as migration 018_alumni_optional_student_id.sql.
+-- Alumni may submit without a student ID. A roster student ID, on submit or later edit, unlocks the full directory.
+-- Home district is stored on the profile. Phone-only login covers alumni who have no student ID yet.
+
+CREATE OR REPLACE FUNCTION public.profile_payload(p_profile_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_profile public.alumni_profiles%ROWTYPE;
+  v_batch public.batches%ROWTYPE;
+  v_student TEXT;
+  v_roles JSONB;
+  v_achievements JSONB;
+BEGIN
+  SELECT * INTO v_profile FROM public.alumni_profiles WHERE id = p_profile_id;
+  IF NOT FOUND THEN
+    RETURN NULL;
+  END IF;
+  SELECT * INTO v_batch FROM public.batches WHERE id = v_profile.batch_id;
+  SELECT student_id INTO v_student
+  FROM public.student_id_registry
+  WHERE id = v_profile.student_id_registry_id;
+
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'organization_name', r.custom_company_name,
+    'job_title', r.custom_job_title,
+    'employment_type', replace(coalesce(t.slug, 'part-time'), '-', '_'),
+    'start_year', to_char(r.start_date, 'YYYY'),
+    'end_year', to_char(r.end_date, 'YYYY'),
+    'is_current', r.is_current
+  ) ORDER BY r.sort_order), '[]'::jsonb)
+  INTO v_roles
+  FROM public.employment_records r
+  LEFT JOIN public.employment_types t ON t.id = r.employment_type_id
+  WHERE r.profile_id = p_profile_id;
+
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'kind', a.kind,
+    'company_name', a.company_name,
+    'title', a.title,
+    'year', a.year,
+    'experience', CASE WHEN a.kind = 'campus_ambassador' THEN a.description ELSE NULL END,
+    'event_name', a.event_name,
+    'position', a.position,
+    'organizer', a.organizer,
+    'details', CASE WHEN a.kind = 'competition' THEN a.description ELSE NULL END
+  ) ORDER BY a.created_at), '[]'::jsonb)
+  INTO v_achievements
+  FROM public.achievements a
+  WHERE a.profile_id = p_profile_id;
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'profile_id', v_profile.id,
+    'slug', v_profile.public_slug,
+    'student_id', v_student,
+    'full_name', v_profile.full_name,
+    'phone', v_profile.phone_local,
+    'email', v_profile.contact_email,
+    'headline', v_profile.headline,
+    'bio', v_profile.bio,
+    'district', v_profile.district,
+    'batch_id', v_profile.batch_id,
+    'batch_name', v_batch.display_name,
+    'graduation_year', v_profile.graduation_year,
+    'employment', v_roles,
+    'achievements', v_achievements
+  );
+END;
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.attach_optional_student_id(
+  p_profile_id UUID,
+  p_student_id TEXT,
+  p_phone TEXT
+)
+RETURNS TEXT
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_student_id TEXT := nullif(regexp_replace(coalesce(p_student_id, ''), '\D', '', 'g'), '');
+  v_reg public.student_id_registry%ROWTYPE;
+  v_existing UUID;
+BEGIN
+  SELECT student_id_registry_id INTO v_existing
+  FROM public.alumni_profiles WHERE id = p_profile_id;
+
+  IF v_student_id IS NULL THEN
+    IF v_existing IS NULL THEN
+      RETURN NULL;
+    END IF;
+    SELECT student_id INTO v_student_id FROM public.student_id_registry WHERE id = v_existing;
+    RETURN v_student_id;
+  END IF;
+
+  SELECT * INTO v_reg FROM public.student_id_registry WHERE student_id = v_student_id FOR UPDATE;
+  IF NOT FOUND OR v_reg.enabled IS NOT TRUE OR v_reg.claim_status = 'disabled' THEN
+    RAISE EXCEPTION 'This student ID is not on the roster';
+  END IF;
+  IF v_reg.claimed_profile_id IS NOT NULL AND v_reg.claimed_profile_id IS DISTINCT FROM p_profile_id THEN
+    RAISE EXCEPTION 'This student ID already has an account';
+  END IF;
+  IF v_existing IS NOT NULL AND v_existing IS DISTINCT FROM v_reg.id THEN
+    RAISE EXCEPTION 'This profile already has a student ID';
+  END IF;
+
+  UPDATE public.alumni_profiles
+  SET student_id_registry_id = v_reg.id,
+      verification_status = 'student_id_verified',
+      updated_at = now()
+  WHERE id = p_profile_id;
+
+  UPDATE public.student_id_registry
+  SET claim_status = 'claimed',
+      claimed_profile_id = p_profile_id,
+      claimed_at = coalesce(claimed_at, now()),
+      normalized_phone = coalesce(normalized_phone, p_phone),
+      seed_phone = coalesce(seed_phone, p_phone),
+      updated_at = now()
+  WHERE id = v_reg.id;
+
+  RETURN v_reg.student_id;
+END;
+$fn$;
+
+DROP FUNCTION IF EXISTS public.submit_alumni_profile(TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB);
+DROP FUNCTION IF EXISTS public.submit_alumni_profile(TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB);
+
+CREATE OR REPLACE FUNCTION public.submit_alumni_profile(
+  p_full_name TEXT,
+  p_phone TEXT,
+  p_batch_id UUID,
+  p_graduation_year INTEGER,
+  p_email TEXT,
+  p_headline TEXT,
+  p_bio TEXT,
+  p_employment JSONB,
+  p_achievements JSONB,
+  p_student_id TEXT DEFAULT NULL,
+  p_district TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_name TEXT := btrim(coalesce(p_full_name, ''));
+  v_phone TEXT;
+  v_year INTEGER := p_graduation_year;
+  v_batch public.batches%ROWTYPE;
+  v_profile_id UUID;
+  v_slug TEXT;
+  v_district TEXT := nullif(btrim(coalesce(p_district, '')), '');
+BEGIN
+  IF char_length(v_name) < 2 THEN
+    RAISE EXCEPTION 'Full name is required';
+  END IF;
+  v_phone := public.normalize_phone_number(p_phone);
+  IF v_phone IS NULL THEN
+    RAISE EXCEPTION 'Enter a Bangladesh mobile number as 01XXXXXXXXX';
+  END IF;
+  IF v_year IS NOT NULL AND (v_year < 1990 OR v_year > 2100) THEN
+    RAISE EXCEPTION 'Graduation year is not valid';
+  END IF;
+  SELECT * INTO v_batch FROM public.batches WHERE id = p_batch_id AND is_active;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Choose a batch';
+  END IF;
+
+  v_slug := trim(both '-' FROM regexp_replace(lower(v_name), '[^a-z0-9]+', '-', 'g'));
+  IF v_slug = '' THEN
+    v_slug := 'alumnus';
+  END IF;
+  v_slug := v_slug || '-' || substr(md5(v_phone || clock_timestamp()::text), 1, 8);
+
+  INSERT INTO public.alumni_profiles (
+    public_slug, full_name, preferred_name, program_id, batch_id,
+    headline, bio, contact_email, phone_local, graduation_year, district,
+    academic_status, career_status, profile_state, publication_status, verification_status, source_type
+  ) VALUES (
+    v_slug, v_name, v_name, v_batch.program_id, v_batch.id,
+    nullif(btrim(coalesce(p_headline, '')), ''), nullif(btrim(coalesce(p_bio, '')), ''),
+    nullif(lower(btrim(coalesce(p_email, ''))), ''), v_phone, v_year, v_district,
+    NULL, NULL, 'active', 'pending_review', 'unverified', 'alumni_self_submission'
+  )
+  RETURNING id INTO v_profile_id;
+
+  PERFORM public.attach_optional_student_id(v_profile_id, p_student_id, v_phone);
+  PERFORM public.replace_submitted_roles(v_profile_id, p_employment);
+  PERFORM public.replace_submitted_achievements(v_profile_id, p_achievements);
+
+  INSERT INTO public.submissions (
+    profile_id, submission_type, status, source_type, summary, normalized_phone, current_version, submitted_at
+  ) VALUES (
+    v_profile_id, 'new_profile', 'pending', 'alumni_self_submission', v_name, v_phone, 1, now()
+  );
+
+  RETURN public.profile_payload(v_profile_id);
+END;
+$fn$;
+
+DROP FUNCTION IF EXISTS public.save_student_profile(TEXT, TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB);
+DROP FUNCTION IF EXISTS public.save_student_profile(TEXT, TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB);
+
+CREATE OR REPLACE FUNCTION public.save_student_profile(
+  p_student_id TEXT,
+  p_phone TEXT,
+  p_full_name TEXT,
+  p_batch_id UUID,
+  p_graduation_year INTEGER,
+  p_email TEXT,
+  p_headline TEXT,
+  p_bio TEXT,
+  p_employment JSONB,
+  p_achievements JSONB,
+  p_district TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_phone TEXT;
+  v_profile_id UUID;
+  v_name TEXT := btrim(coalesce(p_full_name, ''));
+  v_batch public.batches%ROWTYPE;
+  v_year INTEGER := p_graduation_year;
+  v_district TEXT := nullif(btrim(coalesce(p_district, '')), '');
+BEGIN
+  v_phone := public.normalize_phone_number(p_phone);
+  IF v_phone IS NULL THEN
+    RAISE EXCEPTION 'Enter a Bangladesh mobile number as 01XXXXXXXXX';
+  END IF;
+
+  SELECT claimed_profile_id INTO v_profile_id
+  FROM public.student_id_registry
+  WHERE student_id = nullif(regexp_replace(coalesce(p_student_id, ''), '\D', '', 'g'), '')
+    AND normalized_phone = v_phone
+    AND claimed_profile_id IS NOT NULL;
+
+  IF v_profile_id IS NULL THEN
+    SELECT id INTO v_profile_id
+    FROM public.alumni_profiles
+    WHERE phone_local = v_phone
+    ORDER BY updated_at DESC
+    LIMIT 1;
+  END IF;
+
+  IF v_profile_id IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'status', 'not_found');
+  END IF;
+  IF char_length(v_name) < 2 THEN
+    RAISE EXCEPTION 'Full name is required';
+  END IF;
+  IF v_year IS NOT NULL AND (v_year < 1990 OR v_year > 2100) THEN
+    RAISE EXCEPTION 'Graduation year is not valid';
+  END IF;
+  SELECT * INTO v_batch FROM public.batches WHERE id = p_batch_id AND is_active;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Choose a batch';
+  END IF;
+
+  UPDATE public.alumni_profiles
+  SET full_name = v_name,
+      preferred_name = v_name,
+      batch_id = v_batch.id,
+      program_id = v_batch.program_id,
+      graduation_year = v_year,
+      headline = nullif(btrim(coalesce(p_headline, '')), ''),
+      bio = nullif(btrim(coalesce(p_bio, '')), ''),
+      contact_email = nullif(lower(btrim(coalesce(p_email, ''))), ''),
+      district = coalesce(v_district, district),
+      academic_status = NULL,
+      career_status = NULL,
+      updated_at = now()
+  WHERE id = v_profile_id;
+
+  PERFORM public.attach_optional_student_id(v_profile_id, p_student_id, v_phone);
+
+  UPDATE public.student_id_registry
+  SET batch_id = v_batch.id, updated_at = now()
+  WHERE claimed_profile_id = v_profile_id;
+
+  PERFORM public.replace_submitted_roles(v_profile_id, p_employment);
+  PERFORM public.replace_submitted_achievements(v_profile_id, p_achievements);
+  RETURN public.profile_payload(v_profile_id);
+END;
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.login_alumni_account(p_phone TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_phone TEXT;
+  v_profile_id UUID;
+BEGIN
+  v_phone := public.normalize_phone_number(p_phone);
+  IF v_phone IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'status', 'not_found');
+  END IF;
+
+  SELECT id INTO v_profile_id
+  FROM public.alumni_profiles
+  WHERE phone_local = v_phone
+  ORDER BY (student_id_registry_id IS NULL), updated_at DESC
+  LIMIT 1;
+
+  IF v_profile_id IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'status', 'not_found');
+  END IF;
+  RETURN public.profile_payload(v_profile_id);
+END;
+$fn$;
+
+REVOKE ALL ON FUNCTION public.attach_optional_student_id(UUID, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.submit_alumni_profile(TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB, TEXT, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.save_student_profile(TEXT, TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.login_alumni_account(TEXT) FROM PUBLIC;
+
+GRANT EXECUTE ON FUNCTION public.submit_alumni_profile(TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB, TEXT, TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.save_student_profile(TEXT, TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB, TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.login_alumni_account(TEXT) TO anon, authenticated;
+
+NOTIFY pgrst, 'reload schema';
+
+-- Same end state as migration 019_profile_photos.sql.
+-- Profile photos: one compressed JPEG per profile, readable on the public directory.
+
+UPDATE storage.buckets
+SET public = true,
+    file_size_limit = 1048576,
+    allowed_mime_types = ARRAY['image/jpeg', 'image/png', 'image/webp']
+WHERE id = 'profile-photos';
+
+DROP POLICY IF EXISTS "Public read profile photos" ON storage.objects;
+CREATE POLICY "Public read profile photos"
+  ON storage.objects FOR SELECT
+  TO anon, authenticated
+  USING (bucket_id = 'profile-photos');
+
+DROP POLICY IF EXISTS "Directory members upload profile photos" ON storage.objects;
+CREATE POLICY "Directory members upload profile photos"
+  ON storage.objects FOR INSERT
+  TO anon, authenticated
+  WITH CHECK (
+    bucket_id = 'profile-photos'
+    AND name ~ '^[0-9a-fA-F-]{36}\.jpg$'
+  );
+
+DROP POLICY IF EXISTS "Directory members replace profile photos" ON storage.objects;
+CREATE POLICY "Directory members replace profile photos"
+  ON storage.objects FOR UPDATE
+  TO anon, authenticated
+  USING (
+    bucket_id = 'profile-photos'
+    AND name ~ '^[0-9a-fA-F-]{36}\.jpg$'
+  )
+  WITH CHECK (
+    bucket_id = 'profile-photos'
+    AND name ~ '^[0-9a-fA-F-]{36}\.jpg$'
+  );
+
+CREATE OR REPLACE FUNCTION public.set_profile_photo(
+  p_profile_id UUID,
+  p_phone TEXT,
+  p_path TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_phone TEXT;
+  v_path TEXT := btrim(coalesce(p_path, ''));
+BEGIN
+  v_phone := public.normalize_phone_number(p_phone);
+  IF v_phone IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'status', 'not_found');
+  END IF;
+  IF v_path IS DISTINCT FROM p_profile_id::text || '.jpg' THEN
+    RAISE EXCEPTION 'Photo path is not valid';
+  END IF;
+  UPDATE public.alumni_profiles
+  SET profile_photo_path = v_path,
+      updated_at = now()
+  WHERE id = p_profile_id
+    AND phone_local = v_phone;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'status', 'not_found');
+  END IF;
+  RETURN public.profile_payload(p_profile_id);
+END;
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.profile_payload(p_profile_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_profile public.alumni_profiles%ROWTYPE;
+  v_batch public.batches%ROWTYPE;
+  v_student TEXT;
+  v_roles JSONB;
+  v_achievements JSONB;
+BEGIN
+  SELECT * INTO v_profile FROM public.alumni_profiles WHERE id = p_profile_id;
+  IF NOT FOUND THEN
+    RETURN NULL;
+  END IF;
+  SELECT * INTO v_batch FROM public.batches WHERE id = v_profile.batch_id;
+  SELECT student_id INTO v_student
+  FROM public.student_id_registry
+  WHERE id = v_profile.student_id_registry_id;
+
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'organization_name', r.custom_company_name,
+    'job_title', r.custom_job_title,
+    'employment_type', replace(coalesce(t.slug, 'part-time'), '-', '_'),
+    'start_year', to_char(r.start_date, 'YYYY'),
+    'end_year', to_char(r.end_date, 'YYYY'),
+    'is_current', r.is_current
+  ) ORDER BY r.sort_order), '[]'::jsonb)
+  INTO v_roles
+  FROM public.employment_records r
+  LEFT JOIN public.employment_types t ON t.id = r.employment_type_id
+  WHERE r.profile_id = p_profile_id;
+
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'kind', a.kind,
+    'company_name', a.company_name,
+    'title', a.title,
+    'year', a.year,
+    'experience', CASE WHEN a.kind = 'campus_ambassador' THEN a.description ELSE NULL END,
+    'event_name', a.event_name,
+    'position', a.position,
+    'organizer', a.organizer,
+    'details', CASE WHEN a.kind = 'competition' THEN a.description ELSE NULL END
+  ) ORDER BY a.created_at), '[]'::jsonb)
+  INTO v_achievements
+  FROM public.achievements a
+  WHERE a.profile_id = p_profile_id;
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'profile_id', v_profile.id,
+    'slug', v_profile.public_slug,
+    'student_id', v_student,
+    'full_name', v_profile.full_name,
+    'phone', v_profile.phone_local,
+    'email', v_profile.contact_email,
+    'headline', v_profile.headline,
+    'bio', v_profile.bio,
+    'district', v_profile.district,
+    'division', v_profile.division,
+    'upazila', v_profile.upazila,
+    'profile_photo_path', v_profile.profile_photo_path,
+    'batch_id', v_profile.batch_id,
+    'batch_name', v_batch.display_name,
+    'graduation_year', v_profile.graduation_year,
+    'employment', v_roles,
+    'achievements', v_achievements
+  );
+END;
+$fn$;
+
+DROP FUNCTION IF EXISTS public.submit_alumni_profile(TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB, TEXT, TEXT);
+
+CREATE OR REPLACE FUNCTION public.submit_alumni_profile(
+  p_full_name TEXT,
+  p_phone TEXT,
+  p_batch_id UUID,
+  p_graduation_year INTEGER,
+  p_email TEXT,
+  p_headline TEXT,
+  p_bio TEXT,
+  p_employment JSONB,
+  p_achievements JSONB,
+  p_student_id TEXT DEFAULT NULL,
+  p_district TEXT DEFAULT NULL,
+  p_division TEXT DEFAULT NULL,
+  p_upazila TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_name TEXT := btrim(coalesce(p_full_name, ''));
+  v_phone TEXT;
+  v_year INTEGER := p_graduation_year;
+  v_batch public.batches%ROWTYPE;
+  v_profile_id UUID;
+  v_slug TEXT;
+BEGIN
+  IF char_length(v_name) < 2 THEN
+    RAISE EXCEPTION 'Full name is required';
+  END IF;
+  v_phone := public.normalize_phone_number(p_phone);
+  IF v_phone IS NULL THEN
+    RAISE EXCEPTION 'Enter a Bangladesh mobile number as 01XXXXXXXXX';
+  END IF;
+  IF v_year IS NOT NULL AND (v_year < 1990 OR v_year > 2100) THEN
+    RAISE EXCEPTION 'Graduation year is not valid';
+  END IF;
+  SELECT * INTO v_batch FROM public.batches WHERE id = p_batch_id AND is_active;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Choose a batch';
+  END IF;
+
+  v_slug := trim(both '-' FROM regexp_replace(lower(v_name), '[^a-z0-9]+', '-', 'g'));
+  IF v_slug = '' THEN v_slug := 'alumnus'; END IF;
+  v_slug := v_slug || '-' || substr(md5(v_phone || clock_timestamp()::text), 1, 8);
+
+  INSERT INTO public.alumni_profiles (
+    public_slug, full_name, preferred_name, program_id, batch_id,
+    headline, bio, contact_email, phone_local, graduation_year, division, district, upazila,
+    academic_status, career_status, profile_state, publication_status, verification_status, source_type
+  ) VALUES (
+    v_slug, v_name, v_name, v_batch.program_id, v_batch.id,
+    nullif(btrim(coalesce(p_headline, '')), ''), nullif(btrim(coalesce(p_bio, '')), ''),
+    nullif(lower(btrim(coalesce(p_email, ''))), ''), v_phone, v_year,
+    nullif(btrim(coalesce(p_division, '')), ''),
+    nullif(btrim(coalesce(p_district, '')), ''),
+    nullif(btrim(coalesce(p_upazila, '')), ''),
+    NULL, NULL, 'active', 'pending_review', 'unverified', 'alumni_self_submission'
+  )
+  RETURNING id INTO v_profile_id;
+
+  PERFORM public.attach_optional_student_id(v_profile_id, p_student_id, v_phone);
+  PERFORM public.replace_submitted_roles(v_profile_id, p_employment);
+  PERFORM public.replace_submitted_achievements(v_profile_id, p_achievements);
+
+  INSERT INTO public.submissions (
+    profile_id, submission_type, status, source_type, summary, normalized_phone, current_version, submitted_at
+  ) VALUES (
+    v_profile_id, 'new_profile', 'pending', 'alumni_self_submission', v_name, v_phone, 1, now()
+  );
+
+  RETURN public.profile_payload(v_profile_id);
+END;
+$fn$;
+
+DROP FUNCTION IF EXISTS public.save_student_profile(TEXT, TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB, TEXT);
+
+CREATE OR REPLACE FUNCTION public.save_student_profile(
+  p_student_id TEXT,
+  p_phone TEXT,
+  p_full_name TEXT,
+  p_batch_id UUID,
+  p_graduation_year INTEGER,
+  p_email TEXT,
+  p_headline TEXT,
+  p_bio TEXT,
+  p_employment JSONB,
+  p_achievements JSONB,
+  p_district TEXT DEFAULT NULL,
+  p_division TEXT DEFAULT NULL,
+  p_upazila TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_phone TEXT;
+  v_profile_id UUID;
+  v_name TEXT := btrim(coalesce(p_full_name, ''));
+  v_batch public.batches%ROWTYPE;
+  v_year INTEGER := p_graduation_year;
+BEGIN
+  v_phone := public.normalize_phone_number(p_phone);
+  IF v_phone IS NULL THEN
+    RAISE EXCEPTION 'Enter a Bangladesh mobile number as 01XXXXXXXXX';
+  END IF;
+
+  SELECT claimed_profile_id INTO v_profile_id
+  FROM public.student_id_registry
+  WHERE student_id = nullif(regexp_replace(coalesce(p_student_id, ''), '\D', '', 'g'), '')
+    AND normalized_phone = v_phone
+    AND claimed_profile_id IS NOT NULL;
+
+  IF v_profile_id IS NULL THEN
+    SELECT id INTO v_profile_id
+    FROM public.alumni_profiles
+    WHERE phone_local = v_phone
+    ORDER BY (student_id_registry_id IS NULL), updated_at DESC
+    LIMIT 1;
+  END IF;
+
+  IF v_profile_id IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'status', 'not_found');
+  END IF;
+  IF char_length(v_name) < 2 THEN
+    RAISE EXCEPTION 'Full name is required';
+  END IF;
+  IF v_year IS NOT NULL AND (v_year < 1990 OR v_year > 2100) THEN
+    RAISE EXCEPTION 'Graduation year is not valid';
+  END IF;
+  SELECT * INTO v_batch FROM public.batches WHERE id = p_batch_id AND is_active;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Choose a batch';
+  END IF;
+
+  UPDATE public.alumni_profiles
+  SET full_name = v_name,
+      preferred_name = v_name,
+      batch_id = v_batch.id,
+      program_id = v_batch.program_id,
+      graduation_year = v_year,
+      headline = nullif(btrim(coalesce(p_headline, '')), ''),
+      bio = nullif(btrim(coalesce(p_bio, '')), ''),
+      contact_email = nullif(lower(btrim(coalesce(p_email, ''))), ''),
+      division = coalesce(nullif(btrim(coalesce(p_division, '')), ''), division),
+      district = coalesce(nullif(btrim(coalesce(p_district, '')), ''), district),
+      upazila = coalesce(nullif(btrim(coalesce(p_upazila, '')), ''), upazila),
+      academic_status = NULL,
+      career_status = NULL,
+      updated_at = now()
+  WHERE id = v_profile_id;
+
+  PERFORM public.attach_optional_student_id(v_profile_id, p_student_id, v_phone);
+
+  UPDATE public.student_id_registry
+  SET batch_id = v_batch.id, updated_at = now()
+  WHERE claimed_profile_id = v_profile_id;
+
+  PERFORM public.replace_submitted_roles(v_profile_id, p_employment);
+  PERFORM public.replace_submitted_achievements(v_profile_id, p_achievements);
+  RETURN public.profile_payload(v_profile_id);
+END;
+$fn$;
+
+REVOKE ALL ON FUNCTION public.set_profile_photo(UUID, TEXT, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.submit_alumni_profile(TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB, TEXT, TEXT, TEXT, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.save_student_profile(TEXT, TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB, TEXT, TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.set_profile_photo(UUID, TEXT, TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.submit_alumni_profile(TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB, TEXT, TEXT, TEXT, TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.save_student_profile(TEXT, TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB, TEXT, TEXT, TEXT) TO anon, authenticated;
+
+NOTIFY pgrst, 'reload schema';

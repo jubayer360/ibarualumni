@@ -17,6 +17,7 @@ import {
   CheckCircle2,
   Sparkles
 } from 'lucide-react';
+import { sortByLabel } from '../../lib/sort-alpha';
 import { organizationService } from '../../services/organization-service';
 import { profileService } from '../../services/profile-service';
 import { Organization, Industry } from '../../types/database.types';
@@ -37,7 +38,6 @@ export const AdminCompaniesView: React.FC = () => {
   const [formName, setFormName] = useState('');
   const [formSlug, setFormSlug] = useState('');
   const [formIndustryId, setFormIndustryId] = useState('');
-  const [formCity, setFormCity] = useState('Dhaka');
   const [formCountry, setFormCountry] = useState('Bangladesh');
   const [formWebsite, setFormWebsite] = useState('');
   const [formDescription, setFormDescription] = useState('');
@@ -73,8 +73,7 @@ export const AdminCompaniesView: React.FC = () => {
   const handleOpenAddModal = () => {
     setFormName('');
     setFormSlug('');
-    setFormIndustryId(industries[0]?.id || 'ind-fmcg');
-    setFormCity('Dhaka');
+    setFormIndustryId('');
     setFormCountry('Bangladesh');
     setFormWebsite('');
     setFormDescription('');
@@ -91,9 +90,8 @@ export const AdminCompaniesView: React.FC = () => {
     setEditingOrg(org);
     setFormName(org.name);
     setFormSlug(org.slug);
-    setFormIndustryId(org.industry_id || industries[0]?.id || '');
-    setFormCity(org.headquarters_city || 'Dhaka');
-    setFormCountry(org.country || 'Bangladesh');
+    setFormIndustryId(org.industry_id || '');
+    setFormCountry(org.country || '');
     setFormWebsite(org.website || org.website_url || '');
     setFormDescription(org.description || '');
     setFormLogoUrl(org.logo_url || '');
@@ -183,6 +181,10 @@ export const AdminCompaniesView: React.FC = () => {
       setFormError('Company name is required.');
       return;
     }
+    if (!formIndustryId) {
+      setFormError('Industry is required.');
+      return;
+    }
 
     const slug = formSlug.trim() || formName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     
@@ -201,7 +203,7 @@ export const AdminCompaniesView: React.FC = () => {
           name: formName.trim(),
           slug,
           industry_id: formIndustryId,
-          headquarters_city: formCity.trim(),
+          headquarters_city: '',
           country: formCountry.trim(),
           website: formWebsite.trim() || undefined,
           website_url: formWebsite.trim() || undefined,
@@ -216,7 +218,7 @@ export const AdminCompaniesView: React.FC = () => {
           normalized_name: formName.trim().toLowerCase(),
           slug,
           industry_id: formIndustryId,
-          headquarters_city: formCity.trim(),
+          headquarters_city: '',
           country: formCountry.trim(),
           website: formWebsite.trim() || undefined,
           website_url: formWebsite.trim() || undefined,
@@ -275,7 +277,7 @@ export const AdminCompaniesView: React.FC = () => {
     const matchesSearch = 
       o.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       o.slug.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (o.headquarters_city && o.headquarters_city.toLowerCase().includes(searchQuery.toLowerCase()));
+      (o.country && o.country.toLowerCase().includes(searchQuery.toLowerCase()));
     
     const matchesIndustry = selectedIndustry === 'all' || o.industry_id === selectedIndustry;
     return matchesSearch && matchesIndustry;
@@ -308,7 +310,7 @@ export const AdminCompaniesView: React.FC = () => {
             className="bg-[#0A1224] border border-slate-800 text-xs text-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-blue-500 cursor-pointer"
           >
             <option value="all">All Industries ({orgs.length})</option>
-            {industries.map(ind => (
+            {sortByLabel(industries, (ind) => ind.name).map(ind => (
               <option key={ind.id} value={ind.id}>
                 {ind.name}
               </option>
@@ -345,7 +347,7 @@ export const AdminCompaniesView: React.FC = () => {
             <tr className="border-b border-slate-800 text-[11px] font-mono uppercase tracking-wider text-slate-400">
               <th className="py-3 px-3">Company & Logo</th>
               <th className="py-3 px-3">Industry</th>
-              <th className="py-3 px-3">Headquarters</th>
+              <th className="py-3 px-3">Country</th>
               <th className="py-3 px-3">Alumni Count</th>
               <th className="py-3 px-3">Slug</th>
               <th className="py-3 px-3 text-right">Actions</th>
@@ -412,7 +414,7 @@ export const AdminCompaniesView: React.FC = () => {
                     <td className="py-3 px-3 text-slate-400">
                       <div className="flex items-center gap-1 text-[11px]">
                         <MapPin className="w-3 h-3 text-slate-500 flex-shrink-0" />
-                        <span>{o.headquarters_city || 'Dhaka'}, {o.country || 'Bangladesh'}</span>
+                        <span>{o.country || '—'}</span>
                       </div>
                     </td>
                     <td className="py-3 px-3">
@@ -629,14 +631,16 @@ export const AdminCompaniesView: React.FC = () => {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Industry
+                    Industry <span className="text-red-400">*</span>
                   </label>
                   <select
+                    required
                     value={formIndustryId}
                     onChange={(e) => setFormIndustryId(e.target.value)}
                     className="w-full bg-[#0A1224] border border-slate-800 focus:border-blue-500 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none cursor-pointer"
                   >
-                    {industries.map(ind => (
+                    <option value="" disabled>Select Industry</option>
+                    {sortByLabel(industries, (ind) => ind.name).map(ind => (
                       <option key={ind.id} value={ind.id}>
                         {ind.name}
                       </option>
@@ -645,32 +649,17 @@ export const AdminCompaniesView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Headquarters City
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Dhaka, Chittagong, Singapore"
-                    value={formCity}
-                    onChange={(e) => setFormCity(e.target.value)}
-                    className="w-full bg-[#0A1224] border border-slate-800 focus:border-blue-500 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Country
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Bangladesh"
-                    value={formCountry}
-                    onChange={(e) => setFormCountry(e.target.value)}
-                    className="w-full bg-[#0A1224] border border-slate-800 focus:border-blue-500 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"
-                  />
-                </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  Country
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Bangladesh"
+                  value={formCountry}
+                  onChange={(e) => setFormCountry(e.target.value)}
+                  className="w-full bg-[#0A1224] border border-slate-800 focus:border-blue-500 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"
+                />
               </div>
 
               <div>

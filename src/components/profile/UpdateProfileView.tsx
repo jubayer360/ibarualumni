@@ -9,18 +9,12 @@ import {
   Building2, 
   Save, 
   Send, 
-  ExternalLink, 
-  LogOut, 
   CheckCircle2, 
-  AlertCircle, 
   Smartphone, 
   Monitor, 
   Bell, 
   ChevronRight, 
-  ArrowLeft,
-  RotateCcw,
-  Layers,
-  Sparkle
+  ArrowLeft
 } from 'lucide-react';
 import { profileService } from '../../services/profile-service';
 import { batchService } from '../../services/batch-service';
@@ -44,6 +38,7 @@ import { LinksVisibilitySection } from './editor/LinksVisibilitySection';
 
 interface UpdateProfileViewProps {
   initialSlug?: string;
+  initialProfileId?: string;
   onViewPublicProfile: (slug: string) => void;
   onBackToDirectory: () => void;
 }
@@ -66,25 +61,32 @@ const SECTIONS: SectionNavConfig[] = [
   { id: 'links', label: 'Links & Visibility', desc: 'LinkedIn, personal links & privacy', icon: Globe }
 ];
 
+const BLANK_PROFILE_ID = 'prof-blank';
+
+const emptyProfile = (): Partial<AlumniProfile> => ({
+  id: BLANK_PROFILE_ID,
+  display_name: '',
+  official_name: '',
+  slug: '',
+  is_directory_visible: false,
+  verification_status: 'unverified'
+});
+
 export const UpdateProfileView: React.FC<UpdateProfileViewProps> = ({
   initialSlug,
+  initialProfileId,
   onViewPublicProfile,
   onBackToDirectory
 }) => {
-  // Determine starting profile
-  const allProfiles = useMemo(() => profileService.getAllProfiles(), []);
-
-  // Pick initial profile ID
-  const [selectedProfileId, setSelectedProfileId] = useState<string>(() => {
+  const [selectedProfileId] = useState<string>(() => {
+    if (initialProfileId && profileService.getEditableRecordById(initialProfileId)) {
+      return initialProfileId;
+    }
     if (initialSlug) {
       const rec = profileService.getFullRecordBySlug(initialSlug);
       if (rec) return rec.profile.id;
     }
-    const saved = localStorage.getItem('iba_active_profile_id');
-    if (saved) return saved;
-    // Default to Tanveer Rahman (or first available)
-    const tanveer = allProfiles.find(p => p.slug.includes('tanveer') || p.display_name.includes('Tanveer'));
-    return tanveer ? tanveer.id : (allProfiles[0]?.id || 'prof-demo-1');
+    return BLANK_PROFILE_ID;
   });
 
   // Active section
@@ -103,18 +105,15 @@ export const UpdateProfileView: React.FC<UpdateProfileViewProps> = ({
   const [socials, setSocials] = useState<SocialLink[]>([]);
   const [skills, setSkills] = useState<string[]>([]);
   const [interests, setInterests] = useState<string[]>([]);
-  const [languages, setLanguages] = useState<string[]>(['English (Fluent)', 'Bengali (Native)']);
+  const [languages, setLanguages] = useState<string[]>([]);
   const [journey, setJourney] = useState<IBAJourneyItem[]>([]);
-  const [jobFunction, setJobFunction] = useState<string>('Brand Management');
+  const [jobFunction, setJobFunction] = useState('');
 
   // Dirty state tracking for unsaved changes
   const [isDirty, setIsDirty] = useState(false);
-  const [showUnsavedPrompt, setShowUnsavedPrompt] = useState(false);
-  const [pendingSwitchProfileId, setPendingSwitchProfileId] = useState<string | null>(null);
 
   // Notifications popup state
   const [showNotifications, setShowNotifications] = useState(false);
-  const [showAccountMenu, setShowAccountMenu] = useState(false);
 
   // Review modal state
   const [showReviewModal, setShowReviewModal] = useState(false);
@@ -123,17 +122,8 @@ export const UpdateProfileView: React.FC<UpdateProfileViewProps> = ({
 
   // Load profile data into state
   const loadProfile = (profileId: string) => {
-    if (profileId === '__BLANK__') {
-      setProfile({
-        id: 'prof-blank',
-        user_id: 'user-new',
-        batch_id: 'batch-bb6',
-        display_name: 'New IBA Alumnus',
-        official_name: 'New IBA Alumnus',
-        slug: 'new-iba-alumnus',
-        is_directory_visible: true,
-        verification_status: 'unverified'
-      });
+    const clearEditor = () => {
+      setProfile(emptyProfile());
       setEmployment([]);
       setEducation([]);
       setSocials([]);
@@ -141,51 +131,43 @@ export const UpdateProfileView: React.FC<UpdateProfileViewProps> = ({
       setInterests([]);
       setLanguages([]);
       setJourney([]);
-      setJobFunction('General Management');
+      setJobFunction('');
       setIsDirty(false);
+    };
+
+    if (profileId === BLANK_PROFILE_ID) {
+      clearEditor();
       return;
     }
 
     const rec = profileService.getEditableRecordById(profileId) || profileService.getFullRecordById(profileId);
-    if (rec) {
-      setProfile({ ...rec.profile });
-      setEmployment([...rec.employment]);
-      setEducation([...rec.education]);
-      setSocials([...rec.socials]);
-      setSkills(customFieldService.getSkills(rec.profile.id));
-      setInterests(customFieldService.getInterests(rec.profile.id));
-      setJourney(customFieldService.getIBAJourney(rec.profile.id));
-      setJobFunction(customFieldService.getJobFunction(rec.profile.id) || 'Brand Management');
-      setIsDirty(false);
-    } else {
-      setProfile({
-        id: profileId || 'prof-current',
-        user_id: 'user-current',
-        batch_id: 'batch-bb6',
-        display_name: 'Your Name',
-        official_name: 'Your Name',
-        slug: 'your-name',
-        location_country: 'Bangladesh',
-        location_city: 'Rajshahi',
-        division: 'Rajshahi',
-        district: 'Rajshahi',
-        is_directory_visible: true,
-        verification_status: 'unverified'
-      });
-      setEmployment([]);
-      setEducation([]);
-      setSocials([]);
-      setSkills([]);
-      setInterests([]);
-      setJourney([]);
-      setJobFunction('General Management');
-      setIsDirty(false);
+    if (!rec) {
+      clearEditor();
+      return;
     }
+
+    const storedFields = customFieldService.getProfileFieldValues(rec.profile.id);
+    const storedList = (fieldId: string): string[] => {
+      const value = storedFields.find((entry) => entry.custom_field_id === fieldId)?.value_json;
+      return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+    };
+    const storedJourney = storedFields.find((entry) => entry.custom_field_id === 'cf-journey')?.value_json;
+    const storedJob = storedFields.find((entry) => entry.custom_field_id === 'cf-job-function')?.value_text;
+
+    setProfile({ ...rec.profile });
+    setEmployment([...rec.employment]);
+    setEducation([...rec.education]);
+    setSocials([...rec.socials]);
+    setSkills(storedList('cf-skills'));
+    setInterests(storedList('cf-interests'));
+    setLanguages([]);
+    setJourney(Array.isArray(storedJourney) ? storedJourney as IBAJourneyItem[] : []);
+    setJobFunction(storedJob || '');
+    setIsDirty(false);
   };
 
   useEffect(() => {
     loadProfile(selectedProfileId);
-    localStorage.setItem('iba_active_profile_id', selectedProfileId);
   }, [selectedProfileId]);
 
   const liveTick = useLiveRecords();
@@ -200,7 +182,7 @@ export const UpdateProfileView: React.FC<UpdateProfileViewProps> = ({
   // Profile Completeness Calculation (100% data-driven)
   const completeness = useMemo(() => {
     let score = 0;
-    if (profile.display_name && profile.display_name !== 'New IBA Alumnus') score += 15;
+    if (profile.display_name?.trim()) score += 15;
     if (profile.avatar_url) score += 15;
     if (profile.bio && profile.bio.trim().length > 10) score += 15;
     if (profile.current_organization_name && profile.current_job_title) score += 20;
@@ -303,21 +285,21 @@ export const UpdateProfileView: React.FC<UpdateProfileViewProps> = ({
       person_id: profile.id,
       person_name: profile.display_name || published?.display_name || 'Alumnus',
       person_avatar: profile.avatar_url || published?.avatar_url || '',
-      person_batch: batch?.name || 'BBA 04',
-      person_batch_code: batch?.code || 'BB4',
+      person_batch: batch?.name || '',
+      person_batch_code: batch?.code || '',
       linkedin_url: socials.find(s => s.platform === 'linkedin')?.url,
       update_type: 'Profile update',
       current: {
         company: published?.current_organization_name || '',
         designation: published?.current_job_title || '',
-        industry: 'FMCG',
-        location: published?.location_city ? `${published.location_city}, Bangladesh` : 'Dhaka, Bangladesh'
+        industry: '',
+        location: [published?.location_city, published?.location_country].filter(Boolean).join(', ')
       },
       updated: {
         company: profile.current_organization_name || '',
         designation: profile.current_job_title || '',
-        industry: 'FMCG',
-        location: profile.location_city ? `${profile.location_city}, Bangladesh` : 'Dhaka, Bangladesh'
+        industry: '',
+        location: [profile.location_city, profile.location_country].filter(Boolean).join(', ')
       },
       admin_notes: `Profile update submitted for approval. Completeness ${completeness}%.`
     });
@@ -327,28 +309,8 @@ export const UpdateProfileView: React.FC<UpdateProfileViewProps> = ({
     setTimeout(() => setSubmitSuccessNotice(''), 5000);
   };
 
-  // Switch profile handler with unsaved changes guard
-  const requestSwitchProfile = (newId: string) => {
-    if (isDirty) {
-      setPendingSwitchProfileId(newId);
-      setShowUnsavedPrompt(true);
-    } else {
-      setSelectedProfileId(newId);
-    }
-  };
-
-  const handleConfirmDiscard = () => {
-    if (pendingSwitchProfileId) {
-      setSelectedProfileId(pendingSwitchProfileId);
-      setPendingSwitchProfileId(null);
-    } else {
-      loadProfile(selectedProfileId);
-    }
-    setIsDirty(false);
-    setShowUnsavedPrompt(false);
-  };
-
-  const batch = batchService.getBatchById(profile.batch_id || 'batch-bb4');
+  const batch = profile.batch_id ? batchService.getBatchById(profile.batch_id) : undefined;
+  const studentId = profile.batch_member_id?.replace(/^bm-(?:mock-)?/, '') || '';
 
   return (
     <div className="min-h-screen bg-[#040711] text-slate-100 flex flex-col pb-12 animate-in fade-in duration-300">
@@ -383,7 +345,7 @@ export const UpdateProfileView: React.FC<UpdateProfileViewProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-base sm:text-lg font-bold text-white tracking-tight">
-                  Update Your Profile
+                  Edit Profile
                 </h1>
                 {isDirty && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/30">
@@ -412,29 +374,7 @@ export const UpdateProfileView: React.FC<UpdateProfileViewProps> = ({
             <span className="font-mono font-bold text-blue-400">{completeness}%</span>
           </div>
 
-          {/* Authenticated Alumnus Header Area + CTAs */}
           <div className="flex items-center gap-2.5">
-            {/* Demo Alumnus Switcher Dropdown */}
-            <div className="relative">
-              <select
-                value={selectedProfileId}
-                onChange={(e) => requestSwitchProfile(e.target.value)}
-                className="bg-slate-900 border border-slate-800 text-xs text-slate-300 rounded-xl px-2.5 py-1.5 focus:outline-none focus:border-blue-500 cursor-pointer max-w-[150px] sm:max-w-[200px] truncate"
-                title="Switch Alumnus Profile for Testing"
-              >
-                <optgroup label="Sample IBA Profiles">
-                  <option value="prof-unilever-1">Tanveer Rahman (BBA 04)</option>
-                  <option value="md-abdullah-rahman-bb3">Md. Abdullah Rahman (BBA 03)</option>
-                  <option value="prof-unilever-2">Nusrat Jahan (BBA 04)</option>
-                  <option value="prof-bat-1">Fahim Hasan (BBA 03)</option>
-                </optgroup>
-                <optgroup label="Empty State">
-                  <option value="__BLANK__">+ Start with Blank Profile</option>
-                </optgroup>
-              </select>
-            </div>
-
-            {/* Notification Bell */}
             <div className="relative">
               <button
                 onClick={() => setShowNotifications(!showNotifications)}
@@ -442,25 +382,14 @@ export const UpdateProfileView: React.FC<UpdateProfileViewProps> = ({
                 title="Notifications"
               >
                 <Bell className="w-4 h-4" />
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-blue-500 ring-2 ring-[#070D1F]" />
               </button>
 
               {showNotifications && (
                 <div className="absolute right-0 top-full mt-2 w-72 rounded-2xl bg-[#070D1F] border border-slate-800 shadow-2xl p-3 z-50 animate-in fade-in zoom-in-95 duration-150">
-                  <div className="flex items-center justify-between pb-2 border-b border-slate-800/80 mb-2">
+                  <div className="pb-2 border-b border-slate-800/80 mb-2">
                     <span className="text-xs font-bold text-white">Alumni Notifications</span>
-                    <span className="text-[10px] font-mono text-blue-400">2 New</span>
                   </div>
-                  <div className="space-y-2 text-xs">
-                    <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800/60">
-                      <p className="text-slate-200 font-medium">BBA 06 Directory Sync</p>
-                      <p className="text-[11px] text-slate-400 mt-0.5">32 classmates from your batch have verified profiles.</p>
-                    </div>
-                    <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800/60">
-                      <p className="text-slate-200 font-medium">Profile Verification</p>
-                      <p className="text-[11px] text-slate-400 mt-0.5">Your institutional identity is active.</p>
-                    </div>
-                  </div>
+                  <p className="text-xs text-slate-400 px-1 py-2">No notifications.</p>
                 </div>
               )}
             </div>
@@ -561,7 +490,7 @@ export const UpdateProfileView: React.FC<UpdateProfileViewProps> = ({
                   profile={profile}
                   batchName={batch?.name}
                   batchCode={batch?.code}
-                  studentId={profile.batch_member_id ? profile.batch_member_id.replace(/^bm-(?:mock-)?/, '') : '04021'}
+                  studentId={studentId}
                   onChange={handleProfileChange}
                 />
               )}
@@ -695,20 +624,20 @@ export const UpdateProfileView: React.FC<UpdateProfileViewProps> = ({
                 <AlumniProfileDisplay
                   data={{
                     profile: {
-                      display_name: profile.display_name || 'Your Full Name',
-                      official_name: profile.official_name || profile.display_name || 'Your Official Name',
+                      display_name: profile.display_name || '',
+                      official_name: profile.official_name || profile.display_name || '',
                       avatar_url: profile.avatar_url,
                       bio: profile.bio,
                       current_job_title: profile.current_job_title,
                       current_organization_name: profile.current_organization_name,
                       current_organization_id: profile.current_organization_id,
                       location_city: profile.location_city,
-                      location_country: profile.location_country || 'Bangladesh',
+                      location_country: profile.location_country,
                       division: profile.division,
                       district: profile.district,
                       upazila: profile.upazila,
                       union_name: profile.union_name,
-                      verification_status: profile.verification_status || 'student_id_verified',
+                      verification_status: profile.verification_status || 'unverified',
                       is_email_public: profile.is_email_public,
                       private_email: profile.private_email
                     },
@@ -726,7 +655,7 @@ export const UpdateProfileView: React.FC<UpdateProfileViewProps> = ({
                     languages,
                     socials,
                     jobFunction,
-                    studentId: profile.batch_member_id ? profile.batch_member_id.replace(/^bm-(?:mock-)?/, '') : '04021'
+                    studentId
                   }}
                   isPreview={true}
                   isMobilePreview={previewDevice === 'mobile'}
@@ -757,11 +686,13 @@ export const UpdateProfileView: React.FC<UpdateProfileViewProps> = ({
               </div>
               <div className="flex justify-between text-slate-400">
                 <span>Batch Association:</span>
-                <span className="text-purple-300 font-mono">{batch?.name || 'BBA 04'}</span>
+                <span className="text-purple-300 font-mono">{batch?.name || 'Not linked'}</span>
               </div>
               <div className="flex justify-between text-slate-400">
                 <span>Current Role:</span>
-                <span className="text-white font-medium">{profile.current_job_title} @ {profile.current_organization_name}</span>
+                <span className="text-white font-medium">
+                  {[profile.current_job_title, profile.current_organization_name].filter(Boolean).join(' @ ') || 'Not added'}
+                </span>
               </div>
               <div className="flex justify-between text-slate-400">
                 <span>Completeness Score:</span>
@@ -790,38 +721,6 @@ export const UpdateProfileView: React.FC<UpdateProfileViewProps> = ({
         </div>
       )}
 
-      {/* Unsaved Changes Confirmation Modal */}
-      {showUnsavedPrompt && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#070D1F] border border-amber-500/40 rounded-2xl p-6 max-w-md w-full shadow-2xl relative animate-in fade-in zoom-in-95 duration-150">
-            <h3 className="text-base font-bold text-white flex items-center gap-2 mb-2">
-              <AlertCircle className="w-5 h-5 text-amber-400" />
-              <span>You Have Unsaved Changes</span>
-            </h3>
-
-            <p className="text-xs text-slate-300 mb-5 leading-relaxed">
-              You have modified your profile information. Switching profiles or leaving now will discard your unsaved edits.
-            </p>
-
-            <div className="flex items-center justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={() => setShowUnsavedPrompt(false)}
-                className="px-4 py-2 rounded-xl border border-slate-800 text-xs font-medium text-slate-300 hover:text-white"
-              >
-                Continue Editing
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmDiscard}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-md shadow-rose-600/30"
-              >
-                Discard Changes
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

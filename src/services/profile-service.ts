@@ -241,7 +241,7 @@ class ProfileService {
         }
 
         // Country Filter
-        if (params.country && profile.location_country.toLowerCase() !== params.country.toLowerCase()) {
+        if (params.country && profile.location_country?.toLowerCase() !== params.country.toLowerCase()) {
           return false;
         }
 

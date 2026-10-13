@@ -27,16 +27,16 @@ const POPULAR_INTERESTS = [
 ];
 
 const ACTIVITY_CATEGORIES: ActivityType[] = [
-  'Competition',
-  'Club',
-  'Leadership',
-  'Volunteering',
-  'Campus Ambassador',
   'Award',
-  'Project',
-  'Entrepreneurship',
+  'Campus Ambassador',
   'Certification',
-  'Other'
+  'Club',
+  'Competition',
+  'Entrepreneurship',
+  'Leadership',
+  'Other',
+  'Project',
+  'Volunteering'
 ];
 
 export const SkillsInterestsSection: React.FC<SkillsInterestsSectionProps> = ({
@@ -66,11 +66,11 @@ export const SkillsInterestsSection: React.FC<SkillsInterestsSectionProps> = ({
   }>({
     activity_type: 'Competition',
     name: '',
-    organization: 'IBA Business Club',
-    role: 'Participant / Team Lead',
-    result: 'Champion / Top Finalist',
-    start_date: '2018',
-    end_date: '2019'
+    organization: '',
+    role: '',
+    result: '',
+    start_date: '',
+    end_date: ''
   });
 
   const handleAddSkill = (skill: string) => {

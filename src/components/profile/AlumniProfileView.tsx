@@ -7,10 +7,12 @@ import {
 } from 'lucide-react';
 import { profileService } from '../../services/profile-service';
 import { submissionService } from '../../services/submission-service';
+import { sortByLabel } from '../../lib/sort-alpha';
 import { organizationService } from '../../services/organization-service';
 import { EmploymentType } from '../../types/database.types';
 import { batchService } from '../../services/batch-service';
 import { customFieldService } from '../../services/custom-field-service';
+import { useFullDirectory } from '../../lib/directory-access';
 import { AlumniProfileDisplay } from './AlumniProfileDisplay';
 
 interface AlumniProfileViewProps {
@@ -29,6 +31,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
   onSelectProfile
 }) => {
   useLiveRecords();
+  const fullDirectory = useFullDirectory();
 
   const record = profileService.getFullRecordBySlug(slug);
 
@@ -99,7 +102,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
   const interests = customFieldService.getInterests(profile.id);
   const customJourney = customFieldService.getIBAJourney(profile.id);
   const activities = customJourney.length > 0 ? customJourney : (record.activities || []);
-  const jobFunction = customFieldService.getJobFunction(profile.id) || 'Marketing';
+  const jobFunction = customFieldService.getJobFunction(profile.id) || '';
 
   return (
     <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3.5 flex flex-col justify-start animate-in fade-in duration-200">
@@ -151,6 +154,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
           jobFunction,
         }}
         isPreview={false}
+        limited={!fullDirectory}
         onSelectBatch={onSelectBatch}
         onSelectCompany={onSelectCompany}
         onSuggestRole={() => {
@@ -159,7 +163,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
         }}
       />
 
-      {suggestOpen && (
+      {fullDirectory && suggestOpen && (
         <form onSubmit={submitSuggestion} className="mt-4 max-w-xl rounded-2xl border border-blue-500/30 bg-[#070D1F] p-5 space-y-3">
           <h2 className="text-sm font-bold text-white">Suggest a role update</h2>
           <p className="text-[11px] text-slate-400">
@@ -175,16 +179,16 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
                 <input required value={suggestedCompany} onChange={(event) => setSuggestedCompany(event.target.value)} list="suggest-companies" placeholder="Company" className="bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white" />
                 <input required value={suggestedTitle} onChange={(event) => setSuggestedTitle(event.target.value)} placeholder="Role title" className="bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white" />
                 <select value={suggestedType} onChange={(event) => setSuggestedType(event.target.value as EmploymentType)} className="bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
-                  <option value="full_time">Full-time</option>
-                  <option value="part_time">Part-time</option>
-                  <option value="internship">Internship</option>
                   <option value="campus_ambassador">Campus ambassador</option>
                   <option value="contract">Contract</option>
+                  <option value="full_time">Full-time</option>
+                  <option value="internship">Internship</option>
+                  <option value="part_time">Part-time</option>
                 </select>
                 <input value={suggestedStart} onChange={(event) => setSuggestedStart(event.target.value)} placeholder="Start year" className="bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white" />
               </div>
               <datalist id="suggest-companies">
-                {organizations.map((org) => <option key={org.id} value={org.name} />)}
+                {sortByLabel(organizations, (org) => org.name).map((org) => <option key={org.id} value={org.name} />)}
               </datalist>
               <button type="submit" className="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold cursor-pointer">
                 Send for approval

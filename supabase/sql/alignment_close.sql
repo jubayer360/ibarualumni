@@ -96,9 +96,9 @@ BEGIN
       CONTINUE;
     END IF;
     v_seen := v_seen || v_student_id;
+    -- A Super Admin roster row is the student ID only. Name and contact stay blank until sign-up.
     IF char_length(v_name) < 2 THEN
-      v_errors := v_errors || jsonb_build_array(jsonb_build_object('row', v_index, 'student_id', v_student_id, 'error', 'Official name is required'));
-      CONTINUE;
+      v_name := NULL;
     END IF;
     IF v_email IS NOT NULL AND v_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' THEN
       v_errors := v_errors || jsonb_build_array(jsonb_build_object('row', v_index, 'student_id', v_student_id, 'error', 'Invalid email'));
@@ -123,8 +123,9 @@ BEGIN
         'row', v_index,
         'student_id', v_student_id,
         'type', CASE
-          WHEN v_email IS NOT NULL AND lower(coalesce(v_existing.seed_email, '')) <> v_email THEN 'conflicting_contact'
-          WHEN lower(coalesce(v_existing.official_name, '')) <> lower(v_name) THEN 'name_discrepancy'
+          WHEN v_email IS NOT NULL AND nullif(lower(coalesce(v_existing.seed_email, '')), '') IS NOT NULL
+               AND lower(coalesce(v_existing.seed_email, '')) <> v_email THEN 'conflicting_contact'
+          WHEN v_name IS NOT NULL AND lower(coalesce(v_existing.official_name, '')) <> lower(v_name) THEN 'name_discrepancy'
           ELSE 'exact_duplicate'
         END
       ));
@@ -226,10 +227,10 @@ BEGIN
         v_imp.id,
         'available',
         true,
-        v_row->>'official_name',
-        v_row->>'seed_email',
-        v_row->>'phone_local',
-        v_row->>'phone_local',
+        nullif(btrim(coalesce(v_row->>'official_name', '')), ''),
+        nullif(btrim(coalesce(v_row->>'seed_email', '')), ''),
+        nullif(btrim(coalesce(v_row->>'phone_local', '')), ''),
+        nullif(btrim(coalesce(v_row->>'phone_local', '')), ''),
         auth.uid()
       );
       v_inserted := v_inserted + 1;

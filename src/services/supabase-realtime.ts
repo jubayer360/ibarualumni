@@ -1,5 +1,5 @@
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
-import { getSupabase, onSupabaseClientChanged } from '../lib/supabase';
+import { getSupabase } from '../lib/supabase';
 import { organizationService } from './organization-service';
 import { profileService } from './profile-service';
 
@@ -124,11 +124,5 @@ export function startSupabaseRealtime(): void {
   }
 
   started = true;
-  onSupabaseClientChanged(() => {
-    void attachChannel().then(() => {
-      organizationService.refreshFromSupabase();
-      profileService.syncFromSupabase();
-    });
-  });
   void attachChannel();
 }

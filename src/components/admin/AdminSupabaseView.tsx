@@ -2,29 +2,15 @@ import React, { useState, useEffect } from 'react';
 import { 
   Database, 
   CheckCircle2, 
-  AlertTriangle, 
   XCircle, 
   RefreshCw, 
-  Check, 
   ExternalLink, 
-  Key, 
   Globe, 
-  ShieldCheck, 
-  HelpCircle,
-  Eye,
-  EyeOff,
-  Server
+  ShieldCheck
 } from 'lucide-react';
-import { 
-  supabaseDataService, 
-  SupabaseServiceStatus 
-} from '../../services/supabase-data-service';
+import { supabaseDataService } from '../../services/supabase-data-service';
 import { 
   getActiveSupabaseUrl, 
-  getActiveSupabaseKey, 
-  updateSupabaseCredentials, 
-  resetSupabaseCredentials,
-  isCustomCredentialsSet,
   SupabaseHealthReport
 } from '../../lib/supabase';
 import { ROLE_LABELS } from '../../lib/access';
@@ -32,13 +18,6 @@ import { ROLE_LABELS } from '../../lib/access';
 export const AdminSupabaseView: React.FC = () => {
   const [report, setReport] = useState<SupabaseHealthReport | null>(null);
   const [isRunningDiag, setIsRunningDiag] = useState(false);
-  const [showKey, setShowKey] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-
-  // Form states for credentials
-  const [urlInput, setUrlInput] = useState(() => getActiveSupabaseUrl());
-  const [keyInput, setKeyInput] = useState(() => getActiveSupabaseKey());
-  const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
 
   // Run diagnostics on mount
   useEffect(() => {
@@ -55,29 +34,6 @@ export const AdminSupabaseView: React.FC = () => {
     } finally {
       setIsRunningDiag(false);
     }
-  };
-
-  const handleSaveCredentials = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const res = updateSupabaseCredentials(urlInput, keyInput);
-    if (res.success) {
-      setSaveError(null);
-      setSaveSuccessMsg('Publishable credentials saved in this browser. Re-running diagnostics...');
-      setTimeout(() => setSaveSuccessMsg(null), 3500);
-      await handleRunDiagnostics();
-    } else {
-      setSaveSuccessMsg(null);
-      setSaveError(res.message);
-    }
-  };
-
-  const handleResetCredentials = async () => {
-    resetSupabaseCredentials();
-    setUrlInput(getActiveSupabaseUrl());
-    setKeyInput(getActiveSupabaseKey());
-    setSaveSuccessMsg('Reset to default environment variables.');
-    setTimeout(() => setSaveSuccessMsg(null), 3000);
-    await handleRunDiagnostics();
   };
 
   // Derive project reference from URL (e.g. hstjsaktlmvhwiqbirgh)
@@ -255,88 +211,6 @@ export const AdminSupabaseView: React.FC = () => {
             Click "Test Connection" to inspect database tables.
           </div>
         )}
-      </div>
-
-      {/* 4. Custom Credentials Switcher */}
-      <div className="p-6 rounded-2xl bg-[#060B1C]/90 border border-slate-800/80 shadow-xl space-y-4">
-        <div>
-          <h3 className="text-base font-bold text-white flex items-center gap-2">
-            <Key className="w-4 h-4 text-purple-400" />
-            <span>Supabase Credentials Configuration</span>
-          </h3>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Defaults come from .env.local. A browser override accepts the publishable key only.
-          </p>
-        </div>
-
-        {saveSuccessMsg && (
-          <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-medium flex items-center gap-2">
-            <Check className="w-4 h-4 flex-shrink-0" />
-            <span>{saveSuccessMsg}</span>
-          </div>
-        )}
-
-        {saveError && (
-          <div className="p-3 rounded-xl bg-red-500/15 border border-red-500/40 text-red-300 text-xs font-medium flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 flex-shrink-0" />
-            <span>{saveError}</span>
-          </div>
-        )}
-
-        <form onSubmit={handleSaveCredentials} className="space-y-4 text-xs">
-          <div>
-            <label className="block text-slate-300 font-semibold mb-1">
-              Supabase Project URL
-            </label>
-            <input
-              type="text"
-              value={urlInput}
-              onChange={(e) => setUrlInput(e.target.value)}
-              placeholder="https://your-project.supabase.co"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono focus:border-blue-500 focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="block text-slate-300 font-semibold mb-1 flex items-center justify-between">
-              <span>Supabase publishable key</span>
-              <button
-                type="button"
-                onClick={() => setShowKey(!showKey)}
-                className="text-[11px] text-blue-400 hover:text-blue-300 flex items-center gap-1 cursor-pointer"
-              >
-                {showKey ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-                <span>{showKey ? 'Hide Key' : 'Reveal Key'}</span>
-              </button>
-            </label>
-            <input
-              type={showKey ? 'text' : 'password'}
-              value={keyInput}
-              onChange={(e) => setKeyInput(e.target.value)}
-              placeholder="sb_publishable_... or the legacy anon key"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono focus:border-blue-500 focus:outline-none"
-            />
-          </div>
-
-          <div className="flex items-center gap-3 pt-2">
-            <button
-              type="submit"
-              className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-[#0066FF] hover:bg-[#0055DD] text-white transition-all cursor-pointer shadow-md shadow-blue-600/25"
-            >
-              Save & Test Credentials
-            </button>
-
-            {isCustomCredentialsSet() && (
-              <button
-                type="button"
-                onClick={handleResetCredentials}
-                className="px-4 py-2.5 rounded-xl text-xs font-medium text-slate-400 hover:text-white bg-slate-800/80 hover:bg-slate-800 transition-colors cursor-pointer"
-              >
-                Reset to Default
-              </button>
-            )}
-          </div>
-        </form>
       </div>
     </div>
   );

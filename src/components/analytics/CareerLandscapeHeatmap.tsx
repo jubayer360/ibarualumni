@@ -83,9 +83,19 @@ export const CareerLandscapeHeatmap: React.FC<CareerLandscapeHeatmapProps> = ({
                   {/* Industry Cells */}
                   {industries.map((ind) => {
                     const cell = matrix.find(m => m.batch === b.label && m.industry === ind);
-                    const count = cell?.count || 4;
-                    const intensity = cell?.intensity || 0.2;
+                    const count = cell?.count ?? 0;
+                    const intensity = count > 0 ? cell?.intensity ?? 0 : 0;
                     const isHovered = hoveredCell?.batch === b.label && hoveredCell?.industry === ind;
+
+                    if (count === 0) {
+                      return (
+                        <div
+                          key={`${b.code}-${ind}`}
+                          className="h-7 sm:h-8 rounded-lg border border-slate-800/40 bg-slate-950/40"
+                          title={`${b.label} • ${ind}: no alumni`}
+                        />
+                      );
+                    }
 
                     return (
                       <div

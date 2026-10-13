@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { ProfileSubmission } from '../../types/database.types';
 import { submissionService } from '../../services/submission-service';
+import { sortByLabel } from '../../lib/sort-alpha';
 import { organizationService } from '../../services/organization-service';
 import { batchService } from '../../services/batch-service';
 import { normalizePhoneNumber } from '../../lib/phone-utils';
@@ -63,8 +64,8 @@ export const SubmissionDetailsModal: React.FC<SubmissionDetailsModalProps> = ({
   // Inline Create Company State
   const [showCreateCompany, setShowCreateCompany] = useState(false);
   const [newCompanyName, setNewCompanyName] = useState('');
-  const [newCompanyIndustry, setNewCompanyIndustry] = useState('ind-fmcg');
-  const [newCompanyCity, setNewCompanyCity] = useState('Dhaka');
+  const [newCompanyIndustry, setNewCompanyIndustry] = useState('');
+  const [newCompanyCountry, setNewCompanyCountry] = useState('Bangladesh');
   const [newCompanyWebsite, setNewCompanyWebsite] = useState('');
   const [newCompanyLogoUrl, setNewCompanyLogoUrl] = useState('');
   const [logoInputTab, setLogoInputTab] = useState<'upload' | 'url'>('upload');
@@ -161,15 +162,15 @@ export const SubmissionDetailsModal: React.FC<SubmissionDetailsModalProps> = ({
   const handleCreateCompanyDuringReview = (e: React.FormEvent) => {
     e.preventDefault();
     const cName = (newCompanyName || companyName).trim();
-    if (!cName) return;
+    if (!cName || !newCompanyIndustry) return;
 
     const newOrg = organizationService.createOrganization({
       name: cName,
       normalized_name: cName.toLowerCase(),
       slug: cName.toLowerCase().replace(/[^a-z0-9]/g, '-'),
       industry_id: newCompanyIndustry,
-      country: 'Bangladesh',
-      headquarters_city: newCompanyCity,
+      country: newCompanyCountry.trim() || 'Bangladesh',
+      headquarters_city: '',
       website: newCompanyWebsite.trim() || undefined,
       logo_url: newCompanyLogoUrl.trim() || undefined,
       logo_path: newCompanyLogoUrl.trim() || undefined,
@@ -388,13 +389,15 @@ export const SubmissionDetailsModal: React.FC<SubmissionDetailsModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-semibold mb-1">Industry</label>
+                  <label className="block text-slate-300 font-semibold mb-1">Industry *</label>
                   <select
+                    required
                     value={newCompanyIndustry}
                     onChange={(e) => setNewCompanyIndustry(e.target.value)}
                     className="w-full bg-[#070D1F] border border-slate-800 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-blue-500"
                   >
-                    {allIndustries.map(ind => (
+                    <option value="" disabled>Select Industry</option>
+                    {sortByLabel(allIndustries, (ind) => ind.name).map(ind => (
                       <option key={ind.id} value={ind.id}>{ind.name}</option>
                     ))}
                   </select>
@@ -403,11 +406,12 @@ export const SubmissionDetailsModal: React.FC<SubmissionDetailsModalProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-slate-300 font-semibold mb-1">Headquarters City</label>
+                  <label className="block text-slate-300 font-semibold mb-1">Country</label>
                   <input
                     type="text"
-                    value={newCompanyCity}
-                    onChange={(e) => setNewCompanyCity(e.target.value)}
+                    value={newCompanyCountry}
+                    onChange={(e) => setNewCompanyCountry(e.target.value)}
+                    placeholder="e.g. Bangladesh"
                     className="w-full bg-[#070D1F] border border-slate-800 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-blue-500"
                   />
                 </div>
@@ -556,14 +560,14 @@ export const SubmissionDetailsModal: React.FC<SubmissionDetailsModalProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
               <div>
-                <label className="block text-slate-400 font-medium mb-1">Batch Code</label>
+                <label className="block text-slate-400 font-medium mb-1">Batch</label>
                 <select
                   value={batchCode}
                   onChange={(e) => setBatchCode(e.target.value)}
-                  className="w-full bg-[#070D1F] border border-slate-800 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-blue-500 font-mono"
+                  className="w-full bg-[#070D1F] border border-slate-800 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-blue-500"
                 >
-                  {allBatches.map(b => (
-                    <option key={b.id} value={b.code}>{b.code} ({b.name})</option>
+                  {sortByLabel(allBatches, (b) => b.name).map(b => (
+                    <option key={b.id} value={b.code}>{b.name}</option>
                   ))}
                 </select>
               </div>
@@ -612,7 +616,7 @@ export const SubmissionDetailsModal: React.FC<SubmissionDetailsModalProps> = ({
                   className="w-full bg-[#070D1F] border border-slate-800 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-blue-500"
                 />
                 <datalist id="canonical-roles-list">
-                  {CANONICAL_ROLES.map(r => (
+                  {sortByLabel(CANONICAL_ROLES, (r) => r).map(r => (
                     <option key={r} value={r} />
                   ))}
                 </datalist>
@@ -660,7 +664,7 @@ export const SubmissionDetailsModal: React.FC<SubmissionDetailsModalProps> = ({
                   }`}
                 />
                 <datalist id="canonical-orgs-list">
-                  {allOrganizations.map(o => (
+                  {sortByLabel(allOrganizations, (o) => o.name).map(o => (
                     <option key={o.id} value={o.name}>
                       {o.name} (UUID: {o.id})
                     </option>

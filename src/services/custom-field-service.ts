@@ -1,6 +1,4 @@
 import { CustomField, CustomFieldOption, ProfileFieldValue, IBAJourneyItem } from '../types/database.types';
-import { profileService } from './profile-service';
-
 export const INITIAL_CUSTOM_FIELDS: CustomField[] = [
   {
     id: 'cf-skills',
@@ -265,24 +263,7 @@ class CustomFieldService {
     if (val && Array.isArray(val.value_json) && val.value_json.length > 0) {
       return val.value_json as string[];
     }
-    const prof = profileService.getProfileById(profileId);
-    if (prof) {
-      const title = (prof.current_job_title || '').toLowerCase();
-      if (title.includes('market') || title.includes('brand')) {
-        return ['Brand Strategy', 'FMCG Marketing', 'Consumer Insights', 'Product Launch', 'Market Research'];
-      } else if (title.includes('product') || title.includes('tech')) {
-        return ['Product Strategy', 'Roadmapping', 'Agile Delivery', 'User Research', 'Data Analytics'];
-      } else if (title.includes('finance') || title.includes('bank') || title.includes('analyst')) {
-        return ['Financial Modeling', 'Corporate Finance', 'Valuation', 'Credit Analysis', 'Risk Management'];
-      } else if (title.includes('supply') || title.includes('operation') || title.includes('logistic')) {
-        return ['Supply Chain Planning', 'Vendor Management', 'Procurement', 'Inventory Optimization', 'Logistics'];
-      } else if (title.includes('sales') || title.includes('territory') || title.includes('account')) {
-        return ['Key Account Management', 'Channel Sales', 'B2B Negotiations', 'Revenue Growth', 'Territory Operations'];
-      } else {
-        return ['Business Strategy', 'Stakeholder Management', 'Team Leadership', 'Analytical Thinking', 'Operational Excellence'];
-      }
-    }
-    return ['Business Strategy', 'Market Analysis', 'Leadership', 'Strategic Planning'];
+    return [];
   }
 
   // Opinionated UI accessor: Interests
@@ -291,7 +272,7 @@ class CustomFieldService {
     if (val && Array.isArray(val.value_json) && val.value_json.length > 0) {
       return val.value_json as string[];
     }
-    return ['Digital Transformation', 'Sustainable Commerce', 'Mentorship & Career Development', 'Alumni Networking'];
+    return [];
   }
 
   // Opinionated UI accessor: IBA Journey (Clubs, Competitions, Leadership, Awards)
@@ -300,27 +281,6 @@ class CustomFieldService {
     if (val && Array.isArray(val.value_json) && val.value_json.length > 0) {
       return val.value_json as IBAJourneyItem[];
     }
-    const prof = profileService.getProfileById(profileId);
-    if (prof) {
-      return [
-        {
-          activity_type: 'Club',
-          name: 'IBA RU Business Club',
-          organization: 'Institute of Business Administration, RU',
-          role: 'Executive Member',
-          start_date: '2019-01',
-          end_date: '2021-12'
-        },
-        {
-          activity_type: 'Competition',
-          name: 'National Business Case Challenge',
-          organization: 'Inter-University Business Forum',
-          role: 'Team Strategist',
-          result: 'Semi-Finalist',
-          start_date: '2021-04'
-        }
-      ];
-    }
     return [];
   }
 
@@ -328,16 +288,7 @@ class CustomFieldService {
   public getJobFunction(profileId: string): string | undefined {
     const val = this.values.find(v => v.profile_id === profileId && v.custom_field_id === 'cf-job-function');
     if (val?.value_text) return val.value_text;
-    const prof = profileService.getProfileById(profileId);
-    if (prof) {
-      const title = (prof.current_job_title || '').toLowerCase();
-      if (title.includes('market') || title.includes('brand')) return 'Brand & Marketing Strategy';
-      if (title.includes('product')) return 'Product Management';
-      if (title.includes('finance') || title.includes('bank')) return 'Corporate Finance';
-      if (title.includes('supply') || title.includes('operation')) return 'Supply Chain & Operations';
-      if (title.includes('sales') || title.includes('territory')) return 'Commercial & Sales';
-    }
-    return 'Management & Strategy';
+    return undefined;
   }
 
   public setProfileFieldValue(val: ProfileFieldValue) {

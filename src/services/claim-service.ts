@@ -4,7 +4,9 @@ import { batchService } from './batch-service';
 import { auditService } from './audit-service';
 import { normalizePhoneNumber } from '../lib/phone-utils';
 import { BatchMember } from '../types/database.types';
+import { ComprehensiveAlumniRecord } from '../data/mock-dataset';
 import { governanceService } from './governance-service';
+import { accountService } from './account-service';
 
 export interface ClaimVerificationResult {
   status: 'eligible' | 'blocked_contact_conflict' | 'not_found' | 'already_claimed' | 'concurrency_locked';
@@ -24,7 +26,7 @@ export interface ClaimCompletionInput {
   district?: string;
   upazila?: string;
   union_name?: string;
-  photo?: File | null;
+  photo?: Blob | File | null;
 }
 
 class ClaimService {
@@ -57,7 +59,7 @@ class ClaimService {
     if (member.claim_status === 'claimed') {
       return {
         status: 'already_claimed',
-        message: 'This institutional record has already been claimed and linked to a verified account. A student ID can only be claimed once. If you believe this is in error, an administrator can authorize a claim reset.',
+        message: 'This student ID already has an account. Log in with the same student ID and email.',
         batchMember: member
       };
     }
@@ -128,16 +130,11 @@ class ClaimService {
         };
       }
 
-      // Simulate OTP check (Accepts standard 6-digit code or test code '123456')
-      if (input.otpCode.length !== 6) {
-        return { success: false, message: 'Invalid OTP code. Please enter a valid 6-digit verification code.' };
-      }
-
       if (!input.displayName || input.displayName.trim().length < 2) {
         return { success: false, message: 'Full name is required.' };
       }
-      if (!input.district?.trim() || !input.upazila?.trim() || !input.union_name?.trim()) {
-        return { success: false, message: 'District, upazila, and union are required.' };
+      if (!input.division?.trim() || !input.district?.trim() || !input.upazila?.trim()) {
+        return { success: false, message: 'Division, jila, and upozila are required.' };
       }
       if (!input.photo) {
         return { success: false, message: 'A formal profile photo is required before the claim can be submitted for review.' };
@@ -153,7 +150,7 @@ class ClaimService {
       const slug = `${member.official_name.toLowerCase().replace(/[^a-z0-9]/g, '-')}-bb6`.replace(/-+/g, '-');
       const profileId = `prof-${member.student_id}`;
 
-      profileService.createProfile({
+      const record: ComprehensiveAlumniRecord = {
         profile: {
           id: profileId,
           user_id: `user-${member.student_id}`,
@@ -167,7 +164,7 @@ class ClaimService {
           division: input.division,
           district: input.district,
           upazila: input.upazila,
-          union_name: input.union_name,
+          union_name: '',
           location_city: input.district || 'Rajshahi',
           location_country: 'Bangladesh',
           is_email_public: false,
@@ -194,6 +191,15 @@ class ClaimService {
         ],
         activities: [],
         socials: []
+      };
+      profileService.createProfile(record);
+      accountService.register({
+        studentId: member.student_id,
+        email: input.verifiedEmail.trim().toLowerCase(),
+        profileId,
+        slug,
+        displayName: input.displayName || member.official_name,
+        record,
       });
 
       // Atomically mark batch member claimed
@@ -221,11 +227,15 @@ class ClaimService {
         studentId: sId,
         fullName: input.displayName || member.official_name,
         phone: normalizedPhone,
-        district: input.district,
-        upazila: input.upazila,
-        unionName: input.union_name,
-        division: input.division,
-        photo: input.photo,
+        district: input.district || '',
+        upazila: input.upazila || '',
+        unionName: '',
+        division: input.division || '',
+        photo: input.photo
+          ? input.photo instanceof File
+            ? input.photo
+            : new File([input.photo], 'profile.jpg', { type: 'image/jpeg' })
+          : null,
       });
 
       return {

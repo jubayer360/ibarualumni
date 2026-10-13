@@ -7,51 +7,7 @@ import { normalizePhoneNumber } from '../lib/phone-utils';
 import { governanceService } from './governance-service';
 import { isValidUUID } from '../lib/uuid';
 
-export const INITIAL_SUBMISSIONS: ProfileSubmission[] = [
-  {
-    id: 'sub-demo-1',
-    submitter_name: 'Mahir Faisal',
-    submitter_email: 'mahir.faisal.mock@example.com',
-    submitter_phone: '01711223344',
-    normalized_phone: '01711223344',
-    student_id: '1913285145',
-    batch_code: 'BB4',
-    submission_data: {
-      headline: 'Commercial Associate | Banglalink',
-      bio: 'BBA 04 alumnus focusing on B2B telco accounts and enterprise connectivity solutions.',
-      current_company: 'Banglalink Digital Communications',
-      current_company_id: 'org-banglalink', // Canonical UUID resolved
-      current_role: 'Commercial Associate',
-      current_role_id: '55555555-5555-5555-5555-000000000005',
-      city: 'Dhaka',
-      country: 'Bangladesh',
-      linkedin_url: 'https://linkedin.com/in/fictional-mahir-faisal'
-    },
-    status: 'pending',
-    reviewer_notes: 'Valid institutional ID matching BBA 04 records. Employment verified via corporate email domain.',
-    created_at: '2026-03-28T14:20:00Z'
-  },
-  {
-    id: 'sub-demo-2',
-    submitter_name: 'Tanima Akter',
-    submitter_email: 'tanima.akter.mock@example.com',
-    submitter_phone: '01855667788',
-    normalized_phone: '01855667788',
-    student_id: '2013285110',
-    batch_code: 'BB5',
-    submission_data: {
-      headline: 'Research Associate | CPD',
-      bio: 'BBA 05 economics and trade policy researcher.',
-      current_company: 'Centre for Policy Dialogue',
-      current_company_id: undefined, // UNRESOLVED REFERENCE! Must be created/linked by UUID before approval
-      current_role: 'Research Associate',
-      city: 'Dhaka',
-      country: 'Bangladesh'
-    },
-    status: 'pending',
-    created_at: '2026-04-01T09:15:00Z'
-  }
-];
+export const INITIAL_SUBMISSIONS: ProfileSubmission[] = [];
 
 function resolveCompany(name: string) {
   const trimmed = name.trim();

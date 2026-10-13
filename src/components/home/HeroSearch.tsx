@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Search, ArrowRight, Building2, Layers, User, Briefcase, Hash, CreditCard } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Search, ArrowRight, Building2, Layers, User, Briefcase, Hash } from 'lucide-react';
 import { searchService, UnifiedSearchOutput, DetectedEntityType } from '../../services/search-service';
+import { useFullDirectory } from '../../lib/directory-access';
 
 interface HeroSearchProps {
   onSelectEntity: (type: DetectedEntityType, targetUrl: string) => void;
@@ -11,16 +12,16 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({ onSelectEntity, onNaviga
   const [query, setQuery] = useState('');
   const [searchOutput, setSearchOutput] = useState<UnifiedSearchOutput | null>(null);
   const [isFocused, setIsFocused] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const fullDirectory = useFullDirectory();
 
   useEffect(() => {
     if (query.trim().length > 0) {
-      const output = searchService.executeSearch(query);
+      const output = searchService.executeSearch(query, { fullDirectory });
       setSearchOutput(output);
     } else {
       setSearchOutput(null);
     }
-  }, [query]);
+  }, [query, fullDirectory]);
 
   const handleSearchSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -38,13 +39,8 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({ onSelectEntity, onNaviga
     }
   };
 
-  const handleQuickTagClick = (tagValue: string) => {
-    setQuery(tagValue);
-    inputRef.current?.focus();
-  };
-
   return (
-    <div className="relative w-full max-w-4xl mx-auto text-center pt-4 sm:pt-6 pb-6 px-4">
+    <div className="relative w-full max-w-4xl mx-auto text-center pt-4 sm:pt-6 pb-0 px-4">
       {/* Eyebrow matching reference design */}
       <p className="text-[11px] sm:text-xs font-mono uppercase tracking-[0.28em] text-slate-400 font-semibold mb-3">
         ONE IBA. EVERY BATCH. ONE NETWORK.
@@ -71,7 +67,6 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({ onSelectEntity, onNaviga
 
             {/* Input field */}
             <input
-              ref={inputRef}
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -138,49 +133,6 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({ onSelectEntity, onNaviga
             </div>
           </div>
         )}
-
-        {/* Subtle Example Pills matching reference design */}
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-xs">
-          <button
-            onClick={() => handleQuickTagClick('2113285101')}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900/60 hover:bg-slate-800/80 border border-slate-800 hover:border-blue-500/40 text-slate-300 hover:text-white transition-all cursor-pointer"
-          >
-            <CreditCard className="w-3.5 h-3.5 text-blue-400" />
-            <span>Student ID</span>
-          </button>
-
-          <button
-            onClick={() => handleQuickTagClick('Amreto')}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900/60 hover:bg-slate-800/80 border border-slate-800 hover:border-blue-500/40 text-slate-300 hover:text-white transition-all cursor-pointer"
-          >
-            <User className="w-3.5 h-3.5 text-sky-400" />
-            <span>Name</span>
-          </button>
-
-          <button
-            onClick={() => handleQuickTagClick('BBA 06')}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900/60 hover:bg-slate-800/80 border border-slate-800 hover:border-purple-500/40 text-slate-300 hover:text-white transition-all cursor-pointer"
-          >
-            <Layers className="w-3.5 h-3.5 text-purple-400" />
-            <span>BBA 06</span>
-          </button>
-
-          <button
-            onClick={() => handleQuickTagClick('BAT')}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900/60 hover:bg-slate-800/80 border border-slate-800 hover:border-emerald-500/40 text-slate-300 hover:text-white transition-all cursor-pointer"
-          >
-            <Building2 className="w-3.5 h-3.5 text-emerald-400" />
-            <span>BAT</span>
-          </button>
-
-          <button
-            onClick={() => handleQuickTagClick('Marketing')}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900/60 hover:bg-slate-800/80 border border-slate-800 hover:border-amber-500/40 text-slate-300 hover:text-white transition-all cursor-pointer"
-          >
-            <Briefcase className="w-3.5 h-3.5 text-amber-400" />
-            <span>Marketing</span>
-          </button>
-        </div>
       </div>
     </div>
   );

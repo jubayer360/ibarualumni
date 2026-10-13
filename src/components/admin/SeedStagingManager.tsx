@@ -1,7 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { stagingService, StudentIdImportReport } from '../../services/staging-service';
 import { claimService } from '../../services/claim-service';
 import { auditService } from '../../services/audit-service';
+import { supabaseDataService } from '../../services/supabase-data-service';
+import { parseStudentIdList } from '../../lib/student-id';
+import { Batch } from '../../types/database.types';
 import { 
   ShieldCheck, 
   AlertCircle, 
@@ -27,8 +30,16 @@ export const SeedStagingManager: React.FC = () => {
 
   // Import State
   const [importInput, setImportInput] = useState('');
-  const [importBatchCode, setImportBatchCode] = useState('BB6');
+  const [batches, setBatches] = useState<Batch[]>([]);
+  const [importBatchId, setImportBatchId] = useState('');
   const [importReport, setImportReport] = useState<StudentIdImportReport | null>(null);
+
+  useEffect(() => {
+    void supabaseDataService.fetchBatches().then((next) => {
+      setBatches(next);
+      setImportBatchId((current) => current || next[0]?.id || '');
+    });
+  }, []);
 
   // Claims Reset State
   const [claimSearch, setClaimSearch] = useState('');
@@ -80,37 +91,82 @@ export const SeedStagingManager: React.FC = () => {
   };
 
   // Handle Import Submission
-  const handleRunImport = (e: React.FormEvent) => {
+  const handleRunImport = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!importInput.trim()) return;
 
-    const report = stagingService.importStudentIds(importInput, importBatchCode, 'Super Admin');
-    setImportReport(report);
+    const parsed = parseStudentIdList(importInput);
+    const batch = batches.find((item) => item.id === importBatchId);
+    if (!batch) {
+      setFeedback('Choose a batch.');
+      return;
+    }
+    const code = batch.code;
+    if (parsed.ids.length === 0) {
+      setImportReport({
+        totalRowsParsed: parsed.errors.length,
+        validRowsAdded: 0,
+        errorCount: parsed.errors.length,
+        duplicateCount: 0,
+        errors: parsed.errors,
+        duplicates: [],
+      });
+      setFeedback('No student IDs were added.');
+      return;
+    }
+
+    const result = await supabaseDataService.importStudentCsv(
+      `student-ids-${code}.csv`,
+      batch.id,
+      parsed.ids.map((studentId) => ({ student_id: studentId })),
+    );
+    const serverErrors = Array.isArray(result.errors)
+      ? result.errors.flatMap((item) => {
+          if (!item || typeof item !== 'object') return [];
+          const row = item as { row?: number; error?: string; student_id?: string };
+          return [{
+            row: Number(row.row || 0),
+            rawText: String(row.student_id || ''),
+            error: String(row.error || 'Could not add this student ID.'),
+          }];
+        })
+      : [];
+    const duplicates = Array.isArray(result.duplicates)
+      ? result.duplicates.flatMap((item) => {
+          if (!item || typeof item !== 'object') return [];
+          const row = item as { student_id?: string; type?: StudentIdImportReport['duplicates'][number]['type'] };
+          const studentId = String(row.student_id || '');
+          return [{
+            studentId,
+            type: row.type || 'exact_duplicate',
+            message: `Student ID ${studentId} is already on the roster.`,
+          }];
+        })
+      : [];
+
+    setImportReport({
+      totalRowsParsed: parsed.ids.length + parsed.errors.length,
+      validRowsAdded: result.inserted ?? 0,
+      errorCount: parsed.errors.length + serverErrors.length,
+      duplicateCount: duplicates.length,
+      errors: [...parsed.errors, ...serverErrors],
+      duplicates,
+    });
     auditService.logAction(
       'STUDENT_IDS_IMPORTED',
-      'batch_members_staging',
-      importBatchCode,
+      'student_id_registry',
+      batch.id,
       {
-        totalParsed: report.totalRowsParsed,
-        validAdded: report.validRowsAdded,
-        errors: report.errorCount,
-        duplicates: report.duplicateCount
+        batchCode: code,
+        requested: parsed.ids.length,
+        inserted: result.inserted ?? 0,
       },
       undefined,
       'Super Admin'
     );
-    setFeedback(`Preview only. ${report.validRowsAdded} rows were checked locally. No student IDs were written to the registry until a Super Admin commits the preview.`);
-    refreshData();
-  };
-
-  // Load sample import data
-  const handleLoadSampleImport = () => {
-    const sample = `student_id, official_name, email, phone, batch_code
-2113285188, Salman Farhad, salman.farhad@iba.edu.bd, 01712345678, BB6
-2113285189, Nusrat Sharmin, nusrat.sharmin@iba.edu.bd, +8801812345679, BB6
-2113285190, Bad Format Example, bad-email-format, 1234, BB6
-2113285101, Mahir Faisal Duplicate, mahir.faisal.mock@example.com, 01711223344, BB6`;
-    setImportInput(sample);
+    setFeedback(result.ok
+      ? `${result.inserted ?? 0} student ID${(result.inserted ?? 0) === 1 ? '' : 's'} added to ${batch.name}.`
+      : (result.error || 'Could not add those student IDs.'));
   };
 
   // Handle Authorized Claim Reset
@@ -230,53 +286,49 @@ export const SeedStagingManager: React.FC = () => {
       {/* Tab 1: Import Student IDs & Inspect Errors */}
       {activeTab === 'import' && (
         <div className="p-6 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <FileSpreadsheet className="w-4 h-4 text-blue-400" />
-                <span>Super Admin Student ID Import & Validation</span>
-              </h3>
-              <p className="text-xs text-slate-400 mt-1">
-                Upload or paste institutional student seed rosters. Inspect import errors and duplicate categorization prior to unlocking claims.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleLoadSampleImport}
-              className="text-xs font-medium text-blue-400 hover:text-blue-300 underline cursor-pointer"
-            >
-              Load Sample Template CSV
-            </button>
+          <div>
+            <h3 className="text-base font-bold text-white flex items-center gap-2">
+              <FileSpreadsheet className="w-4 h-4 text-blue-400" />
+              <span>Super Admin Student ID Import & Validation</span>
+            </h3>
+            <p className="text-xs text-slate-400 mt-1">
+              Add student IDs to a batch. One ID per line. The student enters their name and contact details when they sign up.
+            </p>
           </div>
 
           <form onSubmit={handleRunImport} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Target Batch Code
+                <label className="block text-xs font-semibold text-slate-300 mb-1" htmlFor="target-batch">
+                  Target batch
                 </label>
-                <input
-                  type="text"
-                  value={importBatchCode}
-                  onChange={(e) => setImportBatchCode(e.target.value)}
-                  className="w-full bg-[#070D1F] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-blue-500"
-                  placeholder="e.g. BB6, BB7"
-                />
+                <select
+                  id="target-batch"
+                  value={importBatchId}
+                  onChange={(e) => setImportBatchId(e.target.value)}
+                  className="w-full bg-[#070D1F] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500 cursor-pointer"
+                >
+                  {batches.length === 0 && <option value="">No batches yet</option>}
+                  {batches.map((batch) => (
+                    <option key={batch.id} value={batch.id}>
+                      {batch.name}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div className="sm:col-span-2">
                 <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Expected Columns (Comma or Tab Separated)
+                  What to paste
                 </label>
                 <div className="text-[11px] text-slate-400 font-mono bg-[#070D1F] p-2 rounded-xl border border-slate-800">
-                  student_id, official_name, email, phone, batch_code
+                  One student ID per line. Digits only.
                 </div>
               </div>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1">
-                Upload a CSV file
+                Upload a list of student IDs
               </label>
               <input
                 type="file"
@@ -290,7 +342,9 @@ export const SeedStagingManager: React.FC = () => {
                     const text = typeof reader.result === 'string' ? reader.result : '';
                     setImportInput(text);
                     const match = file.name.match(/BB\d+/i);
-                    if (match) setImportBatchCode(match[0].toUpperCase());
+                    if (!match) return;
+                    const found = batches.find((batch) => batch.code.toUpperCase() === match[0].toUpperCase());
+                    if (found) setImportBatchId(found.id);
                   };
                   reader.readAsText(file);
                 }}
@@ -300,13 +354,13 @@ export const SeedStagingManager: React.FC = () => {
 
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1">
-                Paste CSV or Raw Student Roster Data
+                Student IDs
               </label>
               <textarea
                 rows={6}
                 value={importInput}
                 onChange={(e) => setImportInput(e.target.value)}
-                placeholder="2113285101, Mahir Faisal, mahir@iba.edu.bd, 01711223344, BB6&#10;2113285102, Tanima Akter, tanima@iba.edu.bd, 01855667788, BB6"
+                placeholder={'2113285102\n2113285103'}
                 className="w-full bg-[#070D1F] border border-slate-800 rounded-xl p-3 text-xs text-white font-mono focus:outline-none focus:border-blue-500"
               />
             </div>
@@ -324,7 +378,7 @@ export const SeedStagingManager: React.FC = () => {
                 className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition-all shadow-md shadow-blue-600/30 cursor-pointer flex items-center gap-2"
               >
                 <Upload className="w-3.5 h-3.5" />
-                <span>Parse, Inspect & Stage Student IDs</span>
+                <span>Add student IDs</span>
               </button>
             </div>
           </form>
@@ -435,6 +489,13 @@ export const SeedStagingManager: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60 font-mono text-[11px] text-slate-300">
+                {filteredMembers.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="py-8 px-3 text-center font-sans text-slate-500">
+                      No student IDs are staged yet. Import a roster to manage claims.
+                    </td>
+                  </tr>
+                )}
                 {filteredMembers.slice(0, 25).map((m) => {
                   const isClaimed = m.claim_status === 'claimed';
 
@@ -503,6 +564,11 @@ export const SeedStagingManager: React.FC = () => {
       {/* Tab 3: Duplicate Resolution Queue */}
       {activeTab === 'duplicates' && (
         <div className="space-y-4">
+          {duplicateGroups.length === 0 && (
+            <p className="rounded-2xl border border-slate-800 bg-slate-900 px-5 py-8 text-center text-xs text-slate-500">
+              No duplicate student IDs are waiting for review.
+            </p>
+          )}
           {duplicateGroups.map((group) => {
             const isContactConflict = group.duplicateType === 'conflicting_contact';
             const isNameDiscrepancy = group.duplicateType === 'name_discrepancy';
@@ -625,6 +691,13 @@ export const SeedStagingManager: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60 font-mono text-[11px] text-slate-300">
+                {stagingService.getStagingRecords().length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="py-8 px-3 text-center font-sans text-slate-500">
+                      No student ID rows are staged. Import a roster to add them.
+                    </td>
+                  </tr>
+                )}
                 {stagingService.getStagingRecords().map((rec) => (
                   <tr key={rec.id} className="hover:bg-slate-900/50">
                     <td className="py-2 px-3 text-blue-400 font-bold">{rec.student_id}</td>

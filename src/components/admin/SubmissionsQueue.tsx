@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { submissionService } from '../../services/submission-service';
 import { auditService } from '../../services/audit-service';
 import { organizationService } from '../../services/organization-service';
+import { batchService } from '../../services/batch-service';
 import { 
   CheckCircle2, 
   XCircle, 
@@ -81,6 +82,7 @@ export const SubmissionsQueue: React.FC = () => {
             (hasCompany && organizationService.findCanonicalOrganization(sub.submission_data.current_company!))
           );
           const hasUnresolvedRef = hasCompany && !isResolved;
+          const batchName = batchService.getBatchByCode(sub.batch_code)?.name;
 
           return (
             <div
@@ -90,7 +92,9 @@ export const SubmissionsQueue: React.FC = () => {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-semibold text-slate-100 text-sm">{sub.submitter_name}</span>
-                  <span className="text-slate-400 text-xs font-mono">({sub.batch_code})</span>
+                  {batchName && (
+                    <span className="text-slate-400 text-xs">{batchName}</span>
+                  )}
                   {sub.student_id && (
                     <span className="text-[11px] font-mono text-blue-400 px-1.5 py-0.2 rounded bg-blue-950/40 border border-blue-500/20">
                       ID: {sub.student_id}

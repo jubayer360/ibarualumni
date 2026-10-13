@@ -1,6 +1,5 @@
 import { RAW_BB6_SEED_DATA, RawSeedRow } from '../data/raw-seed-bb6';
 import { BatchMemberStaging, BatchMember, DuplicateType } from '../types/database.types';
-import { normalizePhoneNumber } from '../lib/phone-utils';
 import { governanceService } from './governance-service';
 
 // In-memory persistent state for staging & review pipeline
@@ -267,21 +266,11 @@ class StagingService {
       const rowNum = i + 1;
       // Split by comma, tab, or pipe
       const cols = line.split(/[,\t|]/).map(c => c.trim().replace(/^["']|["']$/g, ''));
-
-      if (cols.length < 2) {
-        errors.push({
-          row: rowNum,
-          rawText: line,
-          error: 'Insufficient columns: Requires at least Student ID and Name (format: StudentID, Name, Email, Phone, BatchCode).'
-        });
-        continue;
-      }
-
-      const rawStudentId = cols[0];
-      const rawName = cols[1];
-      const rawEmail = cols[2] || '';
-      const rawPhone = cols[3] || '';
-      const batchCodeFromRow = cols[4] || batchCode;
+      const rawStudentId = (cols[0] || '').replace(/\s+/g, '');
+      const rawName = '';
+      const rawEmail = '';
+      const rawPhone = '';
+      const batchCodeFromRow = batchCode;
       if (!batchCodeFromRow || !/^BB[0-9]+$/i.test(batchCodeFromRow.trim())) {
         errors.push({
           row: rowNum,
@@ -304,54 +293,12 @@ class StagingService {
         continue;
       }
 
-      // 2. Validate Name
-      if (!rawName || rawName.length < 2) {
-        errors.push({
-          row: rowNum,
-          rawText: line,
-          studentId: rawStudentId,
-          error: 'Official name is required (minimum 2 characters).'
-        });
-        continue;
-      }
-
-      // 3. Validate Email format if provided
-      if (rawEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
-        errors.push({
-          row: rowNum,
-          rawText: line,
-          studentId: rawStudentId,
-          error: `Invalid institutional email format "${rawEmail}".`
-        });
-        continue;
-      }
-
-      // 4. Normalize Phone if provided
-      let cleanPhone = rawPhone;
-      if (rawPhone) {
-        const pRes = normalizePhoneNumber(rawPhone);
-        if (pRes.isValid) {
-          cleanPhone = pRes.normalized;
-        } else {
-          // Warning/error if phone is visibly corrupted
-          if (rawPhone.length > 5 && !rawPhone.includes('N/A')) {
-            errors.push({
-              row: rowNum,
-              rawText: line,
-              studentId: rawStudentId,
-              error: `Invalid phone number format "${rawPhone}". Expected Bangladesh mobile number (e.g. 017XXXXXXXX).`
-            });
-            continue;
-          }
-        }
-      }
-
       validRows.push({
         batch_code: batchCodeValue,
         student_id: rawStudentId,
         name: rawName,
         email: rawEmail,
-        phone: cleanPhone
+        phone: rawPhone
       });
     }
 
@@ -379,22 +326,8 @@ class StagingService {
         addedCount++;
       } else {
         // Duplicate detected: Analyze type
-        const existingEmails = new Set(existing.map(r => r.raw_email.toLowerCase().trim()));
-        const existingNames = new Set(existing.map(r => r.raw_name.toLowerCase().trim()));
-
-        let dType: DuplicateType = 'exact_duplicate';
-        let dMsg = '';
-
-        if (!existingEmails.has(row.email.toLowerCase().trim())) {
-          dType = 'conflicting_contact';
-          dMsg = `Conflicting contact email: "${row.email}" vs existing "${Array.from(existingEmails).join(', ')}"`;
-        } else if (!existingNames.has(row.name.toLowerCase().trim())) {
-          dType = 'name_discrepancy';
-          dMsg = `Name discrepancy: "${row.name}" vs existing "${Array.from(existingNames).join(', ')}"`;
-        } else {
-          dType = 'exact_duplicate';
-          dMsg = `Exact duplicate of existing record for Student ID ${row.student_id}`;
-        }
+        const dType: DuplicateType = 'exact_duplicate';
+        const dMsg = `Student ID ${row.student_id} is already on the roster.`;
 
         duplicates.push({
           studentId: row.student_id,

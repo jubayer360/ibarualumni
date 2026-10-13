@@ -72,11 +72,17 @@ export const ReviewUpdatePanel: React.FC<ReviewUpdatePanelProps> = ({
         {/* Column 1: Person Identity (4 cols) */}
         <div className="lg:col-span-3 flex flex-col items-center lg:items-start text-center lg:text-left p-4 rounded-xl bg-[#091124]/60 border border-slate-800/80">
           <div className="flex items-center gap-3.5 mb-3">
-            <img
-              src={update.person_avatar}
-              alt={update.person_name}
-              className="w-14 h-14 rounded-full object-cover border border-slate-700/80 shadow-md flex-shrink-0"
-            />
+            {update.person_avatar ? (
+              <img
+                src={update.person_avatar}
+                alt={update.person_name}
+                className="w-14 h-14 rounded-full object-cover border border-slate-700/80 shadow-md flex-shrink-0"
+              />
+            ) : (
+              <span className="w-14 h-14 rounded-full bg-slate-800 border border-slate-700 text-white text-lg font-bold flex items-center justify-center flex-shrink-0">
+                {update.person_name.charAt(0) || '?'}
+              </span>
+            )}
             <div className="text-left">
               <h3 className="text-base font-bold text-white tracking-tight">
                 {update.person_name}

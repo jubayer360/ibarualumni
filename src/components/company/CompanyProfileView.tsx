@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo } from 'react';
 import { 
   Building2, 
   MapPin, 
@@ -9,21 +9,16 @@ import {
   GraduationCap, 
   Briefcase, 
   BarChart3, 
-  Check, 
   ChevronDown,
-  Search,
-  Upload,
-  X,
-  Camera,
-  Image as ImageIcon,
-  Link as LinkIcon,
-  AlertCircle
+  Search
 } from 'lucide-react';
+import { sortByLabel } from '../../lib/sort-alpha';
 import { organizationService } from '../../services/organization-service';
 import { profileService } from '../../services/profile-service';
 import { batchService } from '../../services/batch-service';
 import { CompanyLogo } from '../shared/CompanyLogo';
 import { useLiveRecords } from '../../hooks/useLiveRecords';
+import { useFullDirectory } from '../../lib/directory-access';
 import { EMPLOYMENT_TYPE_LABELS } from '../../types/database.types';
 
 interface CompanyProfileViewProps {
@@ -45,15 +40,8 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
   const [showAllAlumni, setShowAllAlumni] = useState(false);
   const [companySwitcherOpen, setCompanySwitcherOpen] = useState(false);
   const [companySearchQuery, setCompanySearchQuery] = useState('');
-
-  // Logo upload modal state
-  const [showLogoModal, setShowLogoModal] = useState(false);
-  const [logoModalInput, setLogoModalInput] = useState('');
-  const [logoModalTab, setLogoModalTab] = useState<'upload' | 'url'>('upload');
-  const [logoModalError, setLogoModalError] = useState('');
-  const [logoUploadSuccess, setLogoUploadSuccess] = useState('');
-  const logoFileInputRef = useRef<HTMLInputElement>(null);
   const liveTick = useLiveRecords();
+  const fullDirectory = useFullDirectory();
 
   const allOrganizations = organizationService.getAllOrganizations();
   const industries = organizationService.getAllIndustries();
@@ -62,54 +50,6 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
   // Resolve current organization
   const currentSlug = selectedSlug || '';
   const org = (currentSlug ? organizationService.getOrganizationBySlug(currentSlug) : undefined) || allOrganizations[0];
-
-  const handleOpenLogoModal = () => {
-    setLogoModalInput(org.logo_url || '');
-    setLogoModalError('');
-    setLogoUploadSuccess('');
-    setShowLogoModal(true);
-  };
-
-  const handleLogoFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (!file.type.startsWith('image/')) {
-      setLogoModalError('Please select a valid image file (PNG, JPG, SVG, WebP).');
-      return;
-    }
-    if (file.size > 4 * 1024 * 1024) {
-      setLogoModalError('Image size exceeds 4MB. Please choose a smaller image.');
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setLogoModalInput(reader.result);
-        setLogoModalError('');
-      }
-    };
-    reader.onerror = () => {
-      setLogoModalError('Failed to read image file.');
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleSaveCompanyLogo = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!org) return;
-
-    organizationService.updateOrganization(org.id, {
-      logo_url: logoModalInput.trim() || undefined,
-      logo_path: logoModalInput.trim() || undefined
-    });
-    setLogoUploadSuccess('Company logo updated successfully!');
-    setTimeout(() => {
-      setShowLogoModal(false);
-      setLogoUploadSuccess('');
-    }, 1000);
-  };
 
   const industry = industries.find(i => i.id === org.industry_id);
 
@@ -240,9 +180,12 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
   const circumference = 2 * Math.PI * radius;
   let accumulatedOffset = 0;
 
-  const filteredOrgs = allOrganizations.filter(o => 
-    o.name.toLowerCase().includes(companySearchQuery.toLowerCase()) ||
-    o.slug.includes(companySearchQuery.toLowerCase())
+  const filteredOrgs = sortByLabel(
+    allOrganizations.filter(o =>
+      o.name.toLowerCase().includes(companySearchQuery.toLowerCase()) ||
+      o.slug.includes(companySearchQuery.toLowerCase())
+    ),
+    (o) => o.name
   );
 
   return (
@@ -312,32 +255,10 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
         <div className="absolute -top-24 -right-24 w-80 h-80 bg-blue-600/15 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-indigo-600/10 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+        <div className="relative z-10">
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 sm:gap-6 min-w-0">
-            {/* Company Logo Badge */}
-            <div className="flex flex-col items-center">
-              <div 
-                onClick={handleOpenLogoModal}
-                title="Click to Upload / Change Company Logo"
-                className="w-28 h-28 sm:w-32 sm:h-32 bg-white rounded-2xl p-4 shadow-xl flex items-center justify-center flex-shrink-0 relative overflow-hidden border border-slate-200 cursor-pointer group/badge hover:ring-2 hover:ring-blue-500 transition-all"
-              >
-                <CompanyLogo companyName={org.name} logoUrl={org.logo_url} size="fill" className="w-full h-full" />
-
-                {/* Hover overlay for quick logo change */}
-                <div className="absolute inset-0 bg-black/60 opacity-0 group-hover/badge:opacity-100 flex flex-col items-center justify-center transition-opacity text-white">
-                  <Camera className="w-5 h-5 mb-1" />
-                  <span className="text-[10px] font-semibold">Change Logo</span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleOpenLogoModal}
-                className="mt-2 text-[11px] font-medium text-blue-400 hover:text-blue-300 flex items-center gap-1 cursor-pointer hover:underline"
-              >
-                <Upload className="w-3 h-3" />
-                <span>Upload Logo</span>
-              </button>
+            <div className="w-28 h-28 sm:w-32 sm:h-32 bg-white rounded-2xl p-4 shadow-xl flex items-center justify-center flex-shrink-0 overflow-hidden border border-slate-200">
+              <CompanyLogo companyName={org.name} logoUrl={org.logo_url} size="fill" className="w-full h-full" />
             </div>
 
             {/* Company Metadata */}
@@ -351,11 +272,15 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
                   <Building2 className="w-3.5 h-3.5 text-slate-400" />
                   <span>{industry?.name ? industry.name.split(' ')[0] : 'FMCG'}</span>
                 </span>
-                <span className="text-slate-600">•</span>
-                <span className="flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                  <span>{org.headquarters_city}, {org.country}</span>
-                </span>
+                {org.country?.trim() && (
+                  <>
+                    <span className="text-slate-600">•</span>
+                    <span className="flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                      <span>{org.country.trim()}</span>
+                    </span>
+                  </>
+                )}
                 {org.website && (
                   <>
                     <span className="text-slate-600">•</span>
@@ -372,21 +297,12 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
                 )}
               </div>
 
-              <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed font-normal">
-                {org.description || 'Leading global organization with active alumni presence and leadership from IBA, University of Rajshahi.'}
-              </p>
+              {org.description?.trim() && (
+                <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed font-normal">
+                  {org.description}
+                </p>
+              )}
             </div>
-          </div>
-
-          <div className="self-start md:self-auto flex-shrink-0">
-            <button
-              onClick={handleOpenLogoModal}
-              title="Upload new company logo image or link"
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/40 transition-all cursor-pointer shadow-md hover:scale-[1.02] active:scale-95"
-            >
-              <Upload className="w-4 h-4 text-blue-400" />
-              <span>Upload Company Logo</span>
-            </button>
           </div>
         </div>
       </div>
@@ -733,7 +649,7 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
                       <h3 className="font-bold text-white text-sm sm:text-base group-hover:text-blue-300 transition-colors tracking-tight truncate">
                         {alumnus.official_name || alumnus.display_name}
                       </h3>
-                      {hasLinkedIn && (
+                      {fullDirectory && hasLinkedIn && (
                         <span 
                           title="LinkedIn Profile"
                           className="w-4 h-4 rounded-xs bg-[#0A66C2] text-white flex items-center justify-center font-bold text-[9px] font-sans flex-shrink-0"
@@ -742,12 +658,15 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
                         </span>
                       )}
                     </div>
+                    {fullDirectory && (
                     <div className="text-xs text-slate-400 font-medium">
                       {batch ? batch.name : 'IBA Alumnus'}
                     </div>
+                    )}
                   </div>
                 </div>
 
+                {fullDirectory && (
                 <div className="hidden sm:block min-w-0 text-left space-y-0.5 max-w-[240px]">
                   <div className="text-xs sm:text-sm font-semibold text-slate-200 truncate">
                     {emp?.job_title || alumnus.current_job_title}
@@ -756,11 +675,14 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
                     {emp ? EMPLOYMENT_TYPE_LABELS[emp.employment_type] : dept}
                   </div>
                 </div>
+                )}
 
+                {fullDirectory && (
                 <div className="hidden md:flex items-center gap-1.5 text-xs text-slate-400 flex-shrink-0">
                   <MapPin className="w-3.5 h-3.5 text-slate-500 stroke-[2]" />
                   <span>{alumnus.location_city || 'Dhaka'}</span>
                 </div>
+                )}
 
                 <div className="flex-shrink-0 pl-1">
                   <div className="w-9 h-9 rounded-full bg-[#0E172C] group-hover:bg-[#0066FF] border border-slate-800/80 group-hover:border-transparent text-slate-400 group-hover:text-white flex items-center justify-center transition-all shadow-sm">
@@ -785,153 +707,6 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
         )}
       </div>
 
-      {/* UPLOAD COMPANY LOGO MODAL */}
-      {showLogoModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-[#070D1F] border border-blue-500/30 rounded-2xl w-full max-w-md p-6 shadow-2xl animate-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/30 flex items-center justify-center text-blue-400">
-                  <Upload className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-white">
-                    Upload Company Logo
-                  </h3>
-                  <p className="text-[11px] text-slate-400 truncate max-w-[240px]">
-                    {org.name}
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setShowLogoModal(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {logoModalError && (
-              <div className="mt-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                <span>{logoModalError}</span>
-              </div>
-            )}
-
-            {logoUploadSuccess && (
-              <div className="mt-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs flex items-center gap-2">
-                <Check className="w-4 h-4 flex-shrink-0" />
-                <span>{logoUploadSuccess}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleSaveCompanyLogo} className="mt-5 space-y-4">
-              {/* Preview Box */}
-              <div className="flex flex-col items-center justify-center p-5 rounded-2xl bg-[#0A1224] border border-blue-500/20 text-center">
-                <div className="w-20 h-20 rounded-2xl bg-white p-2 flex items-center justify-center shadow-lg border border-slate-300 mb-3 relative">
-                  <CompanyLogo companyName={org.name} logoUrl={logoModalInput} size="lg" />
-                  {logoModalInput && (
-                    <button
-                      type="button"
-                      onClick={() => setLogoModalInput('')}
-                      className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-red-600 text-white flex items-center justify-center shadow hover:bg-red-700 cursor-pointer text-xs"
-                      title="Clear Logo"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-                <h4 className="text-sm font-semibold text-white">
-                  {org.name}
-                </h4>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  {logoModalInput ? 'Preview ready to save' : 'Select a local image or paste a link below'}
-                </p>
-              </div>
-
-              {/* Tabs: Upload File vs Image URL */}
-              <div className="flex items-center gap-1 bg-slate-900/90 p-1 rounded-xl border border-slate-800 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setLogoModalTab('upload')}
-                  className={`flex-1 py-1.5 rounded-lg font-medium transition-colors cursor-pointer ${
-                    logoModalTab === 'upload' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  Upload File
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLogoModalTab('url')}
-                  className={`flex-1 py-1.5 rounded-lg font-medium transition-colors cursor-pointer ${
-                    logoModalTab === 'url' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  Direct Image Link
-                </button>
-              </div>
-
-              {logoModalTab === 'upload' ? (
-                <div>
-                  <input
-                    type="file"
-                    ref={logoFileInputRef}
-                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                    onChange={handleLogoFileUpload}
-                    className="hidden"
-                  />
-                  <div
-                    onClick={() => logoFileInputRef.current?.click()}
-                    className="border-2 border-dashed border-blue-500/40 hover:border-blue-500 bg-blue-500/5 hover:bg-blue-500/10 rounded-2xl p-6 text-center cursor-pointer transition-all group"
-                  >
-                    <Upload className="w-8 h-8 text-blue-400 mx-auto mb-2 group-hover:scale-110 transition-transform" />
-                    <p className="text-xs font-semibold text-slate-200">
-                      Click to choose an image file
-                    </p>
-                    <p className="text-[11px] text-slate-400 mt-1">
-                      PNG, JPG, SVG, WebP (up to 4MB)
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Logo Image URL
-                  </label>
-                  <div className="relative">
-                    <LinkIcon className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="url"
-                      placeholder="https://example.com/logo.png"
-                      value={logoModalInput}
-                      onChange={(e) => setLogoModalInput(e.target.value)}
-                      className="w-full bg-[#0A1224] border border-slate-800 focus:border-blue-500 rounded-xl pl-10 pr-4 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Action Buttons */}
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setShowLogoModal(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-semibold bg-[#0066FF] hover:bg-[#0055DD] text-white shadow-lg shadow-blue-600/30 transition-all cursor-pointer"
-                >
-                  <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                  <span>Save Logo</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

@@ -52,7 +52,7 @@ export const NetworkMetrics: React.FC<NetworkMetricsProps> = ({ onNavigate }) =>
   ];
 
   return (
-    <div className="w-full max-w-3xl mx-auto px-4 pt-4 pb-6">
+    <div className="w-full max-w-3xl mx-auto px-4 pt-8 pb-2">
       <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-10">
         {items.map((item, index) => {
           const Icon = item.icon;

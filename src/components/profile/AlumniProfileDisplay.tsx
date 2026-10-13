@@ -5,6 +5,7 @@ import {
   GraduationCap, 
   Trophy, 
   Linkedin, 
+  Facebook,
   ShieldCheck, 
   Briefcase,
   User, 
@@ -67,6 +68,7 @@ interface AlumniProfileDisplayProps {
   data: AlumniProfileDisplayData;
   isPreview?: boolean;
   isMobilePreview?: boolean;
+  limited?: boolean;
   onSelectBatch?: (code: string) => void;
   onSelectCompany?: (slug: string) => void;
   onSuggestRole?: () => void;
@@ -76,6 +78,7 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
   data,
   isPreview = false,
   isMobilePreview = false,
+  limited = false,
   onSelectBatch,
   onSelectCompany,
   onSuggestRole
@@ -90,7 +93,7 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
     interests = [],
     languages = [],
     socials = [],
-    jobFunction = 'Marketing'
+    jobFunction = ''
   } = data;
 
   const [copied, setCopied] = useState(false);
@@ -101,6 +104,7 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
   const linkedinUrl = linkedinSocial?.url || '';
 
   // Other social links
+  const facebookSocial = socials.find(s => s.platform === 'facebook');
   const websiteSocial = socials.find(s => s.platform === 'website');
   const githubSocial = socials.find(s => s.platform === 'github');
 
@@ -116,18 +120,13 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
     ? 'Technology'
     : primaryEmp?.industry_id === 'ind-banking'
     ? 'Banking'
-    : 'Corporate';
+    : '—';
 
   // Calculate experience span
-  const experienceYears = employment.length >= 4 
-    ? '7+ Years' 
-    : employment.length >= 3 
-    ? '5+ Years' 
-    : employment.length >= 2 
-    ? '3+ Years' 
-    : employment.length === 1 
-    ? '1+ Years' 
-    : 'Early Career';
+  const startYear = Number(String(primaryEmp?.start_date || '').slice(0, 4));
+  const experienceYears = startYear >= 1950 && startYear <= new Date().getFullYear()
+    ? `${Math.max(0, new Date().getFullYear() - startYear)}+ Years`
+    : '—';
 
   const handleCopyLink = () => {
     navigator.clipboard?.writeText(window.location.href);
@@ -145,6 +144,34 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
     education.length > 0 || 
     skills.length > 0
   );
+
+  if (limited) {
+    return (
+      <div className="w-full max-w-xl">
+        <div className="bg-[#070D1F]/95 border border-blue-500/25 rounded-2xl p-5 flex items-center gap-4">
+          <div className="w-16 h-16 rounded-xl overflow-hidden bg-slate-800 flex-shrink-0">
+            {profile.avatar_url ? (
+              <img src={profile.avatar_url} alt="" className="w-full h-full object-cover object-top" loading="lazy" decoding="async" />
+            ) : (
+              <div className="w-full h-full bg-gradient-to-tr from-blue-700 to-indigo-600 flex items-center justify-center text-white text-xl font-semibold">
+                {profile.display_name?.charAt(0) || ''}
+              </div>
+            )}
+          </div>
+          <div>
+            <h1 className="text-2xl font-extrabold text-white tracking-tight">
+              {profile.display_name}
+            </h1>
+            {profile.current_organization_name ? (
+              <p className="mt-1 text-sm text-slate-300">{profile.current_organization_name}</p>
+            ) : (
+              <p className="mt-1 text-sm text-slate-500">Company not listed</p>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={`w-full ${isMobilePreview ? 'max-w-[420px] mx-auto text-xs' : 'text-sm'} transition-all`}>
@@ -168,7 +195,7 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
                 />
               ) : (
                 <div className="w-full h-full bg-gradient-to-tr from-blue-700 via-indigo-600 to-sky-500 flex items-center justify-center font-extrabold text-white text-2xl font-mono">
-                  {profile.display_name ? profile.display_name.charAt(0).toUpperCase() : 'A'}
+                  {profile.display_name ? profile.display_name.charAt(0).toUpperCase() : ''}
                 </div>
               )}
             </div>
@@ -177,7 +204,7 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2 mb-0.5">
                 <h1 className="text-lg sm:text-2xl font-bold text-white tracking-tight leading-snug">
-                  {profile.official_name || profile.display_name || 'Your Full Name'}
+                  {profile.official_name || profile.display_name || (isPreview ? 'Your name' : 'Alumni')}
                 </h1>
                 
                 {/* LinkedIn Badge */}
@@ -190,6 +217,19 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
                     title="View LinkedIn Profile"
                   >
                     in
+                  </a>
+                )}
+
+                {/* Facebook Badge */}
+                {facebookSocial?.url && (
+                  <a
+                    href={facebookSocial.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-4 h-4 rounded-xs bg-[#1877F2] text-white flex items-center justify-center font-bold text-[9px] hover:brightness-110 hover:scale-105 transition-all flex-shrink-0"
+                    title="View Facebook Profile"
+                  >
+                    f
                   </a>
                 )}
 
@@ -220,8 +260,6 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
                 ) : (
                   <span className="font-semibold text-purple-400">IBA, University of Rajshahi</span>
                 )}
-                <span className="text-slate-500">|</span>
-                <span className="text-slate-400">Published profile</span>
               </div>
 
               {/* Current Job Title & Organization Row */}
@@ -287,7 +325,7 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
               </div>
               <div>
                 <span className="text-slate-400 text-[10px] block">FUNCTION</span>
-                <span className="text-indigo-300 font-semibold">{jobFunction}</span>
+                <span className="text-indigo-300 font-semibold">{jobFunction || '—'}</span>
               </div>
               <div>
                 <span className="text-slate-400 text-[10px] block">EXP</span>
@@ -295,7 +333,7 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
               </div>
               <div>
                 <span className="text-slate-400 text-[10px] block">BATCH</span>
-                <span className="text-purple-300 font-semibold">{batch ? batch.name : 'Alumnus'}</span>
+                <span className="text-purple-300 font-semibold">{batch ? batch.name : '—'}</span>
               </div>
             </div>
 
@@ -317,6 +355,20 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
                   + Add LinkedIn
                 </span>
               ) : null}
+
+              {facebookSocial?.url && (
+                <a
+                  href={facebookSocial.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-[#1877F2]/15 hover:bg-[#1877F2]/25 text-[#1877F2] border border-[#1877F2]/30 text-xs font-semibold transition-all cursor-pointer"
+                  title="View Facebook Profile"
+                >
+                  <Facebook className="w-3.5 h-3.5 fill-[#1877F2]" />
+                  <span>Facebook</span>
+                  <ExternalLink className="w-3 h-3 opacity-80" />
+                </a>
+              )}
 
               {/* Action Dropdown Menu */}
               <div className="relative">
@@ -354,6 +406,17 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
                         <Layers className="w-3.5 h-3.5 text-purple-400" />
                         <span>View {batch.name}</span>
                       </button>
+                    )}
+                    {facebookSocial?.url && (
+                      <a
+                        href={facebookSocial.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full text-left px-3 py-2 rounded-lg text-xs text-slate-200 hover:bg-slate-800 flex items-center gap-2 transition-colors"
+                      >
+                        <Facebook className="w-3.5 h-3.5 text-blue-400" />
+                        <span>Facebook Profile</span>
+                      </a>
                     )}
                     {websiteSocial?.url && (
                       <a
@@ -549,7 +612,7 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
                       </div>
                       {batch && edu.institution.includes('IBA') && (
                         <div className="text-[11px] text-slate-400 font-mono pt-0.5">
-                          {batch.name} ({batch.code}) · Institute of Business Administration
+                          {batch.name} · Institute of Business Administration
                         </div>
                       )}
                     </div>

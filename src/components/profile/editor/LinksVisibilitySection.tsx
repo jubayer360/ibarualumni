@@ -10,10 +10,10 @@ interface LinksVisibilitySectionProps {
 }
 
 const SUPPORTED_PLATFORMS = [
+  { id: 'facebook', label: 'Facebook', icon: Globe, placeholder: 'https://facebook.com/username' },
+  { id: 'github', label: 'GitHub', icon: Globe, placeholder: 'https://github.com/username' },
   { id: 'linkedin', label: 'LinkedIn', icon: Linkedin, placeholder: 'https://linkedin.com/in/username' },
   { id: 'website', label: 'Personal Website / Portfolio', icon: Globe, placeholder: 'https://mywebsite.com' },
-  { id: 'github', label: 'GitHub', icon: Globe, placeholder: 'https://github.com/username' },
-  { id: 'facebook', label: 'Facebook', icon: Globe, placeholder: 'https://facebook.com/username' },
   { id: 'twitter', label: 'Twitter / X', icon: Globe, placeholder: 'https://x.com/username' }
 ];
 

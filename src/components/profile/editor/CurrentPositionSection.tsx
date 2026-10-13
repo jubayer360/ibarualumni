@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { Briefcase, Building2, MapPin, Plus, Sparkles, Check, HelpCircle, X, Upload } from 'lucide-react';
 import { AlumniProfile, Organization, Industry } from '../../../types/database.types';
+import { sortByLabel } from '../../../lib/sort-alpha';
 import { organizationService } from '../../../services/organization-service';
 import { BangladeshGeoDropdown } from '../../shared/BangladeshGeoDropdown';
 import { CompanyLogo } from '../../shared/CompanyLogo';
@@ -14,14 +15,14 @@ interface CurrentPositionSectionProps {
 
 export const CurrentPositionSection: React.FC<CurrentPositionSectionProps> = ({
   profile,
-  jobFunction = 'Marketing',
+  jobFunction = '',
   onChange,
   onJobFunctionChange
 }) => {
   const [showRequestOrgModal, setShowRequestOrgModal] = useState(false);
   const [newOrgName, setNewOrgName] = useState('');
-  const [newOrgIndustry, setNewOrgIndustry] = useState('ind-fmcg');
-  const [newOrgCity, setNewOrgCity] = useState('Dhaka');
+  const [newOrgIndustry, setNewOrgIndustry] = useState('');
+  const [newOrgCountry, setNewOrgCountry] = useState('Bangladesh');
   const [newOrgWebsite, setNewOrgWebsite] = useState('');
   const [newOrgLogoUrl, setNewOrgLogoUrl] = useState('');
   const [newOrgLogoTab, setNewOrgLogoTab] = useState<'upload' | 'url'>('upload');
@@ -53,15 +54,15 @@ export const CurrentPositionSection: React.FC<CurrentPositionSectionProps> = ({
 
   const handleCreateNewOrg = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newOrgName.trim()) return;
+    if (!newOrgName.trim() || !newOrgIndustry) return;
 
     const newOrg = organizationService.createOrganization({
       name: newOrgName.trim(),
       normalized_name: newOrgName.trim().toLowerCase(),
       slug: newOrgName.trim().toLowerCase().replace(/[^a-z0-9]/g, '-'),
       industry_id: newOrgIndustry,
-      country: 'Bangladesh',
-      headquarters_city: newOrgCity,
+      country: newOrgCountry.trim() || 'Bangladesh',
+      headquarters_city: '',
       website: newOrgWebsite.trim() || undefined,
       logo_url: newOrgLogoUrl.trim() || undefined,
       logo_path: newOrgLogoUrl.trim() || undefined,
@@ -128,9 +129,9 @@ export const CurrentPositionSection: React.FC<CurrentPositionSectionProps> = ({
             className="w-full bg-slate-950/80 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500/60 cursor-pointer"
           >
             <option value="">Select organization from IBA registry...</option>
-            {organizations.map(org => (
+            {sortByLabel(organizations, (org) => org.name).map(org => (
               <option key={org.id} value={org.id}>
-                {org.name} ({org.headquarters_city || 'Dhaka'})
+                {org.country?.trim() ? `${org.name} (${org.country.trim()})` : org.name}
               </option>
             ))}
             <option value="__REQUEST_NEW__">+ Can't find your organization? Request New...</option>
@@ -178,7 +179,8 @@ export const CurrentPositionSection: React.FC<CurrentPositionSectionProps> = ({
             onChange={(e) => onJobFunctionChange(e.target.value)}
             className="w-full bg-slate-950/80 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500/60 cursor-pointer"
           >
-            {JOB_FUNCTIONS.map(fn => (
+            <option value="">Select discipline...</option>
+            {sortByLabel(JOB_FUNCTIONS, (fn) => fn).map(fn => (
               <option key={fn} value={fn}>{fn}</option>
             ))}
           </select>
@@ -189,10 +191,11 @@ export const CurrentPositionSection: React.FC<CurrentPositionSectionProps> = ({
             Industry Classification
           </label>
           <select
-            defaultValue="ind-fmcg"
+            defaultValue=""
             className="w-full bg-slate-950/80 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500/60 cursor-pointer"
           >
-            {industries.map(ind => (
+            <option value="">Select Industry</option>
+            {sortByLabel(industries, (ind) => ind.name).map(ind => (
               <option key={ind.id} value={ind.id}>{ind.name}</option>
             ))}
           </select>
@@ -220,7 +223,7 @@ export const CurrentPositionSection: React.FC<CurrentPositionSectionProps> = ({
           </label>
           <input
             type="text"
-            value={profile.location_country || 'Bangladesh'}
+            value={profile.location_country || ''}
             onChange={(e) => onChange({ location_country: e.target.value })}
             placeholder="e.g. Bangladesh or Singapore"
             className="w-full bg-slate-950/80 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-blue-500/60"
@@ -229,26 +232,22 @@ export const CurrentPositionSection: React.FC<CurrentPositionSectionProps> = ({
       </div>
 
       {(!profile.location_country || profile.location_country === 'Bangladesh') && (
-        <div className="bg-slate-900/40 border border-slate-800/80 rounded-xl p-4">
+        <div>
+          <span className="block text-xs font-semibold text-slate-300 mb-1.5">Home district</span>
           <BangladeshGeoDropdown
             initialDivision={profile.division}
             initialDistrict={profile.district}
             initialUpazila={profile.upazila}
-            initialUnion={profile.union_name}
             onChange={(geo) => onChange({
               division: geo.division,
               district: geo.district,
               upazila: geo.upazila,
-              union_name: geo.union_name,
+              union_name: '',
               location_city: geo.district || profile.location_city
             })}
           />
         </div>
       )}
-
-      <p className="text-[11px] text-slate-500">
-        Note: Exact residential addresses are never stored. Only city, administrative zila, and country are displayed.
-      </p>
 
       {/* Request New Organization Modal */}
       {showRequestOrgModal && (
@@ -291,14 +290,16 @@ export const CurrentPositionSection: React.FC<CurrentPositionSectionProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Industry Classification
+                  Industry Classification *
                 </label>
                 <select
+                  required
                   value={newOrgIndustry}
                   onChange={(e) => setNewOrgIndustry(e.target.value)}
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
                 >
-                  {industries.map(ind => (
+                  <option value="" disabled>Select Industry</option>
+                  {sortByLabel(industries, (ind) => ind.name).map(ind => (
                     <option key={ind.id} value={ind.id}>{ind.name}</option>
                   ))}
                 </select>
@@ -307,13 +308,13 @@ export const CurrentPositionSection: React.FC<CurrentPositionSectionProps> = ({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Headquarters City
+                    Country
                   </label>
                   <input
                     type="text"
-                    value={newOrgCity}
-                    onChange={(e) => setNewOrgCity(e.target.value)}
-                    placeholder="Dhaka"
+                    value={newOrgCountry}
+                    onChange={(e) => setNewOrgCountry(e.target.value)}
+                    placeholder="Bangladesh"
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
                   />
                 </div>

@@ -1,10 +1,11 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { useLiveRecords } from '../../hooks/useLiveRecords';
 import { ArrowLeft, ArrowRight, MapPin, ChevronDown } from 'lucide-react';
 import { profileService } from '../../services/profile-service';
 import { batchService } from '../../services/batch-service';
 import { CompanyLogo } from '../shared/CompanyLogo';
 import { AlumniProfile } from '../../types/database.types';
+import { useFullDirectory } from '../../lib/directory-access';
 
 interface SearchResultsViewProps {
   searchQuery?: string;
@@ -20,6 +21,11 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
   const [sortBy, setSortBy] = useState<'relevance' | 'batch_desc' | 'batch_asc' | 'name'>('relevance');
   const [activeProfileId, setActiveProfileId] = useState<string>('');
   const liveTick = useLiveRecords();
+  const fullDirectory = useFullDirectory();
+
+  useEffect(() => {
+    void profileService.syncFromSupabase();
+  }, []);
 
   const batches = batchService.getAllBatches();
 
@@ -81,10 +87,10 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
               onChange={(e) => setSortBy(e.target.value as any)}
               className="appearance-none bg-[#090F1E] border border-slate-700/80 hover:border-slate-600 rounded-lg pl-3 pr-8 py-2 text-xs font-medium text-white focus:outline-none focus:border-blue-500 cursor-pointer transition-colors shadow-sm"
             >
-              <option value="relevance">Relevance</option>
-              <option value="batch_desc">Batch (Latest)</option>
               <option value="batch_asc">Batch (Earliest)</option>
+              <option value="batch_desc">Batch (Latest)</option>
               <option value="name">Name (A–Z)</option>
+              <option value="relevance">Relevance</option>
             </select>
             <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
@@ -122,6 +128,7 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
                       alt={alumnus.display_name}
                       className="w-full h-full object-cover object-top"
                       loading="lazy"
+                      decoding="async"
                     />
                   ) : (
                     <div className="w-full h-full bg-gradient-to-tr from-blue-900 to-indigo-900 flex items-center justify-center font-bold text-white text-2xl font-mono">
@@ -137,7 +144,7 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
                     <h2 className="text-base sm:text-lg font-bold text-white group-hover:text-blue-300 transition-colors tracking-tight truncate">
                       {alumnus.official_name || alumnus.display_name}
                     </h2>
-                    {hasLinkedIn && (
+                    {fullDirectory && hasLinkedIn && (
                       <span 
                         title="LinkedIn Profile"
                         className="w-4 h-4 rounded-xs bg-[#0A66C2] text-white flex items-center justify-center font-bold text-[9px] font-sans flex-shrink-0"
@@ -148,12 +155,13 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
                   </div>
 
                   {/* Batch */}
+                  {fullDirectory && (
                   <div className="text-xs text-slate-400 font-medium">
                     {batch ? batch.name : 'IBA Alumnus'}
                   </div>
+                  )}
 
-                  {/* Current job title (omitted cleanly if missing) */}
-                  {alumnus.current_job_title && (
+                  {fullDirectory && alumnus.current_job_title && (
                     <div className="text-xs sm:text-sm text-slate-300 font-normal">
                       {alumnus.current_job_title}
                     </div>
@@ -168,7 +176,7 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
                   )}
 
                   {/* Location (omitted cleanly if missing) */}
-                  {alumnus.location_city && (
+                  {fullDirectory && alumnus.location_city && (
                     <div className="flex items-center gap-1.5 text-xs text-slate-400 font-normal pt-0.5">
                       <MapPin className="w-3.5 h-3.5 text-slate-500 stroke-[2] flex-shrink-0" />
                       <span className="truncate">

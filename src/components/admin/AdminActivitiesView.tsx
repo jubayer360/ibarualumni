@@ -28,7 +28,7 @@ function isApproval(log: AuditLog): boolean {
 
 function summary(log: AuditLog): string {
   const data = (log.new_data || log.old_data || {}) as Record<string, unknown>;
-  const parts = ['email', 'status', 'action', 'name', 'full_name', 'slug', 'reason', 'note', 'submitter_name']
+  const parts = ['email', 'status', 'action', 'name', 'full_name', 'company_name', 'person_name', 'message', 'slug', 'reason', 'note', 'submitter_name']
     .filter((key) => data[key] !== undefined && data[key] !== null && String(data[key]).trim() !== '')
     .map((key) => `${key}: ${String(data[key])}`);
   if (parts.length > 0) return parts.join(' · ');

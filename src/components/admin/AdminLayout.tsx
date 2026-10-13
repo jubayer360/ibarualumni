@@ -67,7 +67,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPublic }) => {
       case 'batches':
         return {
           title: 'Batches',
-          subtitle: 'Edit cohorts, remove attached students, and upload a student CSV.'
+          subtitle: 'Edit cohorts and add student IDs. Students fill in their own details at sign-up.'
         };
       case 'submissions':
         return {
@@ -77,7 +77,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPublic }) => {
       case 'roster':
         return {
           title: 'Student IDs',
-          subtitle: 'Import institutional IDs and inspect errors, duplicates, and claim resets.'
+          subtitle: 'Add student IDs only. Names and contact details are collected at sign-up.'
         };
       case 'activities':
         return {
@@ -131,6 +131,8 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPublic }) => {
               <AdminDashboardView
                 onViewAllUpdates={() => setActiveTab('activities')}
                 onNavigateToDatabase={() => setActiveTab('database')}
+                onNavigateToCompanies={() => setActiveTab('companies')}
+                onNavigateToRoles={() => setActiveTab('catalog')}
               />
             )}
             {activeTab === 'people' && <AdminPeopleView />}

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { analyticsService, CountryMarkerData } from '../../services/analytics-service';
 import { batchService } from '../../services/batch-service';
+import { sortByLabel } from '../../lib/sort-alpha';
 import { organizationService } from '../../services/organization-service';
 import { AlumniProfile } from '../../types/database.types';
 
@@ -87,7 +88,7 @@ export const CountryAlumniDirectoryView: React.FC<CountryAlumniDirectoryViewProp
     rawAlumni.forEach(a => {
       if (a.location_city) set.add(a.location_city);
     });
-    return Array.from(set);
+    return sortByLabel(Array.from(set), (city) => city);
   }, [rawAlumni]);
 
   const handleResetFilters = () => {
@@ -165,7 +166,7 @@ export const CountryAlumniDirectoryView: React.FC<CountryAlumniDirectoryViewProp
               className="w-full bg-[#0A1224] border border-slate-800 text-slate-300 rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:border-blue-500 cursor-pointer"
             >
               <option value="all">All Batches</option>
-              {batches.map(b => (
+              {sortByLabel(batches, (b) => b.name).map(b => (
                 <option key={b.id} value={b.id}>{b.name}</option>
               ))}
             </select>
@@ -179,7 +180,7 @@ export const CountryAlumniDirectoryView: React.FC<CountryAlumniDirectoryViewProp
               className="w-full bg-[#0A1224] border border-slate-800 text-slate-300 rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:border-blue-500 cursor-pointer"
             >
               <option value="all">All Organizations</option>
-              {allOrgs.slice(0, 15).map(o => (
+              {sortByLabel(allOrgs, (o) => o.name).map(o => (
                 <option key={o.id} value={o.id}>{o.name}</option>
               ))}
             </select>

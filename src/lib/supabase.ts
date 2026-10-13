@@ -1,29 +1,17 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import type { AppRole } from '../types/database.types';
 
-const STORAGE_KEY_URL = 'iba_supabase_url';
-const STORAGE_KEY_PUBLISHABLE = 'iba_supabase_anon_key';
-const RETIRED_PROJECT_REFS = ['eqzboffbhukamammvqdi'];
 const APPLICATION_ROLES: readonly AppRole[] = ['super_admin', 'admin', 'alumni', 'viewer'];
+const RETIRED_BROWSER_CREDENTIAL_KEYS = ['iba_supabase_url', 'iba_supabase_anon_key'];
+
+/** Public client defaults. These travel with the repo. The database password does not. */
+const DEFAULT_SUPABASE_URL = 'https://hstjsaktlmvhwiqbirgh.supabase.co';
+const DEFAULT_SUPABASE_PUBLISHABLE_KEY =
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhzdGpzYWt0bG12aHdpcWJpcmdoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE2MDE3MDIsImV4cCI6MjEwNzE3NzcwMn0.cfG7adVP7p_WXfxu7bbpV9-8-rbcXVwIpMYJX6rgaBk';
 
 function envValue(name: keyof ImportMetaEnv): string {
   const value = import.meta.env[name];
   return typeof value === 'string' ? value.trim() : '';
-}
-
-function credentialProjectRef(value: string): string | null {
-  const hostMatch = value.match(/https?:\/\/([a-z0-9]+)\.supabase\.co/i);
-  if (hostMatch) return hostMatch[1];
-
-  const token = value.split('.');
-  if (token.length < 2) return null;
-
-  try {
-    const payload = JSON.parse(atob(token[1].replace(/-/g, '+').replace(/_/g, '/')));
-    return typeof payload.ref === 'string' ? payload.ref : null;
-  } catch {
-    return null;
-  }
 }
 
 export function parseJwtRole(token: string): string | null {
@@ -58,48 +46,29 @@ function isAppRole(value: string): value is AppRole {
   return (APPLICATION_ROLES as readonly string[]).includes(value);
 }
 
-function readStoredCredential(storageKey: string): string | null {
-  if (typeof window === 'undefined') return null;
-  const local = localStorage.getItem(storageKey)?.trim();
-  if (!local) return null;
-
-  const ref = credentialProjectRef(local);
-  if (ref && RETIRED_PROJECT_REFS.includes(ref)) {
-    localStorage.removeItem(STORAGE_KEY_URL);
-    localStorage.removeItem(STORAGE_KEY_PUBLISHABLE);
-    return null;
+if (typeof window !== 'undefined') {
+  for (const key of RETIRED_BROWSER_CREDENTIAL_KEYS) {
+    localStorage.removeItem(key);
   }
-
-  if (storageKey === STORAGE_KEY_PUBLISHABLE && isSecretApiKey(local)) {
-    localStorage.removeItem(STORAGE_KEY_PUBLISHABLE);
-    return null;
-  }
-
-  return local;
 }
 
-export function getActiveSupabaseUrl(): string {
-  const local = readStoredCredential(STORAGE_KEY_URL);
-  if (local && !isPlaceholder(local)) return local;
-  return envValue('VITE_SUPABASE_URL');
-}
-
-export function getActiveSupabaseKey(): string {
-  const local = readStoredCredential(STORAGE_KEY_PUBLISHABLE);
-  if (local && !isPlaceholder(local) && !isSecretApiKey(local)) return local;
-
-  const publishable = envValue('VITE_SUPABASE_PUBLISHABLE_KEY');
-  if (publishable && !isPlaceholder(publishable) && !isSecretApiKey(publishable)) return publishable;
-
-  const legacyAnon = envValue('VITE_SUPABASE_ANON_KEY');
-  if (legacyAnon && !isPlaceholder(legacyAnon) && !isSecretApiKey(legacyAnon)) return legacyAnon;
-
+function firstUsable(...values: string[]): string {
+  for (const value of values) {
+    if (value && !isPlaceholder(value) && !isSecretApiKey(value)) return value;
+  }
   return '';
 }
 
-export function isCustomCredentialsSet(): boolean {
-  if (typeof window === 'undefined') return false;
-  return Boolean(localStorage.getItem(STORAGE_KEY_URL) || localStorage.getItem(STORAGE_KEY_PUBLISHABLE));
+export function getActiveSupabaseUrl(): string {
+  return firstUsable(envValue('VITE_SUPABASE_URL'), DEFAULT_SUPABASE_URL);
+}
+
+export function getActiveSupabaseKey(): string {
+  return firstUsable(
+    envValue('VITE_SUPABASE_PUBLISHABLE_KEY'),
+    envValue('VITE_SUPABASE_ANON_KEY'),
+    DEFAULT_SUPABASE_PUBLISHABLE_KEY,
+  );
 }
 
 function hasUsableConfig(): boolean {
@@ -131,68 +100,11 @@ activeClient = initClient();
 
 export let supabase: SupabaseClient | null = activeClient;
 
-const clientListeners = new Set<() => void>();
-
-export function onSupabaseClientChanged(listener: () => void): () => void {
-  clientListeners.add(listener);
-  return () => {
-    clientListeners.delete(listener);
-  };
-}
-
-function notifyClientChanged() {
-  clientListeners.forEach((listener) => {
-    try {
-      listener();
-    } catch (err) {
-      console.warn('[Supabase] Client change listener failed:', err);
-    }
-  });
-}
-
 export function getSupabase(): SupabaseClient | null {
   if (!supabase) {
     supabase = initClient();
   }
   return supabase;
-}
-
-export function updateSupabaseCredentials(url: string, key: string): { success: boolean; message: string } {
-  const trimmedUrl = url.trim();
-  const trimmedKey = key.trim();
-
-  if (!trimmedUrl || !trimmedKey || isPlaceholder(trimmedUrl) || isPlaceholder(trimmedKey)) {
-    return { success: false, message: 'Enter the project URL and publishable key from .env.local.' };
-  }
-
-  if (isSecretApiKey(trimmedKey)) {
-    return {
-      success: false,
-      message: 'The service-role key cannot be used in the browser. Use the publishable key.',
-    };
-  }
-
-  try {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEY_URL, trimmedUrl);
-      localStorage.setItem(STORAGE_KEY_PUBLISHABLE, trimmedKey);
-    }
-    supabase = initClient();
-    notifyClientChanged();
-    return { success: true, message: 'Supabase credentials saved successfully.' };
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Failed to update credentials';
-    return { success: false, message };
-  }
-}
-
-export function resetSupabaseCredentials(): void {
-  if (typeof window !== 'undefined') {
-    localStorage.removeItem(STORAGE_KEY_URL);
-    localStorage.removeItem(STORAGE_KEY_PUBLISHABLE);
-  }
-  supabase = initClient();
-  notifyClientChanged();
 }
 
 export function isSupabaseConfigured(): boolean {
@@ -213,6 +125,17 @@ export function companyLogoPublicUrl(logoPath: string | null | undefined): strin
   const base = getActiveSupabaseUrl().replace(/\/$/, '');
   const objectPath = logoPath.split('/').map((part) => encodeURIComponent(part)).join('/');
   return `${base}/storage/v1/object/public/${STORAGE_BUCKETS.COMPANY_LOGOS}/${objectPath}`;
+}
+
+/** Public URL for a profile-photos object path. Leaves data and http URLs unchanged. */
+export function profilePhotoPublicUrl(photoPath: string | null | undefined): string {
+  if (!photoPath) return '';
+  if (photoPath.startsWith('data:') || photoPath.startsWith('http://') || photoPath.startsWith('https://')) {
+    return photoPath;
+  }
+  const base = getActiveSupabaseUrl().replace(/\/$/, '');
+  const objectPath = photoPath.split('/').map((part) => encodeURIComponent(part)).join('/');
+  return `${base}/storage/v1/object/public/${STORAGE_BUCKETS.PROFILE_PHOTOS}/${objectPath}`;
 }
 
 export interface TableDiagnosticResult {
@@ -316,7 +239,7 @@ export async function runSupabaseDiagnostics(): Promise<SupabaseHealthReport> {
       isKeyServiceRole: false,
       connectionVerified: false,
       authWorking: false,
-      authError: key ? undefined : 'Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in .env.local.',
+      authError: key ? undefined : 'The built-in Supabase URL or publishable key is missing.',
       sessionRole: null,
       hasPermissionIssues: false,
       hasMissingTables: false,

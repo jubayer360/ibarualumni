@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useState } from 'react';
+import { clearStudentSession, getStudentSession, setStudentSession, StudentSession } from './lib/session';
 import { Navbar } from './components/shared/Navbar';
 import { Footer } from './components/shared/Footer';
 import { HeroSearch } from './components/home/HeroSearch';
@@ -24,14 +25,14 @@ const BatchDirectoryView = lazy(() =>
 const AnalyticsView = lazy(() =>
   import('./components/analytics/AnalyticsView').then((module) => ({ default: module.AnalyticsView }))
 );
-const ClaimWizard = lazy(() =>
-  import('./components/claim/ClaimWizard').then((module) => ({ default: module.ClaimWizard }))
+const LoginView = lazy(() =>
+  import('./components/auth/LoginView').then((module) => ({ default: module.LoginView }))
 );
-const UpdateProfileView = lazy(() =>
-  import('./components/profile/UpdateProfileView').then((module) => ({ default: module.UpdateProfileView }))
+const DirectoryProfileForm = lazy(() =>
+  import('./components/profile/DirectoryProfileForm').then((module) => ({ default: module.DirectoryProfileForm }))
 );
-const PublicSubmissionForm = lazy(() =>
-  import('./components/submission/PublicSubmissionForm').then((module) => ({ default: module.PublicSubmissionForm }))
+const OnboardingWizard = lazy(() =>
+  import('./components/onboarding/OnboardingWizard').then((module) => ({ default: module.OnboardingWizard }))
 );
 const AdminLayout = lazy(() =>
   import('./components/admin/AdminLayout').then((module) => ({ default: module.AdminLayout }))
@@ -43,6 +44,7 @@ function SectionFallback() {
 
 export default function App() {
   const [currentTab, setCurrentTab] = useState<string>('home');
+  const [studentSession, setStudentSessionState] = useState<StudentSession | null>(() => getStudentSession());
   const [activeProfileSlug, setActiveProfileSlug] = useState<string>('');
   const [activeCompanySlug, setActiveCompanySlug] = useState<string>('');
   const [activeBatchCode, setActiveBatchCode] = useState<string>('');
@@ -71,6 +73,21 @@ export default function App() {
     } else {
       setCurrentTab('directory');
     }
+  };
+
+  const openSession = (session: StudentSession) => {
+    setStudentSession(session);
+    setStudentSessionState(session);
+    setCurrentTab('update_profile');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSignOut = () => {
+    clearStudentSession();
+    setStudentSessionState(null);
+    setActiveProfileSlug('');
+    setCurrentTab('home');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleNavigate = (tab: string, param?: string) => {
@@ -107,33 +124,65 @@ export default function App() {
       <div className="celestial-orbit-right" />
 
       {/* Main Navbar */}
-      <Navbar currentTab={currentTab} onNavigate={handleNavigate} />
+      <Navbar currentTab={currentTab} onNavigate={handleNavigate} onSignOut={handleSignOut} />
 
       {/* Main Content Area */}
       <main className="flex-1 relative z-10 flex flex-col justify-between">
         {currentTab === 'home' && (
           <div className="w-full flex-1 flex flex-col justify-between animate-in fade-in duration-300">
-            {/* Top Compact Network Metrics (Positioned above Hero matching reference image) */}
-            <div className="pt-2 sm:pt-4">
-              <NetworkMetrics onNavigate={handleNavigate} />
-            </div>
-
-            {/* Central Hero & Prominent Search */}
+            {/* Central Hero, search, then network metrics */}
             <div className="my-auto py-4">
               <HeroSearch 
                 onSelectEntity={handleSelectEntity} 
                 onNavigate={handleNavigate} 
               />
+              <NetworkMetrics onNavigate={handleNavigate} />
             </div>
 
             {/* Bottom Horizontal Organization Logo Marquee */}
-            <div className="pb-4 sm:pb-8">
+            <div className="pb-8 sm:pb-12">
               <CompanyMarquee 
                 onSelectCompany={(slug) => {
                   setActiveCompanySlug(slug);
                   setCurrentTab('companies');
                 }} 
               />
+              <div className="mt-8 flex flex-col items-center gap-3 px-4">
+                {/* ── Hero CTA: Join the Network ── */}
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('alumni_link')}
+                  className="join-network-btn group relative overflow-hidden rounded-full px-14 py-4 text-lg font-bold tracking-wide text-white shadow-[0_0_32px_rgba(37,99,235,0.35)] transition-all duration-300 hover:shadow-[0_0_48px_rgba(37,99,235,0.5)] hover:scale-[1.03] active:scale-[0.98]"
+                  style={{
+                    background: 'linear-gradient(160deg, #1e3a5f 0%, #1d4ed8 45%, #3b82f6 100%)',
+                  }}
+                >
+                  {/* Animated shimmer overlay */}
+                  <span className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/15 to-transparent group-hover:animate-[shimmer_1.5s_ease-in-out_infinite]" />
+                  <span className="relative z-10 flex items-center gap-2">
+                    <svg className="w-5 h-5 opacity-90" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197" /></svg>
+                    Join the Network
+                  </span>
+                </button>
+
+                {/* ── Sub-actions: Sign Up & Log In ── */}
+                <div className="flex w-full max-w-[340px] gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleNavigate('claim')}
+                    className="flex-1 rounded-full py-2.5 text-sm font-semibold text-slate-200 bg-white/[0.06] border border-white/10 backdrop-blur-sm transition-all duration-200 hover:bg-white/[0.12] hover:border-white/20 hover:text-white"
+                  >
+                    Sign Up
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleNavigate('login')}
+                    className="flex-1 rounded-full py-2.5 text-sm font-semibold text-slate-400 bg-transparent border border-slate-800 transition-all duration-200 hover:border-slate-600 hover:text-slate-200 hover:bg-white/[0.04]"
+                  >
+                    Log In
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         )}
@@ -223,30 +272,38 @@ export default function App() {
         )}
 
         {currentTab === 'update_profile' && (
-          <UpdateProfileView
-            initialSlug={activeProfileSlug}
-            onViewPublicProfile={(slug) => {
-              setActiveProfileSlug(slug);
-              setCurrentTab('alumni');
-            }}
-            onBackToDirectory={() => handleNavigate('directory')}
+          studentSession ? (
+            <DirectoryProfileForm
+              key={studentSession.profileId}
+              mode="edit"
+              session={studentSession}
+              onSignedIn={openSession}
+            />
+          ) : (
+            <LoginView
+              reason="Log in to edit your profile."
+              onSuccess={openSession}
+              onNavigateToSignUp={() => setCurrentTab('claim')}
+            />
+          )
+        )}
+
+        {currentTab === 'login' && (
+          <LoginView
+            onSuccess={openSession}
+            onNavigateToSignUp={() => setCurrentTab('claim')}
           />
         )}
 
         {currentTab === 'claim' && (
-          <ClaimWizard
-            onSuccess={(slug) => {
-              setActiveProfileSlug(slug);
-              setCurrentTab('update_profile');
-            }}
-            onNavigateToSubmit={() => setCurrentTab('submit')}
-          />
+          <OnboardingWizard mode="signup" onSignedIn={openSession} />
         )}
 
-        {currentTab === 'submit' && (
-          <PublicSubmissionForm
-            onSuccess={() => setCurrentTab('directory')}
-            onRequestSignIn={() => setCurrentTab('claim')}
+        {currentTab === 'alumni_link' && (
+          <OnboardingWizard
+            mode="alumni"
+            onSignedIn={openSession}
+            onFinished={() => setCurrentTab('directory')}
           />
         )}
         </Suspense>
