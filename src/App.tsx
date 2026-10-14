@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { clearStudentSession, getStudentSession, setStudentSession, StudentSession } from './lib/session';
 import { Navbar } from './components/shared/Navbar';
 import { Footer } from './components/shared/Footer';
@@ -6,6 +6,12 @@ import { HeroSearch } from './components/home/HeroSearch';
 import { NetworkMetrics } from './components/home/NetworkMetrics';
 import { CompanyMarquee } from './components/home/CompanyMarquee';
 import { DetectedEntityType } from './services/search-service';
+
+const SUPERADMIN_PATH = '/superadmin';
+
+function isSuperadminPath(pathname: string = window.location.pathname) {
+  return pathname === SUPERADMIN_PATH || pathname === `${SUPERADMIN_PATH}/`;
+}
 
 const SearchResultsView = lazy(() =>
   import('./components/search/SearchResultsView').then((module) => ({ default: module.SearchResultsView }))
@@ -43,12 +49,32 @@ function SectionFallback() {
 }
 
 export default function App() {
-  const [currentTab, setCurrentTab] = useState<string>('home');
+  const [currentTab, setCurrentTab] = useState<string>(() =>
+    isSuperadminPath() ? 'admin' : 'home'
+  );
   const [studentSession, setStudentSessionState] = useState<StudentSession | null>(() => getStudentSession());
   const [activeProfileSlug, setActiveProfileSlug] = useState<string>('');
   const [activeCompanySlug, setActiveCompanySlug] = useState<string>('');
   const [activeBatchCode, setActiveBatchCode] = useState<string>('');
   const [directorySearchQuery, setDirectorySearchQuery] = useState<string>('');
+
+  useEffect(() => {
+    const onPopState = () => {
+      if (isSuperadminPath()) {
+        setCurrentTab('admin');
+        return;
+      }
+      setCurrentTab((tab) => (tab === 'admin' ? 'home' : tab));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  useEffect(() => {
+    if (currentTab === 'admin' && !isSuperadminPath()) {
+      window.history.replaceState({}, '', SUPERADMIN_PATH);
+    }
+  }, [currentTab]);
 
   // Handle intelligent search entity selection
   const handleSelectEntity = (type: DetectedEntityType, targetUrl: string) => {
@@ -91,6 +117,14 @@ export default function App() {
   };
 
   const handleNavigate = (tab: string, param?: string) => {
+    if (tab === 'admin') {
+      if (!isSuperadminPath()) {
+        window.history.pushState({}, '', SUPERADMIN_PATH);
+      }
+      setCurrentTab('admin');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     if (tab === 'directory') {
       setDirectorySearchQuery(param || '');
       setActiveProfileSlug('');
@@ -99,16 +133,20 @@ export default function App() {
     } else if (tab === 'batches') {
       setActiveBatchCode(param || '');
     }
+    if (isSuperadminPath()) {
+      window.history.pushState({}, '', '/');
+    }
     setCurrentTab(tab);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Dedicated Admin Area Shell & Auth Boundary
+  // Dedicated Admin Area Shell & Auth Boundary — reachable at /superadmin only
   if (currentTab === 'admin') {
     return (
       <Suspense fallback={<div className="min-h-screen bg-[#040711]" role="status" aria-label="Loading" />}>
         <AdminLayout
           onBackToPublic={() => {
+            window.history.pushState({}, '', '/');
             setCurrentTab('home');
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
@@ -310,7 +348,6 @@ export default function App() {
         )}
       </main>
 
-      {/* Footer (Discreet admin access kept intact outside primary navigation) */}
       <Footer onNavigate={handleNavigate} />
     </div>
   );

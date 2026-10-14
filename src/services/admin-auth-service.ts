@@ -77,7 +77,7 @@ class AdminAuthService {
   public async login(
     keyOrEmail: string, 
     password: string, 
-    rememberMe: boolean = true
+    rememberMe: boolean = false
   ): Promise<{ success: boolean; user?: AdminUser; error?: string }> {
     // Artificial small latency to simulate authentication roundtrip
     await new Promise(r => setTimeout(r, 250));
@@ -86,7 +86,7 @@ class AdminAuthService {
     const cleanPass = password.trim();
     
     if (!cleanInput) {
-      return { success: false, error: 'Please enter your superadmin key or email.' };
+      return { success: false, error: 'Please enter your username.' };
     }
 
     if (!cleanPass) {
@@ -113,7 +113,7 @@ class AdminAuthService {
       } else {
         return {
           success: false,
-          error: 'Incorrect password for superadmin. Default password is "ibaisascam!".'
+          error: 'Invalid credentials. Please try again.'
         };
       }
     }
@@ -136,7 +136,7 @@ class AdminAuthService {
 
     return { 
       success: false, 
-      error: 'Invalid credentials. Default superadmin key is "superadmin" with password "ibaisascam!".' 
+      error: 'Invalid credentials. Please try again.' 
     };
   }
 

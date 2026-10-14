@@ -1,5 +1,4 @@
 import React from 'react';
-import { Shield } from 'lucide-react';
 import { getStudentSession } from '../../lib/session';
 
 interface FooterProps {
@@ -54,18 +53,6 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
             )}
             <button onClick={() => onNavigate('alumni_link')} className="hover:text-blue-400 transition-colors">
               Alumni
-            </button>
-          </div>
-
-          {/* Discreet Admin Link */}
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => onNavigate('admin')}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-mono text-slate-500 hover:text-slate-300 hover:bg-slate-900 border border-transparent hover:border-slate-800 transition-all"
-              title="Restricted Staff & Administrator Access"
-            >
-              <Shield className="w-3 h-3 text-slate-500" />
-              <span>Admin Access</span>
             </button>
           </div>
         </div>
