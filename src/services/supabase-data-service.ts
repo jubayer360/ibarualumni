@@ -420,12 +420,93 @@ export class SupabaseDataService {
     return { ok: true, students: data || [] };
   }
 
+  public async fetchAllRegistryStudents(): Promise<{
+    ok: boolean;
+    error?: string;
+    students: Array<{
+      id: string;
+      student_id: string;
+      official_name: string | null;
+      seed_email: string | null;
+      seed_phone: string | null;
+      claim_status: string;
+      claimed_at: string | null;
+      batch_id: string | null;
+      batch_name: string | null;
+    }>;
+  }> {
+    const client = getSupabase();
+    if (!this.isConnected() || !client) return { ok: false, error: 'Supabase is not connected.', students: [] };
+    const session = await adminAuthService.ensureSupabaseSession();
+    if (!session.ok) return { ok: false, error: session.error || 'Supabase session is missing.', students: [] };
+
+    const { data, error } = await client
+      .from('student_id_registry')
+      .select('id, student_id, official_name, seed_email, seed_phone, claim_status, claimed_at, batch_id, batches(display_name)')
+      .eq('enabled', true)
+      .order('student_id', { ascending: true });
+    if (error) return { ok: false, error: error.message, students: [] };
+
+    const students = (data || []).map((row) => {
+      const batch = row.batches as { display_name?: string } | { display_name?: string }[] | null;
+      const batchName = Array.isArray(batch)
+        ? batch[0]?.display_name || null
+        : batch?.display_name || null;
+      return {
+        id: String(row.id),
+        student_id: String(row.student_id),
+        official_name: row.official_name ? String(row.official_name) : null,
+        seed_email: row.seed_email ? String(row.seed_email) : null,
+        seed_phone: row.seed_phone ? String(row.seed_phone) : null,
+        claim_status: String(row.claim_status || 'available'),
+        claimed_at: row.claimed_at ? String(row.claimed_at) : null,
+        batch_id: row.batch_id ? String(row.batch_id) : null,
+        batch_name: batchName ? publicBatchName(batchName) : null,
+      };
+    });
+    return { ok: true, students };
+  }
+
   public async deleteRegistryStudent(id: string): Promise<{ ok: boolean; error?: string }> {
     const client = getSupabase();
     if (!this.isConnected() || !client) return { ok: false, error: 'Supabase is not connected.' };
     const session = await adminAuthService.ensureSupabaseSession();
     if (!session.ok) return { ok: false, error: session.error || 'Supabase session is missing.' };
     const { error } = await client.rpc('delete_registry_student', { p_id: id });
+    if (error) return { ok: false, error: error.message };
+    return { ok: true };
+  }
+
+  public async updateRegistryStudent(
+    id: string,
+    studentId: string,
+    batchId: string,
+  ): Promise<{ ok: boolean; error?: string }> {
+    const client = getSupabase();
+    if (!this.isConnected() || !client) return { ok: false, error: 'Supabase is not connected.' };
+    const session = await adminAuthService.ensureSupabaseSession();
+    if (!session.ok) return { ok: false, error: session.error || 'Supabase session is missing.' };
+    const { error } = await client.rpc('update_registry_student', {
+      p_id: id,
+      p_student_id: studentId,
+      p_batch_id: batchId,
+    });
+    if (error) return { ok: false, error: error.message };
+    return { ok: true };
+  }
+
+  public async resetRegistryClaim(
+    studentId: string,
+    reason: string,
+  ): Promise<{ ok: boolean; error?: string }> {
+    const client = getSupabase();
+    if (!this.isConnected() || !client) return { ok: false, error: 'Supabase is not connected.' };
+    const session = await adminAuthService.ensureSupabaseSession();
+    if (!session.ok) return { ok: false, error: session.error || 'Supabase session is missing.' };
+    const { error } = await client.rpc('reset_student_id_claim', {
+      p_student_id: studentId,
+      p_reason: reason,
+    });
     if (error) return { ok: false, error: error.message };
     return { ok: true };
   }

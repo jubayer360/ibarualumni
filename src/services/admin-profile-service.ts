@@ -8,9 +8,12 @@ export interface AdminProfileRow {
   id: string;
   full_name: string;
   phone: string | null;
+  batch_id: string | null;
   batch_name: string | null;
   publication_status: string;
   student_id: string | null;
+  /** False for roster IDs that have not signed up yet. */
+  signed_up: boolean;
 }
 
 export interface CompanyRequest {
@@ -35,7 +38,50 @@ export const adminProfileService = {
     const client = await asAdmin();
     const { data, error } = await client.rpc('admin_list_profiles');
     if (error) throw new Error(error.message);
-    return Array.isArray(data) ? data as AdminProfileRow[] : [];
+    const profiles = (Array.isArray(data) ? data : []).map((row) => {
+      const item = row as AdminProfileRow;
+      return {
+        ...item,
+        batch_id: item.batch_id || null,
+        signed_up: item.signed_up !== false && item.publication_status !== 'not_signed_up',
+      };
+    });
+
+    // Until migration 020 is applied, merge unclaimed roster IDs client-side.
+    if (profiles.some((row) => !row.signed_up)) {
+      return profiles;
+    }
+
+    const { data: registry, error: registryError } = await client
+      .from('student_id_registry')
+      .select('id, student_id, official_name, batch_id, updated_at, batches(display_name)')
+      .eq('enabled', true)
+      .eq('claim_status', 'available')
+      .is('claimed_profile_id', null)
+      .order('updated_at', { ascending: false });
+    if (registryError) throw new Error(registryError.message);
+
+    const listedIds = new Set(profiles.map((row) => row.student_id).filter(Boolean));
+    const pending = (registry || []).flatMap((row) => {
+      const studentId = String(row.student_id || '');
+      if (!studentId || listedIds.has(studentId)) return [];
+      const batch = row.batches as { display_name?: string } | { display_name?: string }[] | null;
+      const batchName = Array.isArray(batch)
+        ? batch[0]?.display_name || null
+        : batch?.display_name || null;
+      return [{
+        id: String(row.id),
+        full_name: String(row.official_name || ''),
+        phone: null,
+        batch_id: row.batch_id ? String(row.batch_id) : null,
+        batch_name: batchName,
+        publication_status: 'not_signed_up',
+        student_id: studentId,
+        signed_up: false,
+      } satisfies AdminProfileRow];
+    });
+
+    return [...profiles, ...pending];
   },
 
   async pendingUpdates(): Promise<Array<Record<string, unknown>>> {

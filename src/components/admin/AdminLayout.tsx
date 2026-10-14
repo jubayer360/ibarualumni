@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { adminAuthService } from '../../services/admin-auth-service';
 import { AdminLoginView } from './AdminLoginView';
 import { AdminSidebar, AdminTab } from './AdminSidebar';
@@ -13,24 +13,50 @@ import { AdminSupabaseView } from './AdminSupabaseView';
 import { SubmissionsQueue } from './SubmissionsQueue';
 import { SeedStagingManager } from './SeedStagingManager';
 
+/** Below this width the sidebar becomes an overlay and closes after a nav click. */
+const SIDEBAR_COMPACT_MAX_PX = 1023;
+
 interface AdminLayoutProps {
   onBackToPublic: () => void;
 }
 
 export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPublic }) => {
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => 
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() =>
     adminAuthService.isAuthenticated()
   );
   const [activeTab, setActiveTab] = useState<AdminTab>('dashboard');
+  const [isCompact, setIsCompact] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth <= SIDEBAR_COMPACT_MAX_PX : false
+  );
+  const [sidebarOpen, setSidebarOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth > SIDEBAR_COMPACT_MAX_PX : true
+  );
 
   useEffect(() => {
     setIsAuthenticated(adminAuthService.isAuthenticated());
+  }, []);
+
+  useEffect(() => {
+    const media = window.matchMedia(`(max-width: ${SIDEBAR_COMPACT_MAX_PX}px)`);
+    const apply = () => {
+      const compact = media.matches;
+      setIsCompact(compact);
+      setSidebarOpen(!compact);
+    };
+    apply();
+    media.addEventListener('change', apply);
+    return () => media.removeEventListener('change', apply);
   }, []);
 
   const handleLogout = () => {
     adminAuthService.logout();
     setIsAuthenticated(false);
   };
+
+  const handleSelectTab = useCallback((tab: AdminTab) => {
+    setActiveTab(tab);
+    if (isCompact) setSidebarOpen(false);
+  }, [isCompact]);
 
   // If not logged in, show dedicated Admin Login screen
   if (!isAuthenticated) {
@@ -105,16 +131,28 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPublic }) => {
       <div className="celestial-orbit-left" />
       <div className="celestial-orbit-right" />
 
+      {isCompact && sidebarOpen && (
+        <button
+          type="button"
+          aria-label="Close menu"
+          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 z-40 bg-black/55 backdrop-blur-[1px] cursor-pointer border-0"
+        />
+      )}
+
       {/* Left Dedicated Admin Sidebar */}
       <AdminSidebar
         currentTab={activeTab}
-        onSelectTab={(tab) => setActiveTab(tab)}
+        onSelectTab={handleSelectTab}
         onLogout={handleLogout}
         onBackToPublic={onBackToPublic}
+        isCompact={isCompact}
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
       />
 
       {/* Main Admin Workspace */}
-      <div className="flex-1 flex flex-col min-h-screen relative z-10 overflow-y-auto">
+      <div className="flex-1 flex flex-col min-h-screen relative z-10 overflow-y-auto min-w-0">
         <div className="max-w-[1520px] w-full mx-auto px-5 sm:px-8 py-6 sm:py-8 flex-1 flex flex-col">
           {/* Top Admin Header */}
           <AdminHeader
@@ -122,17 +160,19 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPublic }) => {
             subtitle={subtitle}
             onLogout={handleLogout}
             onBackToPublic={onBackToPublic}
-            onNavigateToDatabase={() => setActiveTab('database')}
+            onNavigateToDatabase={() => handleSelectTab('database')}
+            showMenuButton={isCompact}
+            onOpenMenu={() => setSidebarOpen(true)}
           />
 
           {/* Active Tab Screen */}
           <main className="flex-1">
             {activeTab === 'dashboard' && (
               <AdminDashboardView
-                onViewAllUpdates={() => setActiveTab('activities')}
-                onNavigateToDatabase={() => setActiveTab('database')}
-                onNavigateToCompanies={() => setActiveTab('companies')}
-                onNavigateToRoles={() => setActiveTab('catalog')}
+                onViewAllUpdates={() => handleSelectTab('activities')}
+                onNavigateToDatabase={() => handleSelectTab('database')}
+                onNavigateToCompanies={() => handleSelectTab('companies')}
+                onNavigateToRoles={() => handleSelectTab('catalog')}
               />
             )}
             {activeTab === 'people' && <AdminPeopleView />}

@@ -2453,6 +2453,7 @@ DECLARE
   v_reg public.student_id_registry%ROWTYPE;
   v_reason TEXT;
   v_link public.profile_accounts%ROWTYPE;
+  v_profile_id UUID;
 BEGIN
   IF NOT public.is_super_admin() THEN
     RAISE EXCEPTION 'Only a Super Admin can reset a claim';
@@ -2467,6 +2468,8 @@ BEGIN
     RAISE EXCEPTION 'Student ID is not currently claimed';
   END IF;
 
+  v_profile_id := v_reg.claimed_profile_id;
+
   FOR v_link IN
     SELECT * FROM public.profile_accounts
     WHERE status = 'active'
@@ -2480,14 +2483,20 @@ BEGIN
     VALUES (v_link.profile_id, v_link.auth_user_id, 'revoked', auth.uid(), v_reason);
   END LOOP;
 
-  IF v_reg.claimed_profile_id IS NOT NULL THEN
+  IF v_profile_id IS NOT NULL THEN
     UPDATE public.alumni_profiles
-    SET publication_status = 'pending_review', published_by = NULL, published_at = NULL, updated_by = auth.uid(), updated_at = now()
-    WHERE id = v_reg.claimed_profile_id;
+    SET student_id_registry_id = NULL,
+        publication_status = 'pending_review',
+        published_by = NULL,
+        published_at = NULL,
+        updated_by = auth.uid(),
+        updated_at = now()
+    WHERE id = v_profile_id;
   END IF;
 
   UPDATE public.student_id_registry
   SET claim_status = 'available',
+      claimed_profile_id = NULL,
       claimed_auth_user_id = NULL,
       claimed_at = NULL,
       updated_by = auth.uid(),
@@ -2497,23 +2506,23 @@ BEGIN
   INSERT INTO public.student_id_claim_events (
     student_id_registry_id, event_type, actor_user_id, related_profile_id, related_auth_user_id, reason, metadata
   ) VALUES (
-    v_reg.id, 'claim_reset', auth.uid(), v_reg.claimed_profile_id, v_reg.claimed_auth_user_id, v_reason,
+    v_reg.id, 'claim_reset', auth.uid(), v_profile_id, v_reg.claimed_auth_user_id, v_reason,
     jsonb_build_object('previous_claim', jsonb_build_object(
       'claimed_at', v_reg.claimed_at,
       'claimed_auth_user_id', v_reg.claimed_auth_user_id,
-      'claimed_profile_id', v_reg.claimed_profile_id,
+      'claimed_profile_id', v_profile_id,
       'official_name', v_reg.official_name,
       'seed_email', v_reg.seed_email
     ))
   );
 
   PERFORM public.write_audit_log(
-    'CLAIM_REVOKED_AND_RESET', 'student_id_registry', v_reg.id, v_reg.claimed_profile_id, NULL,
-    jsonb_build_object('claim_status', 'claimed', 'claimed_auth_user_id', v_reg.claimed_auth_user_id, 'claimed_profile_id', v_reg.claimed_profile_id),
-    jsonb_build_object('claim_status', 'available', 'reason', v_reason, 'profile_retained', v_reg.claimed_profile_id)
+    'CLAIM_REVOKED_AND_RESET', 'student_id_registry', v_reg.id, v_profile_id, NULL,
+    jsonb_build_object('claim_status', 'claimed', 'claimed_auth_user_id', v_reg.claimed_auth_user_id, 'claimed_profile_id', v_profile_id),
+    jsonb_build_object('claim_status', 'available', 'reason', v_reason, 'profile_retained', v_profile_id)
   );
 
-  RETURN jsonb_build_object('success', true, 'student_id', v_reg.student_id, 'profile_id', v_reg.claimed_profile_id);
+  RETURN jsonb_build_object('success', true, 'student_id', v_reg.student_id, 'profile_id', v_profile_id);
 END;
 $fn$;
 
@@ -4294,6 +4303,80 @@ $fn$;
 REVOKE ALL ON FUNCTION public.delete_registry_student(UUID) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.delete_registry_student(UUID) TO authenticated;
 
+CREATE OR REPLACE FUNCTION public.update_registry_student(
+  p_id UUID,
+  p_student_id TEXT,
+  p_batch_id UUID
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_row public.student_id_registry%ROWTYPE;
+  v_batch public.batches%ROWTYPE;
+  v_student_id TEXT := btrim(coalesce(p_student_id, ''));
+BEGIN
+  IF NOT public.is_super_admin() THEN
+    RAISE EXCEPTION 'Only a Super Admin can edit a student ID';
+  END IF;
+  IF p_id IS NULL THEN
+    RAISE EXCEPTION 'Student was not found';
+  END IF;
+  IF v_student_id !~ '^[0-9]{7,12}$' THEN
+    RAISE EXCEPTION 'Student ID must be 7 to 12 digits';
+  END IF;
+  IF p_batch_id IS NULL THEN
+    RAISE EXCEPTION 'Choose a batch';
+  END IF;
+
+  SELECT * INTO v_row FROM public.student_id_registry WHERE id = p_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Student was not found';
+  END IF;
+  IF v_row.claim_status = 'claimed' OR v_row.claimed_profile_id IS NOT NULL THEN
+    RAISE EXCEPTION 'Reset this student claim before editing the roster row';
+  END IF;
+
+  SELECT * INTO v_batch FROM public.batches WHERE id = p_batch_id AND is_active;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Batch was not found';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.student_id_registry
+    WHERE student_id = v_student_id AND id <> p_id
+  ) THEN
+    RAISE EXCEPTION 'That student ID is already on the roster';
+  END IF;
+
+  UPDATE public.student_id_registry
+  SET student_id = v_student_id,
+      batch_id = v_batch.id,
+      program_id = v_batch.program_id,
+      updated_by = auth.uid(),
+      updated_at = now()
+  WHERE id = p_id;
+
+  PERFORM public.write_audit_log(
+    'STUDENT_EDITED', 'student_id_registry', p_id, NULL, NULL,
+    jsonb_build_object('student_id', v_row.student_id, 'batch_id', v_row.batch_id),
+    jsonb_build_object('student_id', v_student_id, 'batch_id', v_batch.id)
+  );
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'id', p_id,
+    'student_id', v_student_id,
+    'batch_id', v_batch.id
+  );
+END;
+$fn$;
+
+REVOKE ALL ON FUNCTION public.update_registry_student(UUID, TEXT, UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.update_registry_student(UUID, TEXT, UUID) TO authenticated;
+
 NOTIFY pgrst, 'reload schema';
 -- The Activities tab reads audit_logs.
 -- Every public-table write is logged. Rejections are logged even when the
@@ -5599,19 +5682,47 @@ BEGIN
     RAISE EXCEPTION 'Only an Admin can list profiles';
   END IF;
   RETURN coalesce((
-    SELECT jsonb_agg(jsonb_build_object(
-      'id', p.id,
-      'full_name', p.full_name,
-      'phone', p.phone_local,
-      'batch_name', b.display_name,
-      'publication_status', p.publication_status,
-      'student_id', r.student_id,
-      'updated_at', p.updated_at
-    ) ORDER BY p.updated_at DESC)
-    FROM public.alumni_profiles p
-    LEFT JOIN public.batches b ON b.id = p.batch_id
-    LEFT JOIN public.student_id_registry r ON r.id = p.student_id_registry_id
-    WHERE p.profile_state = 'active'
+    SELECT jsonb_agg(row_data ORDER BY sort_at DESC)
+    FROM (
+      SELECT
+        jsonb_build_object(
+          'id', p.id,
+          'full_name', p.full_name,
+          'phone', p.phone_local,
+          'batch_id', p.batch_id,
+          'batch_name', b.display_name,
+          'publication_status', p.publication_status,
+          'student_id', r.student_id,
+          'updated_at', p.updated_at,
+          'signed_up', true
+        ) AS row_data,
+        p.updated_at AS sort_at
+      FROM public.alumni_profiles p
+      LEFT JOIN public.batches b ON b.id = p.batch_id
+      LEFT JOIN public.student_id_registry r ON r.id = p.student_id_registry_id
+      WHERE p.profile_state = 'active'
+
+      UNION ALL
+
+      SELECT
+        jsonb_build_object(
+          'id', r.id,
+          'full_name', coalesce(r.official_name, ''),
+          'phone', NULL,
+          'batch_id', r.batch_id,
+          'batch_name', b.display_name,
+          'publication_status', 'not_signed_up',
+          'student_id', r.student_id,
+          'updated_at', r.updated_at,
+          'signed_up', false
+        ) AS row_data,
+        r.updated_at AS sort_at
+      FROM public.student_id_registry r
+      LEFT JOIN public.batches b ON b.id = r.batch_id
+      WHERE r.enabled
+        AND r.claim_status = 'available'
+        AND r.claimed_profile_id IS NULL
+    ) listed
   ), '[]'::jsonb);
 END;
 $fn$;

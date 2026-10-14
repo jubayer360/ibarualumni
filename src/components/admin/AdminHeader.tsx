@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
-import { ChevronDown, Shield, LogOut, ExternalLink, User, Database } from 'lucide-react';
+import { ChevronDown, Shield, LogOut, ExternalLink, Database, Menu } from 'lucide-react';
 import { adminAuthService } from '../../services/admin-auth-service';
-import { isSupabaseConfigured } from '../../lib/supabase';
 
 interface AdminHeaderProps {
   title: string;
@@ -9,6 +8,8 @@ interface AdminHeaderProps {
   onLogout: () => void;
   onBackToPublic: () => void;
   onNavigateToDatabase?: () => void;
+  showMenuButton?: boolean;
+  onOpenMenu?: () => void;
 }
 
 export const AdminHeader: React.FC<AdminHeaderProps> = ({
@@ -16,20 +17,34 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
   subtitle,
   onLogout,
   onBackToPublic,
-  onNavigateToDatabase
+  onNavigateToDatabase,
+  showMenuButton = false,
+  onOpenMenu,
 }) => {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const currentUser = adminAuthService.getCurrentUser();
 
   return (
     <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7 relative z-20">
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mb-1">
-          {title}
-        </h1>
-        <p className="text-xs sm:text-sm text-slate-400">
-          {subtitle}
-        </p>
+      <div className="flex items-start gap-3 min-w-0">
+        {showMenuButton && onOpenMenu && (
+          <button
+            type="button"
+            onClick={onOpenMenu}
+            aria-label="Open menu"
+            className="mt-0.5 shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[#070D1F]/90 border border-slate-800 text-slate-200 hover:text-white hover:border-slate-600 cursor-pointer"
+          >
+            <Menu className="w-5 h-5" strokeWidth={2.25} />
+          </button>
+        )}
+        <div className="min-w-0">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mb-1">
+            {title}
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-400">
+            {subtitle}
+          </p>
+        </div>
       </div>
 
       {/* Admin Header Right Section */}

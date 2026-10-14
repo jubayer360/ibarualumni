@@ -11,7 +11,8 @@ import {
   Database,
   ClipboardList,
   Upload,
-  Layers
+  Layers,
+  X
 } from 'lucide-react';
 import { adminProfileService } from '../../services/admin-profile-service';
 import { getSupabase } from '../../lib/supabase';
@@ -23,13 +24,19 @@ interface AdminSidebarProps {
   onSelectTab: (tab: AdminTab) => void;
   onLogout: () => void;
   onBackToPublic: () => void;
+  isCompact?: boolean;
+  isOpen?: boolean;
+  onClose?: () => void;
 }
 
 export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   currentTab,
   onSelectTab,
   onLogout,
-  onBackToPublic
+  onBackToPublic,
+  isCompact = false,
+  isOpen = true,
+  onClose,
 }) => {
   const [submissionCount, setSubmissionCount] = useState(0);
   const [companyAlertCount, setCompanyAlertCount] = useState(0);
@@ -110,26 +117,44 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { id: 'database', label: 'Database & Supabase', icon: Database }
   ];
 
+  const asideClass = isCompact
+    ? `fixed inset-y-0 left-0 z-50 w-64 bg-[#050A18] border-r border-slate-800/80 flex flex-col justify-between p-5 min-h-screen transition-transform duration-200 ease-out ${
+        isOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full pointer-events-none'
+      }`
+    : 'relative w-64 bg-[#050A18]/95 border-r border-slate-800/80 flex flex-col justify-between p-5 min-h-screen flex-shrink-0 z-30';
+
   return (
-    <aside className="w-64 bg-[#050A18]/95 border-r border-slate-800/80 flex flex-col justify-between p-5 min-h-screen flex-shrink-0 z-30">
+    <aside className={asideClass} aria-hidden={isCompact && !isOpen}>
       <div>
         {/* Institutional Brand */}
-        <div
-          onClick={onBackToPublic}
-          className="flex items-center gap-3 cursor-pointer group mb-8 pl-1 select-none"
-          title="Return to Public Alumni Network"
-        >
-          <div className="w-9 h-9 rounded-lg bg-blue-600/15 border border-blue-500/30 flex items-center justify-center text-white transition-transform group-hover:scale-105">
-            <Landmark className="w-5 h-5 text-white stroke-[1.75]" />
-          </div>
-          <div>
-            <div className="font-extrabold text-white tracking-wider text-sm leading-tight">
-              IBA RU
+        <div className="flex items-start justify-between gap-2 mb-8">
+          <div
+            onClick={onBackToPublic}
+            className="flex items-center gap-3 cursor-pointer group pl-1 select-none min-w-0"
+            title="Return to Public Alumni Network"
+          >
+            <div className="w-9 h-9 rounded-lg bg-blue-600/15 border border-blue-500/30 flex items-center justify-center text-white transition-transform group-hover:scale-105 flex-shrink-0">
+              <Landmark className="w-5 h-5 text-white stroke-[1.75]" />
             </div>
-            <p className="text-[9px] text-slate-400 font-mono tracking-[0.2em] uppercase font-semibold">
-              Alumni Network
-            </p>
+            <div className="min-w-0">
+              <div className="font-extrabold text-white tracking-wider text-sm leading-tight">
+                IBA RU
+              </div>
+              <p className="text-[9px] text-slate-400 font-mono tracking-[0.2em] uppercase font-semibold">
+                Alumni Network
+              </p>
+            </div>
           </div>
+          {isCompact && onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close menu"
+              className="shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/80 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
         {/* Navigation Items */}
@@ -170,7 +195,10 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       {/* Bottom Actions: Log out & Return */}
       <div className="space-y-2 pt-6 border-t border-slate-800/80">
         <button
-          onClick={onBackToPublic}
+          onClick={() => {
+            onClose?.();
+            onBackToPublic();
+          }}
           className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-900/60 transition-colors cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
@@ -178,7 +206,10 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         </button>
 
         <button
-          onClick={onLogout}
+          onClick={() => {
+            onClose?.();
+            onLogout();
+          }}
           className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-xs font-medium text-slate-400 hover:text-red-300 hover:bg-red-500/10 transition-colors cursor-pointer group"
         >
           <LogOut className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
