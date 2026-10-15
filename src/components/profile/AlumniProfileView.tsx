@@ -14,6 +14,8 @@ import { batchService } from '../../services/batch-service';
 import { customFieldService } from '../../services/custom-field-service';
 import { useFullDirectory } from '../../lib/directory-access';
 import { AlumniProfileDisplay } from './AlumniProfileDisplay';
+import { JoinOrLoginPanel } from '../shared/MembersOnlyGate';
+import { AppTab } from '../../lib/router';
 
 interface AlumniProfileViewProps {
   slug: string;
@@ -21,6 +23,7 @@ interface AlumniProfileViewProps {
   onSelectBatch: (code: string) => void;
   onSelectCompany: (slug: string) => void;
   onSelectProfile?: (slug: string) => void;
+  onNavigate: (tab: AppTab, param?: string) => void;
 }
 
 export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
@@ -28,10 +31,19 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
   onBack,
   onSelectBatch,
   onSelectCompany,
-  onSelectProfile
+  onSelectProfile,
+  onNavigate
 }) => {
   useLiveRecords();
   const fullDirectory = useFullDirectory();
+  const [suggestOpen, setSuggestOpen] = useState(false);
+  const [suggestSent, setSuggestSent] = useState(false);
+  const [suggesterName, setSuggesterName] = useState('');
+  const [suggesterEmail, setSuggesterEmail] = useState('');
+  const [suggestedCompany, setSuggestedCompany] = useState('');
+  const [suggestedTitle, setSuggestedTitle] = useState('');
+  const [suggestedType, setSuggestedType] = useState<EmploymentType>('full_time');
+  const [suggestedStart, setSuggestedStart] = useState('');
 
   const record = profileService.getFullRecordBySlug(slug);
 
@@ -64,14 +76,6 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
 
   const { profile, employment, education, socials } = record;
   const batch = batchService.getBatchById(profile.batch_id);
-  const [suggestOpen, setSuggestOpen] = useState(false);
-  const [suggestSent, setSuggestSent] = useState(false);
-  const [suggesterName, setSuggesterName] = useState('');
-  const [suggesterEmail, setSuggesterEmail] = useState('');
-  const [suggestedCompany, setSuggestedCompany] = useState('');
-  const [suggestedTitle, setSuggestedTitle] = useState('');
-  const [suggestedType, setSuggestedType] = useState<EmploymentType>('full_time');
-  const [suggestedStart, setSuggestedStart] = useState('');
   const organizations = organizationService.getAllOrganizations();
 
   const submitSuggestion = (event: React.FormEvent) => {
@@ -105,7 +109,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
   const jobFunction = customFieldService.getJobFunction(profile.id) || '';
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3.5 flex flex-col justify-start animate-in fade-in duration-200">
+    <div className={`w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3.5 flex flex-col justify-start animate-in fade-in duration-200 ${fullDirectory ? '' : 'pb-56 sm:pb-3.5'}`}>
       {/* 1. Header Navigation Bar: Back link + subtle Prev/Next controls */}
       <div className="flex items-center justify-between gap-4 mb-2.5">
         <button
@@ -141,6 +145,8 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
       </div>
 
       {/* 2. Canonical Profile Display matching Live Preview */}
+      <div className={fullDirectory ? '' : 'flex flex-col sm:flex-row sm:items-start gap-4'}>
+      <div className={fullDirectory ? '' : 'flex-1 min-w-0'}>
       <AlumniProfileDisplay
         data={{
           profile,
@@ -162,6 +168,15 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
           setSuggestSent(false);
         }}
       />
+      </div>
+
+      {!fullDirectory && (
+        <JoinOrLoginPanel
+          onNavigate={onNavigate}
+          message={`Join or log in to see ${profile.display_name}'s full profile, career history, and achievements.`}
+        />
+      )}
+      </div>
 
       {fullDirectory && suggestOpen && (
         <form onSubmit={submitSuggestion} className="mt-4 max-w-xl rounded-2xl border border-blue-500/30 bg-[#070D1F] p-5 space-y-3">

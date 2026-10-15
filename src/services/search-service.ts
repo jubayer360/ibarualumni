@@ -31,6 +31,27 @@ class SearchService {
 
     const results: SearchResultItem[] = [];
 
+    // Public visitors can only search people by name, and only see the name.
+    if (!fullDirectory) {
+      profileService.getAllProfiles()
+        .filter(p => p.official_name.toLowerCase().includes(query) || p.display_name.toLowerCase().includes(query))
+        .slice(0, 5)
+        .forEach(p => results.push({
+          id: p.id,
+          type: 'person',
+          title: p.official_name || p.display_name,
+          subtitle: '',
+          targetUrl: `/alumni/${p.slug}`,
+          score: 80
+        }));
+      return {
+        query: rawQuery,
+        detectedType: results.length > 0 ? 'person' : 'general',
+        results,
+        totalMatches: results.length
+      };
+    }
+
     // 2. Check Batch Match (BB6, BBA 06, Batch 6, BB1, etc.)
     const matchedBatch = batchService.getBatchByCode(query);
     if (matchedBatch) {

@@ -6,17 +6,21 @@ import { batchService } from '../../services/batch-service';
 import { CompanyLogo } from '../shared/CompanyLogo';
 import { AlumniProfile } from '../../types/database.types';
 import { useFullDirectory } from '../../lib/directory-access';
+import { AppTab } from '../../lib/router';
+import { MembersOnlyPage } from '../shared/MembersOnlyGate';
 
 interface SearchResultsViewProps {
   searchQuery?: string;
   onBackToSearch: () => void;
   onSelectProfile: (slug: string) => void;
+  onNavigate: (tab: AppTab, param?: string) => void;
 }
 
 export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
   searchQuery = '',
   onBackToSearch,
-  onSelectProfile
+  onSelectProfile,
+  onNavigate
 }) => {
   const [sortBy, setSortBy] = useState<'relevance' | 'batch_desc' | 'batch_asc' | 'name'>('relevance');
   const [activeProfileId, setActiveProfileId] = useState<string>('');
@@ -33,7 +37,15 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
   const query = searchQuery.trim();
 
   const results: AlumniProfile[] = useMemo(() => {
-    const list = query ? profileService.filterDirectory({ query }) : profileService.getAllProfiles();
+    // Public visitors can only search by name.
+    const needle = query.toLowerCase();
+    const list = !query
+      ? profileService.getAllProfiles()
+      : fullDirectory
+        ? profileService.filterDirectory({ query })
+        : profileService.getAllProfiles().filter(p =>
+            p.official_name.toLowerCase().includes(needle) || p.display_name.toLowerCase().includes(needle)
+          );
 
     // Sorting
     const sorted = [...list];
@@ -46,7 +58,7 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
     }
 
     return sorted;
-  }, [query, sortBy, liveTick]);
+  }, [query, sortBy, liveTick, fullDirectory]);
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 animate-in fade-in duration-200">
@@ -118,7 +130,12 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
                   : 'bg-[#070D1F]/75 border border-slate-800/80 hover:border-blue-500/40 hover:bg-[#0B1530]/80 shadow-md shadow-black/25'
               }`}
             >
-              {/* Left Content Area: Profile Image + Structured Info */}
+              {!fullDirectory ? (
+                <h2 className="min-w-0 text-base sm:text-lg font-bold text-white group-hover:text-blue-300 transition-colors tracking-tight truncate">
+                  {alumnus.official_name || alumnus.display_name}
+                </h2>
+              ) : (
+              /* Left Content Area: Profile Image + Structured Info */
               <div className="flex items-start sm:items-center gap-4 sm:gap-5 min-w-0">
                 {/* Profile Photo */}
                 <div className="w-20 h-20 sm:w-22 sm:h-22 rounded-xl overflow-hidden flex-shrink-0 bg-slate-800 border border-slate-700/60 relative">
@@ -144,7 +161,7 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
                     <h2 className="text-base sm:text-lg font-bold text-white group-hover:text-blue-300 transition-colors tracking-tight truncate">
                       {alumnus.official_name || alumnus.display_name}
                     </h2>
-                    {fullDirectory && hasLinkedIn && (
+                    {hasLinkedIn && (
                       <span 
                         title="LinkedIn Profile"
                         className="w-4 h-4 rounded-xs bg-[#0A66C2] text-white flex items-center justify-center font-bold text-[9px] font-sans flex-shrink-0"
@@ -155,13 +172,11 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
                   </div>
 
                   {/* Batch */}
-                  {fullDirectory && (
                   <div className="text-xs text-slate-400 font-medium">
                     {batch ? batch.name : 'IBA Alumnus'}
                   </div>
-                  )}
 
-                  {fullDirectory && alumnus.current_job_title && (
+                  {alumnus.current_job_title && (
                     <div className="text-xs sm:text-sm text-slate-300 font-normal">
                       {alumnus.current_job_title}
                     </div>
@@ -176,7 +191,7 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
                   )}
 
                   {/* Location (omitted cleanly if missing) */}
-                  {fullDirectory && alumnus.location_city && (
+                  {alumnus.location_city && (
                     <div className="flex items-center gap-1.5 text-xs text-slate-400 font-normal pt-0.5">
                       <MapPin className="w-3.5 h-3.5 text-slate-500 stroke-[2] flex-shrink-0" />
                       <span className="truncate">
@@ -187,6 +202,7 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
                   )}
                 </div>
               </div>
+              )}
 
               {/* Far Right Action Button: Circular Arrow */}
               <div className="flex-shrink-0 pl-2">
@@ -204,7 +220,14 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
           );
         })}
 
-        {results.length === 0 && (
+        {results.length === 0 && query && !fullDirectory && (
+          <MembersOnlyPage
+            onNavigate={onNavigate}
+            message={`No alumni name matches "${query}". Join or log in to search by company, batch, role, or location.`}
+          />
+        )}
+
+        {results.length === 0 && (!query || fullDirectory) && (
           <div className="glass-panel p-12 rounded-2xl text-center border border-slate-800">
             <p className="text-base text-slate-300 font-medium">
               {query ? `No alumni found matching "${query}"` : 'No alumni in the directory yet'}

@@ -39,10 +39,6 @@ export interface StudentSession {
   photoUrl?: string;
 }
 
-export function canSeeFullDirectory(_session?: StudentSession | null | undefined): boolean {
-  return true;
-}
-
 export function getActiveProfileId(): string | null {
   return getStudentSession()?.profileId || localStorage.getItem(ACTIVE_PROFILE_KEY);
 }

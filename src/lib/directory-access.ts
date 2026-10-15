@@ -1,16 +1,25 @@
 import { useEffect, useState } from 'react';
-import { canSeeFullDirectory, getStudentSession } from './session';
+import { getStudentSession } from './session';
+import { profileService } from '../services/profile-service';
 
-/** True for all visitors to view the full directory without student ID restrictions. */
+/** Logged in, and the viewer's own profile has been approved (published in the directory). */
+export function canSeeFullDirectory(): boolean {
+  const session = getStudentSession();
+  return Boolean(session?.profileId && profileService.isApprovedProfile(session.profileId));
+}
+
+/** True only for logged-in members whose own profile is approved. Everyone else gets the public view. */
 export function useFullDirectory(): boolean {
-  const [full, setFull] = useState(() => canSeeFullDirectory(getStudentSession()));
+  const [full, setFull] = useState(canSeeFullDirectory);
 
   useEffect(() => {
-    const sync = () => setFull(canSeeFullDirectory(getStudentSession()));
+    const sync = () => setFull(canSeeFullDirectory());
     sync();
+    const unsubscribe = profileService.subscribe(sync);
     window.addEventListener('iba-session', sync);
     window.addEventListener('storage', sync);
     return () => {
+      unsubscribe();
       window.removeEventListener('iba-session', sync);
       window.removeEventListener('storage', sync);
     };

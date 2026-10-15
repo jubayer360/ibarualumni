@@ -3,6 +3,8 @@ import { clearStudentSession, getStudentSession, setStudentSession, StudentSessi
 import { AppRoute, AppTab, canonicalPath, linkProps, parseLocation, pathForRoute } from './lib/router';
 import { Navbar } from './components/shared/Navbar';
 import { Footer } from './components/shared/Footer';
+import { MembersOnlyPage } from './components/shared/MembersOnlyGate';
+import { useFullDirectory } from './lib/directory-access';
 import { HeroSearch } from './components/home/HeroSearch';
 import { NetworkMetrics } from './components/home/NetworkMetrics';
 import { CompanyMarquee } from './components/home/CompanyMarquee';
@@ -52,6 +54,7 @@ function SectionFallback() {
 export default function App() {
   const [route, setRoute] = useState<AppRoute>(() => parseLocation());
   const [studentSession, setStudentSessionState] = useState<StudentSession | null>(() => getStudentSession());
+  const fullDirectory = useFullDirectory();
 
   const currentTab = route.tab;
   const activeProfileSlug = currentTab === 'alumni' ? route.param : '';
@@ -150,8 +153,8 @@ export default function App() {
       {/* Main Navbar */}
       <Navbar currentTab={currentTab} onNavigate={handleNavigate} onSignOut={handleSignOut} />
 
-      {/* Main Content Area */}
-      <main className="flex-1 relative z-10 flex flex-col justify-between">
+      {/* Main Content Area — stacks above the footer so its pop-ups and modals are never covered */}
+      <main className="flex-1 relative z-20 flex flex-col justify-between">
         {currentTab === 'home' && (
           <div className="w-full flex-1 flex flex-col justify-between animate-in fade-in duration-300">
             {/* Central Hero, search, then network metrics */}
@@ -205,6 +208,7 @@ export default function App() {
           <SearchResultsView
             searchQuery={directorySearchQuery}
             onBackToSearch={() => handleNavigate('home')}
+            onNavigate={handleNavigate}
             onSelectProfile={(slug) => goTo('alumni', slug)}
           />
         )}
@@ -212,6 +216,7 @@ export default function App() {
         {currentTab === 'alumni' && (
           <AlumniProfileView
             slug={activeProfileSlug}
+            onNavigate={handleNavigate}
             onBack={() => goTo('directory')}
             onSelectBatch={(code) => goTo('batches', code)}
             onSelectCompany={(slug) => goTo('companies', slug)}
@@ -219,7 +224,11 @@ export default function App() {
           />
         )}
 
-        {currentTab === 'companies' && (
+        {!fullDirectory && (currentTab === 'companies' || currentTab === 'batches' || currentTab === 'analytics') && (
+          <MembersOnlyPage onNavigate={handleNavigate} />
+        )}
+
+        {fullDirectory && currentTab === 'companies' && (
           activeCompanySlug ? (
             <CompanyProfileView
               selectedSlug={activeCompanySlug}
@@ -235,7 +244,7 @@ export default function App() {
           )
         )}
 
-        {currentTab === 'batches' && (
+        {fullDirectory && currentTab === 'batches' && (
           <BatchDirectoryView
             selectedCode={activeBatchCode}
             onSelectBatch={(code) => goTo('batches', code)}
@@ -245,7 +254,7 @@ export default function App() {
           />
         )}
 
-        {currentTab === 'analytics' && (
+        {fullDirectory && currentTab === 'analytics' && (
           <AnalyticsView
             onSelectCompany={(slug) => goTo('companies', slug)}
             onNavigateToDirectory={(query) => goTo('directory', query || '')}

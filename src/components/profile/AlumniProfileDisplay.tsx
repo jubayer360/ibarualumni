@@ -1,22 +1,13 @@
-import React, { useState } from 'react';
-import { 
-  MapPin, 
-  Calendar, 
-  GraduationCap, 
-  Trophy, 
-  Linkedin, 
-  Facebook,
-  ShieldCheck, 
+import React from 'react';
+import {
+  MapPin,
+  Calendar,
+  GraduationCap,
+  Trophy,
+  ShieldCheck,
   Briefcase,
-  User, 
-  Lock, 
-  ExternalLink,
-  Tag,
-  Globe,
-  Check,
-  Copy,
-  Layers,
-  MoreHorizontal
+  User,
+  Tag
 } from 'lucide-react';
 import { CompanyLogo } from '../shared/CompanyLogo';
 import { organizationService } from '../../services/organization-service';
@@ -90,354 +81,161 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
     skills = [],
     interests = [],
     languages = [],
-    socials = [],
-    jobFunction = ''
+    socials = []
   } = data;
 
-  const [copied, setCopied] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-
-  // Determine LinkedIn URL
   const linkedinSocial = socials.find(s => s.platform === 'linkedin');
   const linkedinUrl = linkedinSocial?.url || '';
-
-  // Other social links
   const facebookSocial = socials.find(s => s.platform === 'facebook');
-  const websiteSocial = socials.find(s => s.platform === 'website');
-  const githubSocial = socials.find(s => s.platform === 'github');
 
-  // Industry resolution
-  const primaryEmp = employment.find(e => e.is_current) || employment[0];
-  const industryName = primaryEmp?.industry_id === 'ind-fmcg' 
-    ? 'FMCG' 
-    : primaryEmp?.industry_id === 'ind-fintech' 
-    ? 'FinTech' 
-    : primaryEmp?.industry_id === 'ind-telecom' 
-    ? 'Telecom' 
-    : primaryEmp?.industry_id === 'ind-tech'
-    ? 'Technology'
-    : primaryEmp?.industry_id === 'ind-banking'
-    ? 'Banking'
-    : '—';
+  const address = profile.district
+    ? [profile.union_name, profile.upazila, profile.district].filter(Boolean).join(', ')
+    : (profile.location_city
+        ? `${profile.location_city}${profile.location_country && profile.location_country !== 'Bangladesh' ? `, ${profile.location_country}` : ''}`
+        : profile.location_country);
 
-  // Calculate experience span
-  const startYear = Number(String(primaryEmp?.start_date || '').slice(0, 4));
-  const experienceYears = startYear >= 1950 && startYear <= new Date().getFullYear()
-    ? `${Math.max(0, new Date().getFullYear() - startYear)}+ Years`
-    : '—';
-
-  const handleCopyLink = () => {
-    navigator.clipboard?.writeText(window.location.href);
-    setCopied(true);
-    setMenuOpen(false);
-    setTimeout(() => setCopied(false), 2500);
+  const openCompany = () => {
+    if (!onSelectCompany || !profile.current_organization_name) return;
+    const org = profile.current_organization_id
+      ? organizationService.getOrganizationById(profile.current_organization_id)
+      : organizationService.findCanonicalOrganization(profile.current_organization_name);
+    onSelectCompany(org ? org.slug : profile.current_organization_name.toLowerCase().replace(/\s+/g, '-'));
   };
 
-  const hasAnyContent = Boolean(
-    profile.display_name || 
-    profile.bio || 
-    profile.current_job_title || 
-    profile.current_organization_name || 
-    employment.length > 0 || 
-    education.length > 0 || 
-    skills.length > 0
-  );
+  const heroCard = (
+    <div className="bg-[#070D1F]/95 border border-blue-500/25 rounded-2xl p-4 sm:p-5 relative overflow-hidden shadow-[0_8px_32px_-10px_rgba(0,0,0,0.7)] mb-3 backdrop-blur-md">
+      {/* Soft atmospheric ambient glow */}
+      <div className="absolute -top-16 -right-16 w-60 h-60 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-16 -left-16 w-52 h-52 bg-indigo-600/10 rounded-full blur-3xl pointer-events-none" />
 
-  if (limited) {
-    return (
-      <div className="w-full max-w-xl">
-        <div className="bg-[#070D1F]/95 border border-blue-500/25 rounded-2xl p-5 flex items-center gap-4">
-          <div className="w-16 h-16 rounded-xl overflow-hidden bg-slate-800 flex-shrink-0">
-            {profile.avatar_url ? (
-              <img src={profile.avatar_url} alt="" className="w-full h-full object-cover object-top" loading="lazy" decoding="async" />
+      <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        {/* Identity: name, batch, address */}
+        <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
+          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden flex-shrink-0 bg-slate-800 border-2 border-blue-500/35 ring-2 ring-blue-500/15 shadow-md shadow-blue-950/40 relative">
+            {profile.avatar_url && !limited ? (
+              <img
+                src={profile.avatar_url}
+                alt={profile.display_name || 'Alumnus'}
+                className="w-full h-full object-cover object-top"
+                loading="lazy"
+              />
             ) : (
-              <div className="w-full h-full bg-gradient-to-tr from-blue-700 to-indigo-600 flex items-center justify-center text-white text-xl font-semibold">
-                {profile.display_name?.charAt(0) || ''}
+              <div className="w-full h-full bg-gradient-to-tr from-blue-700 via-indigo-600 to-sky-500 flex items-center justify-center font-extrabold text-white text-2xl font-mono">
+                {profile.display_name ? profile.display_name.charAt(0).toUpperCase() : ''}
               </div>
             )}
           </div>
-          <div>
-            <h1 className="text-2xl font-extrabold text-white tracking-tight">
-              {profile.display_name}
-            </h1>
-            {profile.current_organization_name ? (
-              <p className="mt-1 text-sm text-slate-300">{profile.current_organization_name}</p>
-            ) : (
-              <p className="mt-1 text-sm text-slate-500">Company not listed</p>
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  }
 
-  return (
-    <div className={`w-full ${isMobilePreview ? 'max-w-[420px] mx-auto text-xs' : 'text-sm'} transition-all`}>
-      {/* 1. Profile Hero Card */}
-      <div className="bg-[#070D1F]/95 border border-blue-500/25 rounded-2xl p-4 sm:p-5 relative overflow-hidden shadow-[0_8px_32px_-10px_rgba(0,0,0,0.7)] mb-3 backdrop-blur-md">
-        {/* Soft atmospheric ambient glow */}
-        <div className="absolute -top-16 -right-16 w-60 h-60 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-16 -left-16 w-52 h-52 bg-indigo-600/10 rounded-full blur-3xl pointer-events-none" />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2 mb-0.5">
+              <h1 className="text-lg sm:text-2xl font-bold text-white tracking-tight leading-snug">
+                {profile.official_name || profile.display_name || (isPreview ? 'Your name' : 'Alumni')}
+              </h1>
 
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          {/* Identity & Main Info */}
-          <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
-            {/* Profile Avatar */}
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden flex-shrink-0 bg-slate-800 border-2 border-blue-500/35 ring-2 ring-blue-500/15 shadow-md shadow-blue-950/40 relative">
-              {profile.avatar_url ? (
-                <img
-                  src={profile.avatar_url}
-                  alt={profile.display_name || 'Alumnus'}
-                  className="w-full h-full object-cover object-top"
-                  loading="lazy"
-                />
-              ) : (
-                <div className="w-full h-full bg-gradient-to-tr from-blue-700 via-indigo-600 to-sky-500 flex items-center justify-center font-extrabold text-white text-2xl font-mono">
-                  {profile.display_name ? profile.display_name.charAt(0).toUpperCase() : ''}
-                </div>
+              {!limited && linkedinUrl && (
+                <a
+                  href={linkedinUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-4 h-4 rounded-xs bg-[#0A66C2] text-white flex items-center justify-center font-bold text-[9px] hover:brightness-110 hover:scale-105 transition-all flex-shrink-0"
+                  title="View LinkedIn Profile"
+                >
+                  in
+                </a>
+              )}
+
+              {!limited && facebookSocial?.url && (
+                <a
+                  href={facebookSocial.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-4 h-4 rounded-xs bg-[#1877F2] text-white flex items-center justify-center font-bold text-[9px] hover:brightness-110 hover:scale-105 transition-all flex-shrink-0"
+                  title="View Facebook Profile"
+                >
+                  f
+                </a>
+              )}
+
+              {!limited && (profile.verification_status === 'verified' || profile.verification_status === 'student_id_verified' || profile.verification_status === 'admin_verified') && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono bg-blue-500/15 text-blue-400 border border-blue-500/30">
+                  <ShieldCheck className="w-3 h-3 text-blue-400" />
+                  Verified
+                </span>
+              )}
+
+              {isPreview && (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-mono bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                  Live
+                </span>
               )}
             </div>
 
-            {/* Profile Text & Identifiers */}
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2 mb-0.5">
-                <h1 className="text-lg sm:text-2xl font-bold text-white tracking-tight leading-snug">
-                  {profile.official_name || profile.display_name || (isPreview ? 'Your name' : 'Alumni')}
-                </h1>
-                
-                {/* LinkedIn Badge */}
-                {linkedinUrl && (
-                  <a
-                    href={linkedinUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-4 h-4 rounded-xs bg-[#0A66C2] text-white flex items-center justify-center font-bold text-[9px] hover:brightness-110 hover:scale-105 transition-all flex-shrink-0"
-                    title="View LinkedIn Profile"
-                  >
-                    in
-                  </a>
-                )}
+            {!limited && profile.headline && (
+              <p className="text-xs text-slate-300 mb-1">{profile.headline}</p>
+            )}
 
-                {/* Facebook Badge */}
-                {facebookSocial?.url && (
-                  <a
-                    href={facebookSocial.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-4 h-4 rounded-xs bg-[#1877F2] text-white flex items-center justify-center font-bold text-[9px] hover:brightness-110 hover:scale-105 transition-all flex-shrink-0"
-                    title="View Facebook Profile"
-                  >
-                    f
-                  </a>
-                )}
-
-                {/* Verified Alumnus Badge */}
-                {(profile.verification_status === 'verified' || profile.verification_status === 'student_id_verified' || profile.verification_status === 'admin_verified') && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono bg-blue-500/15 text-blue-400 border border-blue-500/30">
-                    <ShieldCheck className="w-3 h-3 text-blue-400" />
-                    Verified
-                  </span>
-                )}
-
-                {isPreview && (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-mono bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                    Live
-                  </span>
-                )}
-              </div>
-
-              {/* Batch & Institutional ID */}
-              <div className="flex items-center gap-2 text-xs font-mono text-purple-300 mb-1">
-                {batch ? (
+            <div className="flex items-center gap-2 text-xs font-mono text-purple-300 mb-1">
+              {batch ? (
+                limited ? (
+                  <span className="font-semibold">{batch.name}</span>
+                ) : (
                   <button
                     onClick={() => onSelectBatch && onSelectBatch(batch.code.toLowerCase())}
                     className="hover:underline hover:text-purple-200 cursor-pointer font-semibold"
                   >
                     {batch.name}
                   </button>
-                ) : (
-                  <span className="font-semibold text-purple-400">IBA, University of Rajshahi</span>
-                )}
-              </div>
-
-              {/* Current Job Title & Organization Row */}
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-300">
-                {profile.current_job_title && (
-                  <span className="font-semibold text-slate-100">
-                    {profile.current_job_title}
-                  </span>
-                )}
-
-                {profile.current_organization_name && (
-                  <button
-                    onClick={() => {
-                      if (onSelectCompany) {
-                        const org = profile.current_organization_id
-                          ? organizationService.getOrganizationById(profile.current_organization_id)
-                          : organizationService.findCanonicalOrganization(profile.current_organization_name || '');
-                        if (org) {
-                          onSelectCompany(org.slug);
-                          return;
-                        }
-                        onSelectCompany(profile.current_organization_name!.toLowerCase().replace(/\s+/g, '-'));
-                      }
-                    }}
-                    className="inline-flex items-center gap-1.5 hover:text-blue-400 transition-colors cursor-pointer group"
-                  >
-                    <CompanyLogo
-                      companyName={profile.current_organization_name}
-                      logoUrl={profile.current_organization_id ? organizationService.getOrganizationById(profile.current_organization_id)?.logo_url : undefined}
-                      size="sm"
-                    />
-                    <span className="text-slate-200 group-hover:underline">
-                      {profile.current_organization_name}
-                    </span>
-                  </button>
-                )}
-
-                {!profile.current_job_title && !profile.current_organization_name && isPreview && (
-                  <span className="text-slate-500 italic text-[11px]">
-                    No current role specified
-                  </span>
-                )}
-
-                {(profile.location_city || profile.location_country || profile.district || profile.upazila) && (
-                  <span className="inline-flex items-center gap-1 text-slate-400">
-                    <MapPin className="w-3 h-3 text-slate-500" />
-                    <span>
-                      {profile.district 
-                        ? [profile.union_name, profile.upazila, profile.district].filter(Boolean).join(', ')
-                        : (profile.location_city 
-                            ? `${profile.location_city}${profile.location_country && profile.location_country !== 'Bangladesh' ? `, ${profile.location_country}` : ''}` 
-                            : profile.location_country)}
-                    </span>
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Structured Metadata Tiles + Actions */}
-          <div className="flex flex-wrap md:flex-nowrap items-center justify-between md:justify-end gap-3 pt-2 md:pt-0 border-t md:border-t-0 border-slate-800/60 flex-shrink-0">
-            {/* Metadata Pills */}
-            <div className="hidden lg:grid grid-cols-2 gap-x-3 gap-y-1 py-1 px-3 rounded-xl bg-slate-950/60 border border-slate-800/80 text-[11px] font-mono mr-1">
-              <div>
-                <span className="text-slate-400 text-[10px] block">INDUSTRY</span>
-                <span className="text-blue-300 font-semibold">{industryName}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 text-[10px] block">FUNCTION</span>
-                <span className="text-indigo-300 font-semibold">{jobFunction || '—'}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 text-[10px] block">EXP</span>
-                <span className="text-slate-200 font-semibold">{experienceYears}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 text-[10px] block">BATCH</span>
-                <span className="text-purple-300 font-semibold">{batch ? batch.name : '—'}</span>
-              </div>
-            </div>
-
-            {/* CTAs */}
-            <div className="flex items-center gap-2">
-              {linkedinUrl ? (
-                <a
-                  href={linkedinUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-[#0066FF] hover:bg-blue-600 text-white text-xs font-semibold shadow-md shadow-blue-950/50 hover:shadow-blue-500/25 transition-all cursor-pointer"
-                >
-                  <Linkedin className="w-3.5 h-3.5 fill-white" />
-                  <span>Connect</span>
-                  <ExternalLink className="w-3 h-3 opacity-80" />
-                </a>
-              ) : isPreview ? (
-                <span className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-[11px] text-slate-400 font-mono">
-                  + Add LinkedIn
-                </span>
-              ) : null}
-
-              {facebookSocial?.url && (
-                <a
-                  href={facebookSocial.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-[#1877F2]/15 hover:bg-[#1877F2]/25 text-[#1877F2] border border-[#1877F2]/30 text-xs font-semibold transition-all cursor-pointer"
-                  title="View Facebook Profile"
-                >
-                  <Facebook className="w-3.5 h-3.5 fill-[#1877F2]" />
-                  <span>Facebook</span>
-                  <ExternalLink className="w-3 h-3 opacity-80" />
-                </a>
+                )
+              ) : (
+                <span className="font-semibold text-purple-400">IBA, University of Rajshahi</span>
               )}
-
-              {/* Action Dropdown Menu */}
-              <div className="relative">
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setMenuOpen(!menuOpen);
-                  }}
-                  className="w-8 h-8 rounded-xl bg-slate-900/90 border border-slate-700/80 hover:border-blue-500/50 text-slate-300 hover:text-white flex items-center justify-center transition-all cursor-pointer"
-                  title="More actions"
-                >
-                  <MoreHorizontal className="w-4 h-4" />
-                </button>
-
-                {menuOpen && (
-                  <div 
-                    onClick={(e) => e.stopPropagation()}
-                    className="absolute right-0 top-full mt-1.5 w-48 rounded-xl bg-[#070D1F] border border-slate-700/80 shadow-2xl shadow-black p-1 z-50 animate-in fade-in zoom-in-95 duration-150"
-                  >
-                    <button
-                      onClick={handleCopyLink}
-                      className="w-full text-left px-3 py-2 rounded-lg text-xs text-slate-200 hover:bg-slate-800 flex items-center gap-2 transition-colors cursor-pointer"
-                    >
-                      {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-slate-400" />}
-                      <span>{copied ? 'Link Copied!' : 'Copy Profile Link'}</span>
-                    </button>
-                    {batch && onSelectBatch && (
-                      <button
-                        onClick={() => {
-                          setMenuOpen(false);
-                          onSelectBatch(batch.code.toLowerCase());
-                        }}
-                        className="w-full text-left px-3 py-2 rounded-lg text-xs text-slate-200 hover:bg-slate-800 flex items-center gap-2 transition-colors cursor-pointer"
-                      >
-                        <Layers className="w-3.5 h-3.5 text-purple-400" />
-                        <span>View {batch.name}</span>
-                      </button>
-                    )}
-                    {facebookSocial?.url && (
-                      <a
-                        href={facebookSocial.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="w-full text-left px-3 py-2 rounded-lg text-xs text-slate-200 hover:bg-slate-800 flex items-center gap-2 transition-colors"
-                      >
-                        <Facebook className="w-3.5 h-3.5 text-blue-400" />
-                        <span>Facebook Profile</span>
-                      </a>
-                    )}
-                    {websiteSocial?.url && (
-                      <a
-                        href={websiteSocial.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="w-full text-left px-3 py-2 rounded-lg text-xs text-slate-200 hover:bg-slate-800 flex items-center gap-2 transition-colors"
-                      >
-                        <Globe className="w-3.5 h-3.5 text-sky-400" />
-                        <span>Personal Website</span>
-                      </a>
-                    )}
-                  </div>
-                )}
-              </div>
             </div>
+
+            {address && (
+              <span className="inline-flex items-center gap-1 text-xs text-slate-400">
+                <MapPin className="w-3 h-3 text-slate-500" />
+                <span>{address}</span>
+              </span>
+            )}
           </div>
         </div>
+
+        {/* Right side: current role and company only */}
+        {!limited && (profile.current_job_title || profile.current_organization_name || isPreview) && (
+          <div className="flex flex-col items-start md:items-end gap-1 pt-3 md:pt-0 border-t md:border-t-0 border-slate-800/60 md:text-right flex-shrink-0 md:max-w-[45%]">
+            {profile.current_job_title && (
+              <span className="text-sm font-semibold text-slate-100">{profile.current_job_title}</span>
+            )}
+            {profile.current_organization_name && (
+              <button
+                onClick={openCompany}
+                className="inline-flex items-center gap-1.5 text-xs text-slate-200 hover:text-blue-400 transition-colors cursor-pointer group"
+              >
+                <CompanyLogo
+                  companyName={profile.current_organization_name}
+                  logoUrl={profile.current_organization_id ? organizationService.getOrganizationById(profile.current_organization_id)?.logo_url : undefined}
+                  size="sm"
+                />
+                <span className="group-hover:underline">{profile.current_organization_name}</span>
+              </button>
+            )}
+            {!profile.current_job_title && !profile.current_organization_name && isPreview && (
+              <span className="text-slate-500 italic text-[11px]">No current role specified</span>
+            )}
+          </div>
+        )}
       </div>
+    </div>
+  );
+
+  if (limited) {
+    return <div className="w-full max-w-3xl">{heroCard}</div>;
+  }
+
+  return (
+    <div className={`w-full ${isMobilePreview ? 'max-w-[420px] mx-auto text-xs' : 'text-sm'} transition-all`}>
+      {/* 1. Profile Hero Card */}
+      {heroCard}
 
       {/* 2. Main Body Grid */}
       <div className={`grid grid-cols-1 ${isMobilePreview ? 'gap-2.5' : 'lg:grid-cols-12 gap-3 sm:gap-3.5'} items-start`}>
@@ -634,7 +432,7 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
           ) : null}
         </div>
 
-        {/* ================= RIGHT COLUMN: Journey, Activities, Skills & Privacy ================= */}
+        {/* ================= RIGHT COLUMN: Journey, Activities & Skills ================= */}
         <div className={`${isMobilePreview ? 'space-y-2.5' : 'lg:col-span-5 space-y-3'}`}>
           {/* IBA Journey & Campus Activities */}
           {activities.length > 0 ? (
@@ -772,16 +570,6 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
               Add skills and functional specialties to be discoverable by industry peers.
             </div>
           ) : null}
-
-          {/* Institutional Privacy & Data Protection Banner */}
-          <div className="p-3 rounded-xl bg-slate-900/50 border border-slate-800/80 text-slate-400 flex items-center gap-2.5">
-            <div className="w-6 h-6 rounded-md bg-slate-800 border border-slate-700/60 flex items-center justify-center text-slate-400 flex-shrink-0">
-              <Lock className="w-3 h-3" />
-            </div>
-            <p className="text-[11px] leading-snug">
-              Official registration and student ID credentials are encrypted & protected under IBA RU Directory Privacy Policies.
-            </p>
-          </div>
         </div>
       </div>
     </div>

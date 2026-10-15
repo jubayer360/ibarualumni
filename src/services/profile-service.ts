@@ -131,6 +131,12 @@ class ProfileService {
     };
   }
 
+  /** True when this profile is published and visible in the directory, i.e. approved by an admin. */
+  public isApprovedProfile(profileId: string): boolean {
+    const record = this.records.find(r => r.profile.id === profileId);
+    return Boolean(record && this.isPublicProfile(record.profile));
+  }
+
   public getFullRecordById(profileId: string): ComprehensiveAlumniRecord | undefined {
     return this.records.find(r => r.profile.id === profileId);
   }
