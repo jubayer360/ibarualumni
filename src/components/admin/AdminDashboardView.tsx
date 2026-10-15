@@ -166,11 +166,11 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
   const decide = async (id: string, action: 'approved' | 'rejected' | 'returned_for_changes', notes: string) => {
     try {
-      await adminProfileService.decideSubmission(id, action, notes);
+      const emailNote = await adminProfileService.decideSubmission(id, action, notes);
       setNotification({
         type: 'success',
         message: action === 'approved'
-          ? 'Submission approved and the profile is published.'
+          ? `Submission approved and the profile is published. ${emailNote}`
           : action === 'rejected'
             ? 'Submission rejected.'
             : 'Changes requested. The submission stays in review.',

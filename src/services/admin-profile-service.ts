@@ -73,7 +73,8 @@ export const adminProfileService = {
     if (error) throw new Error(error.message);
   },
 
-  async decideSubmission(submissionId: string, action: 'approved' | 'rejected' | 'returned_for_changes', note: string): Promise<void> {
+  /** Records the decision. On approval also sends the welcome email and returns a sentence about how that went. */
+  async decideSubmission(submissionId: string, action: 'approved' | 'rejected' | 'returned_for_changes', note: string): Promise<string> {
     const client = await asAdmin();
     const { error } = await client.rpc('admin_decide_submission', {
       p_submission_id: submissionId,
@@ -81,6 +82,34 @@ export const adminProfileService = {
       p_note: note,
     });
     if (error) throw new Error(error.message);
+    if (action !== 'approved') return '';
+    return adminProfileService.sendApprovalEmail(submissionId);
+  },
+
+  /** Sends the approval welcome email for an approved submission. Never throws; returns a status sentence. */
+  async sendApprovalEmail(submissionId: string): Promise<string> {
+    try {
+      const client = await asAdmin();
+      const { data, error } = await client.functions.invoke('send-approval-email', {
+        body: { submission_id: submissionId },
+      });
+      if (error) {
+        let detail = error.message;
+        const response = (error as { context?: Response }).context;
+        if (response && typeof response.json === 'function') {
+          const body = await response.json().catch(() => null);
+          if (body?.error) detail = body.error;
+        }
+        return `The welcome email could not be sent: ${detail}`;
+      }
+      const result = (data || {}) as { status?: string; to?: string };
+      if (result.status === 'sent') return `Welcome email sent to ${result.to}.`;
+      if (result.status === 'already_sent') return 'The welcome email was already sent earlier.';
+      if (result.status === 'no_email') return 'This profile has no email, so no welcome email was sent.';
+      return 'The welcome email status is unknown.';
+    } catch (err) {
+      return `The welcome email could not be sent: ${err instanceof Error ? err.message : String(err)}`;
+    }
   },
 
   async companyRequests(): Promise<CompanyRequest[]> {

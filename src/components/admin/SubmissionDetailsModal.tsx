@@ -215,13 +215,13 @@ export const SubmissionDetailsModal: React.FC<SubmissionDetailsModalProps> = ({
         });
       }
 
-      await adminProfileService.decideSubmission(
+      const emailNote = await adminProfileService.decideSubmission(
         submission.id,
         'approved',
         reviewerNotes || 'Approved and published to directory.'
       );
 
-      onActionComplete('Submission approved and published to the directory.');
+      onActionComplete(`Submission approved and published to the directory. ${emailNote}`);
       onClose();
     } catch (err: any) {
       console.warn('Approval failed:', err);

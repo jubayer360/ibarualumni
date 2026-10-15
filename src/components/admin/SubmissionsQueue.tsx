@@ -110,12 +110,12 @@ export const SubmissionsQueue: React.FC = () => {
 
   const handleAction = async (id: string, action: 'approved' | 'rejected' | 'changes_requested') => {
     try {
-      await adminProfileService.decideSubmission(
+      const emailNote = await adminProfileService.decideSubmission(
         id,
         action === 'changes_requested' ? 'returned_for_changes' : action,
         action === 'approved' ? 'Quick approved and published by admin' : 'Rejected by admin'
       );
-      setFeedback(action === 'approved' ? 'Submission approved and published to the directory!' : 'Submission rejected.');
+      setFeedback(action === 'approved' ? `Submission approved and published to the directory. ${emailNote}` : 'Submission rejected.');
       void profileService.syncFromSupabase();
       await loadLiveSubmissions();
     } catch (err: any) {
