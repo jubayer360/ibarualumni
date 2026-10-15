@@ -15,6 +15,7 @@ import {
 import { ProfileSubmission } from '../../types/database.types';
 import { submissionService } from '../../services/submission-service';
 import { sortByLabel } from '../../lib/sort-alpha';
+import { compressLogo } from '../../lib/compress-image';
 import { organizationService } from '../../services/organization-service';
 import { batchService } from '../../services/batch-service';
 import { normalizePhoneNumber } from '../../lib/phone-utils';
@@ -140,16 +141,10 @@ export const SubmissionDetailsModal: React.FC<SubmissionDetailsModalProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const base64Url = event.target?.result as string;
-      setNewCompanyLogoUrl(base64Url);
-    };
-    reader.readAsDataURL(file);
+    e.target.value = '';
+    compressLogo(file)
+      .then(setNewCompanyLogoUrl)
+      .catch((err) => console.warn('[Logo] Could not prepare the logo:', err));
   };
 
   // Handle Inline Company Creation during review

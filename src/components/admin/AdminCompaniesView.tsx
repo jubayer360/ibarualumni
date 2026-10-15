@@ -15,6 +15,7 @@ import {
   Link as LinkIcon,
   CheckCircle2} from 'lucide-react';
 import { sortByLabel } from '../../lib/sort-alpha';
+import { compressLogo } from '../../lib/compress-image';
 import { organizationService } from '../../services/organization-service';
 import { profileService } from '../../services/profile-service';
 import { Organization} from '../../types/database.types';
@@ -116,28 +117,11 @@ export const AdminCompaniesView: React.FC = () => {
     }
   };
 
-  // File Upload Handlers (converts image to Base64)
+  // File Upload Handlers (shrinks the image and returns it as a data URL)
   const processImageFile = (file: File, callback: (base64: string) => void, errorCallback: (err: string) => void) => {
-    if (!file.type.startsWith('image/')) {
-      errorCallback('Please upload a valid image file (PNG, JPG, SVG, WebP).');
-      return;
-    }
-    // Limit to 4MB for responsive localStorage handling
-    if (file.size > 4 * 1024 * 1024) {
-      errorCallback('Image size exceeds 4MB. Please upload a smaller image.');
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        callback(reader.result);
-      }
-    };
-    reader.onerror = () => {
-      errorCallback('Failed to read image file. Please try again.');
-    };
-    reader.readAsDataURL(file);
+    compressLogo(file)
+      .then(callback)
+      .catch((err) => errorCallback(err instanceof Error ? err.message : 'Failed to read image file. Please try again.'));
   };
 
   const handleLogoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
