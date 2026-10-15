@@ -58,8 +58,11 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
           </div>
         </div>
 
-        <div className="mt-8 pt-6 border-t border-slate-900 text-[11px] text-slate-600">
+        <div className="mt-8 pt-6 border-t border-slate-900 flex flex-wrap items-center justify-between gap-3 text-[11px] text-slate-600">
           <span>© {new Date().getFullYear()} IBA RU Alumni Directory.</span>
+          <a {...linkProps('privacy', onNavigate)} className="hover:text-blue-400 transition-colors">
+            Privacy
+          </a>
         </div>
       </div>
     </footer>

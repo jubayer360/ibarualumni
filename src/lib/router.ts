@@ -15,6 +15,7 @@ export type AppTab =
   | 'alumni_link'
   | 'claim'
   | 'update_profile'
+  | 'privacy'
   | 'admin';
 
 export interface AppRoute {
@@ -38,6 +39,7 @@ const TAB_PATHS: Record<AppTab, string> = {
   alumni_link: '/join',
   claim: '/signup',
   update_profile: '/profile',
+  privacy: '/privacy',
   admin: SUPERADMIN_PATH,
 };
 
@@ -50,6 +52,7 @@ const PATH_ALIASES: Record<string, AppTab> = {
   claim: 'claim',
   'sign-in': 'login',
   signin: 'login',
+  'privacy-policy': 'privacy',
 };
 
 const SEGMENT_TO_TAB: Record<string, AppTab> = Object.fromEntries(

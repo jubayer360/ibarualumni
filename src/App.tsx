@@ -43,6 +43,9 @@ const DirectoryProfileForm = lazy(() =>
 const OnboardingWizard = lazy(() =>
   import('./components/onboarding/OnboardingWizard').then((module) => ({ default: module.OnboardingWizard }))
 );
+const PrivacyPolicyView = lazy(() =>
+  import('./components/shared/PrivacyPolicyView').then((module) => ({ default: module.PrivacyPolicyView }))
+);
 const AdminLayout = lazy(() =>
   import('./components/admin/AdminLayout').then((module) => ({ default: module.AdminLayout }))
 );
@@ -297,6 +300,8 @@ export default function App() {
             onFinished={() => goTo('directory')}
           />
         )}
+
+        {currentTab === 'privacy' && <PrivacyPolicyView />}
         </Suspense>
         )}
       </main>
