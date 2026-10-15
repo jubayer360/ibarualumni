@@ -541,7 +541,7 @@ export const AdminCompaniesView: React.FC = () => {
                         <input
                           type="file"
                           ref={fileInputRef}
-                          accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                          accept="image/*"
                           onChange={handleLogoFileChange}
                           className="hidden"
                         />
@@ -791,7 +791,7 @@ export const AdminCompaniesView: React.FC = () => {
                   <input
                     type="file"
                     ref={quickFileInputRef}
-                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                    accept="image/*"
                     onChange={handleQuickLogoFileChange}
                     className="hidden"
                   />

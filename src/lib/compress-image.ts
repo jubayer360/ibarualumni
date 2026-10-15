@@ -16,6 +16,10 @@ const LOGO_MAX_BYTES = 95 * 1024;
 /** Logos render at most 96 CSS px inside a padded tile; 320 px covers 3x screens. */
 const LOGO_MAX_EDGE = 320;
 const LOGO_MIN_EDGE = 64;
+/** Rejects decompression bombs before they reach a canvas (about a 10000 x 10000 photo). */
+const MAX_PIXELS = 100_000_000;
+
+const NOT_AN_IMAGE = 'This file is not an image we can read. Try a JPG or PNG.';
 
 type Decoded = { source: CanvasImageSource; width: number; height: number; release: () => void };
 
@@ -24,29 +28,50 @@ function loadWithImageElement(file: Blob): Promise<Decoded> {
     const url = URL.createObjectURL(file);
     const image = new Image();
     image.decoding = 'async';
-    image.onload = () =>
-      resolve({
-        source: image,
-        width: image.naturalWidth,
-        height: image.naturalHeight,
-        release: () => URL.revokeObjectURL(url),
-      });
+    image.onload = () => {
+      let width = image.naturalWidth;
+      let height = image.naturalHeight;
+      if (file.type === 'image/svg+xml') {
+        // Vectors render sharp at any size; an SVG without width/height may report 0 x 0.
+        const scale = width > 0 && height > 0 ? LOGO_MAX_EDGE / Math.max(width, height) : 0;
+        width = scale ? Math.round(width * scale) : LOGO_MAX_EDGE;
+        height = scale ? Math.round(height * scale) : LOGO_MAX_EDGE;
+      }
+      resolve({ source: image, width, height, release: () => URL.revokeObjectURL(url) });
+    };
     image.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error('This image format is not supported. Try a JPG or PNG.'));
+      reject(new Error(NOT_AN_IMAGE));
     };
     image.src = url;
   });
 }
 
-/** Decodes with EXIF rotation applied. Falls back to <img> for formats only it can read (e.g. HEIC on Safari). */
+async function isSvg(file: Blob) {
+  const head = (await file.slice(0, 1024).text()).trimStart().toLowerCase();
+  return head.startsWith('<svg') || (head.startsWith('<?xml') && head.includes('<svg'));
+}
+
+/**
+ * Proves the file is an image by decoding its bytes; the name, extension and reported type are
+ * ignored. EXIF rotation is applied. Falls back to <img> for formats only it can read (HEIC on
+ * Safari, SVG). Whatever decodes is later re-encoded, so only clean image bytes are uploaded.
+ */
 async function decode(file: Blob): Promise<Decoded> {
+  let image: Decoded;
   try {
     const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-    return { source: bitmap, width: bitmap.width, height: bitmap.height, release: () => bitmap.close() };
+    image = { source: bitmap, width: bitmap.width, height: bitmap.height, release: () => bitmap.close() };
   } catch {
-    return loadWithImageElement(file);
+    // <img> sniffs the bytes, except SVG which it only renders when labelled as SVG.
+    const typed = (await isSvg(file)) ? new Blob([file], { type: 'image/svg+xml' }) : file;
+    image = await loadWithImageElement(typed);
   }
+  if (!image.width || !image.height || image.width * image.height > MAX_PIXELS) {
+    image.release();
+    throw new Error(image.width && image.height ? 'This image is too large. Try a smaller picture.' : NOT_AN_IMAGE);
+  }
+  return image;
 }
 
 function makeCanvas(width: number, height: number) {
@@ -120,9 +145,6 @@ function blobToDataUrl(blob: Blob): Promise<string> {
  * (typically 30–80 KB). Re-encoding also strips EXIF data such as GPS location.
  */
 export async function compressProfilePhoto(file: File): Promise<Blob> {
-  if (file.type && !file.type.startsWith('image/')) {
-    throw new Error('Choose a photo.');
-  }
   const image = await decode(file);
   try {
     let { width, height } = fit(image.width, image.height, PHOTO_MAX_EDGE);
@@ -152,17 +174,10 @@ export async function compressProfilePhoto(file: File): Promise<Blob> {
 
 /**
  * Shrinks a company logo to 320 px on the long edge and returns it as a data URL under 95 KB.
- * Keeps transparency (WebP where the browser can encode it, PNG otherwise). SVGs pass through.
+ * Keeps transparency (WebP where the browser can encode it, PNG otherwise). SVGs are rasterized
+ * too, so no script-capable file ever lands in the public bucket.
  */
 export async function compressLogo(file: File): Promise<string> {
-  if (!file.type.startsWith('image/')) {
-    throw new Error('Please upload a valid image file (PNG, JPG, SVG, WebP).');
-  }
-  if (file.type === 'image/svg+xml') {
-    if (file.size > LOGO_MAX_BYTES) throw new Error('This SVG is too large. Use a PNG or a simpler SVG.');
-    return blobToDataUrl(file);
-  }
-
   const image = await decode(file);
   try {
     let { width, height } = fit(image.width, image.height, LOGO_MAX_EDGE);
