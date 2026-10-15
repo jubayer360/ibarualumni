@@ -72,9 +72,12 @@ class AnalyticsService {
       if (orgName && orgName.trim()) customCompanySet.add(orgName.trim().toLowerCase());
     });
 
+    // Public visitors load no employment; the database counts their employers instead.
+    const stats = profileService.getPublicStats();
+
     return {
-      totalAlumni: profiles.length,
-      totalOrganizations: Math.max(orgs.length, customCompanySet.size),
+      totalAlumni: Math.max(profiles.length, stats?.totalAlumni ?? 0),
+      totalOrganizations: Math.max(orgs.length, customCompanySet.size, stats?.organizationCount ?? 0),
       totalIndustries: industries.length,
       totalCountries: Math.max(1, countries.size),
       totalBatches: batches.length

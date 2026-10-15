@@ -15,7 +15,7 @@ export const CompanyMarquee: React.FC<CompanyMarqueeProps> = ({ onSelectCompany 
     return organizationService.getAllOrganizations()
       .map((org) => ({
         org,
-        alumniCount: profileService.getAlumniByOrganization(org.id).length,
+        alumniCount: profileService.getAlumniCountByOrganization(org.id),
       }))
       .sort((left, right) => {
         if (right.alumniCount !== left.alumniCount) return right.alumniCount - left.alumniCount;

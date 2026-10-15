@@ -1,5 +1,5 @@
 export const ACTIVE_PROFILE_KEY = 'iba_active_profile_id';
-const SESSION_KEY = 'iba_student_session';
+export const SESSION_STORAGE_KEY = 'iba_student_session';
 
 export interface StudentSession {
   profileId: string;
@@ -44,14 +44,14 @@ export function getActiveProfileId(): string | null {
 }
 
 export function setStudentSession(session: StudentSession) {
-  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
   localStorage.setItem(ACTIVE_PROFILE_KEY, session.profileId);
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('iba-session'));
 }
 
 export function getStudentSession(): StudentSession | null {
   try {
-    const raw = localStorage.getItem(SESSION_KEY);
+    const raw = localStorage.getItem(SESSION_STORAGE_KEY);
     return raw ? (JSON.parse(raw) as StudentSession) : null;
   } catch {
     return null;
@@ -59,7 +59,7 @@ export function getStudentSession(): StudentSession | null {
 }
 
 export function clearStudentSession() {
-  localStorage.removeItem(SESSION_KEY);
+  localStorage.removeItem(SESSION_STORAGE_KEY);
   localStorage.removeItem(ACTIVE_PROFILE_KEY);
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('iba-session'));
 }

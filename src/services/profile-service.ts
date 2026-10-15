@@ -2,7 +2,8 @@ import { ComprehensiveAlumniRecord } from '../data/mock-dataset';
 import { AlumniProfile} from '../types/database.types';
 import { isValidUUID } from '../lib/uuid';
 import { organizationService } from './organization-service';
-import { supabaseDataService } from './supabase-data-service';
+import { PublicDirectoryStats, supabaseDataService } from './supabase-data-service';
+import { getStudentSession, SESSION_STORAGE_KEY } from '../lib/session';
 
 export interface DirectoryFilterParams {
   query?: string;
@@ -14,12 +15,20 @@ export interface DirectoryFilterParams {
   hasEmployment?: boolean;
 }
 
-const STORAGE_KEY = 'iba_alumni_dynamic_records_v3';
-// Older caches could hold browser-only profiles that never existed in Supabase.
-const RETIRED_STORAGE_KEYS = ['iba_alumni_dynamic_records_v2'];
+// Only the public view (name, batch, address) is cached. Full member records stay in memory.
+const STORAGE_KEY = 'iba_alumni_public_records_v4';
+// Older caches held full records (career, bio, socials) for every published profile.
+const RETIRED_STORAGE_KEYS = ['iba_alumni_dynamic_records_v2', 'iba_alumni_dynamic_records_v3'];
+
+/** Where the loaded records came from: the public view, the members RPC, or an admin's table read. */
+export type DirectoryAccessMode = 'public' | 'member' | 'admin';
 
 class ProfileService {
   private records: ComprehensiveAlumniRecord[] = [];
+  private mode: DirectoryAccessMode = 'public';
+  private memberProfileId: string | null = null;
+  private publicStats: PublicDirectoryStats | null = null;
+  private syncSeq = 0;
   private listeners: Set<() => void> = new Set();
 
   constructor() {
@@ -27,8 +36,7 @@ class ProfileService {
   }
 
   private initRecords() {
-    // 1. Hydrate from local browser cache if available.
-    // Only rows that exist in Supabase (UUID ids) are kept; Supabase is the source of truth.
+    // 1. Hydrate from the public cache. Only rows that exist in Supabase (UUID ids) are kept.
     try {
       if (typeof localStorage !== 'undefined') {
         RETIRED_STORAGE_KEYS.forEach((key) => localStorage.removeItem(key));
@@ -42,7 +50,15 @@ class ProfileService {
       console.warn('[ProfileService] Could not parse cached records:', e);
     }
 
-    // 2. Hydrate from Supabase PostgreSQL if configured
+    // 2. Reload whenever a student logs in or out (here or in another tab).
+    if (typeof window !== 'undefined') {
+      window.addEventListener('iba-session', () => void this.syncFromSupabase());
+      window.addEventListener('storage', (event) => {
+        if (event.key === null || event.key === SESSION_STORAGE_KEY) void this.syncFromSupabase();
+      });
+    }
+
+    // 3. Hydrate from Supabase PostgreSQL if configured
     if (supabaseDataService.isConnected()) {
       this.syncFromSupabase();
     }
@@ -57,6 +73,7 @@ class ProfileService {
 
   private notify() {
     this.listeners.forEach(fn => fn());
+    if (this.mode !== 'public') return;
     try {
       if (typeof localStorage !== 'undefined') {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(this.records));
@@ -72,6 +89,9 @@ class ProfileService {
       const other = right[index];
       return record.profile.id === other.profile.id
         && record.profile.slug === other.profile.slug
+        && record.profile.official_name === other.profile.official_name
+        && record.profile.batch_id === other.profile.batch_id
+        && record.profile.district === other.profile.district
         && record.profile.updated_at === other.profile.updated_at
         && record.employment.length === other.employment.length
         && record.education.length === other.education.length
@@ -80,22 +100,76 @@ class ProfileService {
     });
   }
 
+  /**
+   * Loads the records this browser may see: full records for an approved member
+   * (student ID + phone checked by the database) or a signed-in admin, otherwise
+   * the public view plus homepage counts.
+   */
   public async syncFromSupabase(): Promise<void> {
     if (!supabaseDataService.isConnected()) return;
+    const seq = ++this.syncSeq;
 
     try {
-      const remote = await supabaseDataService.fetchAllProfiles();
-      if (!remote.ok) return;
+      let mode: DirectoryAccessMode = 'public';
+      let memberProfileId: string | null = null;
+      let remote: { ok: boolean; data: ComprehensiveAlumniRecord[] } = { ok: false, data: [] };
+      let stats: PublicDirectoryStats | null = null;
+
+      const session = getStudentSession();
+      if (session?.studentId && session.phone) {
+        remote = await supabaseDataService.fetchMemberProfiles(session.studentId, session.phone);
+        if (remote.ok) {
+          mode = 'member';
+          memberProfileId = session.profileId;
+        }
+      }
+      if (!remote.ok && await supabaseDataService.hasAuthSession()) {
+        remote = await supabaseDataService.fetchAllProfiles();
+        if (remote.ok) mode = 'admin';
+      }
+      if (!remote.ok) {
+        const [publicRemote, publicStats] = await Promise.all([
+          supabaseDataService.fetchPublicProfiles(),
+          supabaseDataService.fetchPublicStats(),
+        ]);
+        remote = publicRemote;
+        stats = publicStats.data;
+      }
+      if (seq !== this.syncSeq || !remote.ok) return;
 
       // Supabase is the source of truth. Browser-only rows are never shown.
       const next = remote.data;
-      if (this.sameRecords(this.records, next)) return;
+      const modeChanged = mode !== this.mode || memberProfileId !== this.memberProfileId;
+      const statsChanged = JSON.stringify(stats) !== JSON.stringify(this.publicStats);
+      this.mode = mode;
+      this.memberProfileId = memberProfileId;
+      this.publicStats = stats;
+      if (!modeChanged && !statsChanged && this.sameRecords(this.records, next)) return;
 
       this.records = next;
       this.notify();
     } catch (err) {
       console.warn('[ProfileService] Supabase sync error:', err);
     }
+  }
+
+  /** True once the members RPC has accepted this logged-in student (their own profile is approved). */
+  public hasMemberAccess(profileId: string): boolean {
+    return this.mode === 'member' && this.memberProfileId === profileId;
+  }
+
+  /**
+   * Alumni count for a company. Public visitors get the count from
+   * public_directory_stats because their records carry no employment.
+   */
+  public getAlumniCountByOrganization(orgId: string): number {
+    if (this.mode === 'public') return this.publicStats?.alumniByCompany[orgId] ?? 0;
+    return this.getAlumniByOrganization(orgId).length;
+  }
+
+  /** Homepage counts; only loaded for public visitors. */
+  public getPublicStats(): PublicDirectoryStats | null {
+    return this.mode === 'public' ? this.publicStats : null;
   }
 
   private isPublicProfile(profile: AlumniProfile): boolean {
@@ -129,12 +203,6 @@ class ProfileService {
       ...record,
       profile: this.sanitizePublicProfile(record.profile)
     };
-  }
-
-  /** True when this profile is published and visible in the directory, i.e. approved by an admin. */
-  public isApprovedProfile(profileId: string): boolean {
-    const record = this.records.find(r => r.profile.id === profileId);
-    return Boolean(record && this.isPublicProfile(record.profile));
   }
 
   public getFullRecordById(profileId: string): ComprehensiveAlumniRecord | undefined {

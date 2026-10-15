@@ -30,6 +30,12 @@ export interface RemoteFetch<T> {
   data: T;
 }
 
+export interface PublicDirectoryStats {
+  totalAlumni: number;
+  organizationCount: number;
+  alumniByCompany: Record<string, number>;
+}
+
 function dataUrlToBytes(dataUrl: string): { bytes: Blob; contentType: string; extension: string } | null {
   const match = dataUrl.match(/^data:([^;,]+)?(;base64)?,([\s\S]*)$/);
   if (!match) return null;
@@ -115,6 +121,105 @@ export class SupabaseDataService {
   // 1. ALUMNI PROFILES & RELATIONAL RECORDS
   // =========================================================================
 
+  /** Public directory: name, batch and address of published profiles only (public_alumni_profiles view). */
+  public async fetchPublicProfiles(): Promise<RemoteFetch<ComprehensiveAlumniRecord[]>> {
+    const client = getSupabase();
+    if (!this.isConnected() || !client) return { ok: false, data: [] };
+
+    try {
+      const { data, error } = await client
+        .from('public_alumni_profiles')
+        .select('*')
+        .order('full_name', { ascending: true });
+      if (error) {
+        console.warn('[Supabase] Error fetching public profiles:', error.message, error.code);
+        this.lastStatus.lastErrorCode = error.code;
+        this.lastStatus.lastErrorMessage = error.message;
+        return { ok: false, data: [] };
+      }
+      const rows = (data || []).map((row: any) => ({
+        ...row,
+        batch: row.batch_id
+          ? {
+              id: row.batch_id,
+              code: row.batch_code,
+              batch_number: row.batch_number,
+              display_name: row.batch_display_name,
+              program: { name: row.program_name, slug: row.program_slug },
+            }
+          : null,
+      }));
+      return { ok: true, data: rows.map((row: any) => this.mapSupabaseRowToRecord(row)) };
+    } catch (err: any) {
+      console.warn('[Supabase] Unexpected error fetching public profiles:', err);
+      return { ok: false, data: [] };
+    }
+  }
+
+  /**
+   * Full published records for an approved member. The database checks the
+   * student ID + phone and that the caller's own profile is active and published.
+   */
+  public async fetchMemberProfiles(studentId: string, phone: string): Promise<RemoteFetch<ComprehensiveAlumniRecord[]>> {
+    const client = getSupabase();
+    if (!this.isConnected() || !client) return { ok: false, data: [] };
+
+    try {
+      const { data, error } = await client.rpc('member_directory_profiles', {
+        p_student_id: studentId.replace(/\D/g, ''),
+        p_phone: phone,
+      });
+      const result = (data || null) as { success?: boolean; profiles?: unknown[] } | null;
+      if (error || !result?.success) return { ok: false, data: [] };
+      return { ok: true, data: (result.profiles || []).map((row: any) => this.mapSupabaseRowToRecord(row)) };
+    } catch (err: any) {
+      console.warn('[Supabase] Unexpected error fetching member profiles:', err);
+      return { ok: false, data: [] };
+    }
+  }
+
+  /** Counts for the public homepage. No per-person career data. */
+  public async fetchPublicStats(): Promise<RemoteFetch<PublicDirectoryStats | null>> {
+    const client = getSupabase();
+    if (!this.isConnected() || !client) return { ok: false, data: null };
+
+    try {
+      const { data, error } = await client.rpc('public_directory_stats');
+      const result = (data || null) as {
+        success?: boolean;
+        total_alumni?: number;
+        organization_count?: number;
+        companies?: Array<{ company_id: string; alumni_count: number }>;
+      } | null;
+      if (error || !result?.success) return { ok: false, data: null };
+      return {
+        ok: true,
+        data: {
+          totalAlumni: Number(result.total_alumni || 0),
+          organizationCount: Number(result.organization_count || 0),
+          alumniByCompany: Object.fromEntries(
+            (result.companies || []).map((row) => [String(row.company_id), Number(row.alumni_count || 0)])
+          ),
+        },
+      };
+    } catch {
+      return { ok: false, data: null };
+    }
+  }
+
+  /** True when the browser holds a Supabase Auth session (admins). Students log in without one. */
+  public async hasAuthSession(): Promise<boolean> {
+    const client = getSupabase();
+    if (!this.isConnected() || !client) return false;
+    try {
+      const { data } = await client.auth.getSession();
+      return Boolean(data.session);
+    } catch {
+      return false;
+    }
+  }
+
+  /** Every profile the signed-in admin may read, straight from the tables (RLS: admins only). */
   public async fetchAllProfiles(): Promise<RemoteFetch<ComprehensiveAlumniRecord[]>> {
     const client = getSupabase();
     if (!this.isConnected() || !client) return { ok: false, data: [] };

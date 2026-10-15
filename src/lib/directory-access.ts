@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { getStudentSession } from './session';
 import { profileService } from '../services/profile-service';
 
-/** Logged in, and the viewer's own profile has been approved (published in the directory). */
+/** Logged in, and the database confirmed the viewer's own profile is approved (members RPC accepted them). */
 export function canSeeFullDirectory(): boolean {
   const session = getStudentSession();
-  return Boolean(session?.profileId && profileService.isApprovedProfile(session.profileId));
+  return Boolean(session?.profileId && profileService.hasMemberAccess(session.profileId));
 }
 
 /** True only for logged-in members whose own profile is approved. Everyone else gets the public view. */
