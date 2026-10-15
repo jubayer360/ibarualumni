@@ -10,6 +10,7 @@ import { StudentSession } from '../../lib/session';
 import { BangladeshGeoDropdown } from '../shared/BangladeshGeoDropdown';
 import { ProfilePhotoField } from './ProfilePhotoField';
 import { normalizePhoneNumber } from '../../lib/phone-utils';
+import { normalizeEmail, validateEmail } from '../../lib/email-utils';
 
 interface DirectoryProfileFormProps {
   mode: 'signup' | 'alumni' | 'edit';
@@ -97,6 +98,11 @@ export const DirectoryProfileForm: React.FC<DirectoryProfileFormProps> = ({
       setErrorMessage(phoneCheck.error || 'Enter a valid phone number.');
       return;
     }
+    const emailError = validateEmail(email);
+    if (emailError) {
+      setErrorMessage(emailError);
+      return;
+    }
     const year = graduationYear.trim() ? Number(graduationYear) : null;
     if (graduationYear.trim() && !/^\d{4}$/.test(graduationYear.trim())) {
       setErrorMessage('Graduation year should be a four-digit year.');
@@ -112,7 +118,7 @@ export const DirectoryProfileForm: React.FC<DirectoryProfileFormProps> = ({
       phone,
       batchId,
       graduationYear: year,
-      email,
+      email: normalizeEmail(email),
       headline,
       bio,
       linkedinUrl,
@@ -182,7 +188,7 @@ export const DirectoryProfileForm: React.FC<DirectoryProfileFormProps> = ({
               pattern="[0-9]*"
               value={lookupId}
               onChange={(event) => setLookupId(event.target.value.replace(/\D/g, ''))}
-              placeholder="e.g. 2113285102"
+              placeholder="Your university ID number on grade sheet."
               className="mt-1 w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2.5 text-sm text-white font-mono"
             />
           </label>
@@ -240,8 +246,8 @@ export const DirectoryProfileForm: React.FC<DirectoryProfileFormProps> = ({
             <input required readOnly={mode === 'edit'} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="017XXXXXXXX" className="mt-1 w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono read-only:text-slate-400" />
           </label>
           <label className="block text-xs font-semibold text-slate-300">
-            Email
-            <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} className="mt-1 w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white" />
+            Email <span className="text-blue-400">*</span>
+            <input required type="email" inputMode="email" value={email} onChange={(event) => setEmail(event.target.value.replace(/\s/g, ''))} placeholder="name@gmail.com" className="mt-1 w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white" />
           </label>
           <label className="block text-xs font-semibold text-slate-300">
             Batch

@@ -31,6 +31,7 @@ import { StudentSession } from '../../lib/session';
 import { BangladeshGeoDropdown, BangladeshGeoSelection } from '../shared/BangladeshGeoDropdown';
 import { ProfilePhotoField } from '../profile/ProfilePhotoField';
 import { normalizePhoneNumber } from '../../lib/phone-utils';
+import { normalizeEmail, validateEmail } from '../../lib/email-utils';
 
 /* ─── Types ─── */
 interface OnboardingWizardProps {
@@ -630,6 +631,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   const [linkedinUrl, setLinkedinUrl] = useState(session?.linkedinUrl || '');
   const [facebookUrl, setFacebookUrl] = useState(session?.facebookUrl || '');
   const [phoneWarning, setPhoneWarning] = useState<string | null>(null);
+  const [emailWarning, setEmailWarning] = useState<string | null>(null);
   const [linkedinWarning, setLinkedinWarning] = useState<string | null>(null);
   const [facebookWarning, setFacebookWarning] = useState<string | null>(null);
   const [welcomeModal, setWelcomeModal] = useState<{ isOpen: boolean; name: string } | null>(null);
@@ -707,6 +709,15 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     }
   };
 
+  const handleEmailChange = (val: string) => {
+    setEmail(val.replace(/\s/g, ''));
+    if (emailWarning) setEmailWarning(null);
+  };
+
+  const handleEmailBlur = () => {
+    if (email.trim()) setEmailWarning(validateEmail(email));
+  };
+
   const handleLinkedinBlur = () => {
     setLinkedinWarning(validateLinkedInUrl(linkedinUrl));
   };
@@ -737,6 +748,12 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     const pWarn = validatePhoneNumber(cleanPhone);
     if (pWarn) {
       setPhoneWarning(pWarn);
+      return;
+    }
+
+    const eWarn = validateEmail(email);
+    if (eWarn) {
+      setEmailWarning(eWarn);
       return;
     }
 
@@ -820,6 +837,12 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       setPhoneWarning(phoneCheck.error || 'Enter a valid 11-digit phone number after +88.');
       return;
     }
+    const emailCheck = validateEmail(email);
+    if (emailCheck) {
+      setCurrentStep('identity');
+      setEmailWarning(emailCheck);
+      return;
+    }
     const year = graduationYear.trim() ? Number(graduationYear) : null;
     if (graduationYear.trim() && !/^\d{4}$/.test(graduationYear.trim())) {
       setErrorMessage('Graduation year should be a four-digit year.');
@@ -836,7 +859,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       phone: '+88' + currentPhone,
       batchId,
       graduationYear: year,
-      email,
+      email: normalizeEmail(email),
       headline,
       bio,
       linkedinUrl,
@@ -1008,9 +1031,8 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                     pattern="[0-9]*"
                     value={lookupId}
                     onChange={(v) => setLookupId(v.replace(/\D/g, ''))}
-                    placeholder="e.g. 2113285102"
+                    placeholder="Your university ID number on grade sheet."
                     mono
-                    hint="Found on your official university ID card or grade sheet."
                   />
                   {errorMessage && (
                     <motion.div
@@ -1142,9 +1164,14 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                       label="Email Address"
                       icon={Mail}
                       type="email"
+                      inputMode="email"
+                      required
                       value={email}
-                      onChange={setEmail}
-                      placeholder="you@example.com"
+                      onChange={handleEmailChange}
+                      onBlur={handleEmailBlur}
+                      warning={emailWarning}
+                      placeholder="name@gmail.com"
+                      hint="Used to notify you when your profile is approved. Not shown publicly."
                     />
                     <div>
                       <label className="block text-xs font-semibold text-slate-300">
