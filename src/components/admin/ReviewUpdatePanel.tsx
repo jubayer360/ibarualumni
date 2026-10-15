@@ -3,12 +3,7 @@ import {
   X, 
   MapPin, 
   ArrowRight, 
-  Check, 
-  RotateCcw, 
-  AlertOctagon, 
-  Linkedin,
-  Building2
-} from 'lucide-react';
+  Check} from 'lucide-react';
 import { ProfileUpdateRecord } from '../../services/profile-update-service';
 import { CompanyLogo } from '../shared/CompanyLogo';
 

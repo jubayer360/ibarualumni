@@ -2,21 +2,13 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   X, 
   Building2, 
-  Briefcase, 
-  User, 
-  Mail, 
-  Phone, 
-  MapPin, 
   CheckCircle2, 
   AlertTriangle, 
   Trash2, 
   Save, 
-  Sparkles, 
-  ExternalLink, 
   Upload, 
   Check, 
-  Plus, 
-  FileText,
+  Plus,
   ShieldCheck,
   Link as LinkIcon
 } from 'lucide-react';

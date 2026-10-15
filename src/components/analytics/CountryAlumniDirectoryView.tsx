@@ -4,17 +4,15 @@ import {
   Search, 
   MapPin, 
   Briefcase, 
-  ChevronRight, 
-  Linkedin,
-  Filter,
+  ChevronRight,
   RotateCcw,
   Users
 } from 'lucide-react';
-import { analyticsService, CountryMarkerData } from '../../services/analytics-service';
+import { analyticsService} from '../../services/analytics-service';
 import { batchService } from '../../services/batch-service';
 import { sortByLabel } from '../../lib/sort-alpha';
 import { organizationService } from '../../services/organization-service';
-import { AlumniProfile } from '../../types/database.types';
+
 
 interface CountryAlumniDirectoryViewProps {
   countryName: string;

@@ -8,19 +8,16 @@ import {
   X, 
   Check, 
   ExternalLink, 
-  Globe, 
   MapPin, 
   AlertCircle,
   Upload,
   Image as ImageIcon,
   Link as LinkIcon,
-  CheckCircle2,
-  Sparkles
-} from 'lucide-react';
+  CheckCircle2} from 'lucide-react';
 import { sortByLabel } from '../../lib/sort-alpha';
 import { organizationService } from '../../services/organization-service';
 import { profileService } from '../../services/profile-service';
-import { Organization, Industry } from '../../types/database.types';
+import { Organization} from '../../types/database.types';
 import { CompanyLogo } from '../shared/CompanyLogo';
 
 export const AdminCompaniesView: React.FC = () => {

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Building2, ArrowRight, Sparkles } from 'lucide-react';
+import { Building2, ArrowRight} from 'lucide-react';
 import { OrgSegmentData } from '../../services/analytics-service';
 import { CompanyLogo } from '../shared/CompanyLogo';
 

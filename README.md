@@ -1,20 +1,42 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# IBA RU Alumni Directory
 
-# Run and deploy your AI Studio app
+Alumni directory for the Institute of Business Administration, University of Rajshahi.
+React + Vite on Vercel, Supabase (Postgres, Storage, Auth for admins) as the backend.
 
-This contains everything you need to run your app locally.
+## Run locally
 
-View your app in AI Studio: https://ai.studio/apps/4df1b73f-8418-4f11-b485-02e13689fe74
+Prerequisite: Node.js 20+.
 
-## Run Locally
+```bash
+npm install
+npm run dev
+```
 
-**Prerequisites:**  Node.js
+The app ships with the project's public Supabase URL and publishable key
+(`src/lib/supabase.ts`), so no env file is needed. To point at another project,
+copy `.env.example` to `.env.local` and set the `VITE_SUPABASE_*` values.
+Never put a service-role or secret key in a `VITE_` variable.
 
+## Checks
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+```bash
+npm run lint
+npm run build
+```
+
+## Database
+
+`supabase/migrations/` is the source of truth; apply files in order.
+`supabase/schema.sql` is a clean-install snapshot of the same result.
+`supabase/seed.sql` holds reference data (program, batches, industries).
+
+How members sign in: a member signs up with a roster student ID and a
+Bangladesh mobile number, and logs in with both. All writes go through
+`SECURITY DEFINER` RPCs that check the pair; tables have no public write
+policies. New signups stay `pending_review` until an admin approves them at
+`/superadmin`.
+
+## Deploy
+
+Vercel builds with `npm run build` and serves `dist/`. `vercel.json` rewrites
+every path to `index.html` so deep links work.

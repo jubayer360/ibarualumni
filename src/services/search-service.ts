@@ -1,7 +1,6 @@
 import { batchService } from './batch-service';
 import { organizationService } from './organization-service';
 import { profileService } from './profile-service';
-import { stagingService } from './staging-service';
 
 export type DetectedEntityType = 'organization' | 'batch' | 'person' | 'career_role' | 'location' | 'student_id' | 'general';
 
@@ -31,31 +30,6 @@ class SearchService {
     }
 
     const results: SearchResultItem[] = [];
-
-    // 1. Detect Student ID pattern (10-digit numeric e.g. 2113285101)
-    if (fullDirectory && /^\d{6,12}$/.test(query)) {
-      const seedMember = stagingService.findMemberByStudentId(query);
-      if (seedMember) {
-        const batch = batchService.getBatchById(seedMember.batch_id);
-        results.push({
-          id: seedMember.id,
-          type: 'student_id',
-          title: seedMember.official_name,
-          subtitle: batch
-            ? `Institutional Student ID: ${seedMember.student_id} · ${batch.name}`
-            : `Institutional Student ID: ${seedMember.student_id}`,
-          badge: seedMember.claim_status === 'claimed' ? 'Claimed Profile' : 'Seed Record (Unclaimed)',
-          targetUrl: `/claim?studentId=${seedMember.student_id}`,
-          score: 100
-        });
-        return {
-          query: rawQuery,
-          detectedType: 'student_id',
-          results,
-          totalMatches: 1
-        };
-      }
-    }
 
     // 2. Check Batch Match (BB6, BBA 06, Batch 6, BB1, etc.)
     const matchedBatch = batchService.getBatchByCode(query);

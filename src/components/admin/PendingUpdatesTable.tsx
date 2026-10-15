@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, CheckCircle2, AlertCircle } from 'lucide-react';
+import { ArrowRight} from 'lucide-react';
 import { ProfileUpdateRecord } from '../../services/profile-update-service';
 
 interface PendingUpdatesTableProps {

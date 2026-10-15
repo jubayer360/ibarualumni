@@ -1,16 +1,10 @@
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { getSupabase } from '../lib/supabase';
 import { organizationService } from './organization-service';
-import { profileService } from './profile-service';
 
-const PROFILE_TABLES = [
-  'alumni_profiles',
-  'employment_records',
-  'education_history',
-  'profile_social_links',
-  'alumni_activities'
-] as const;
-
+// Only tables in the supabase_realtime publication. Subscribing to any other
+// table makes Realtime reject the whole channel. Profiles refresh on page load
+// (useLiveRecords), so profile tables stay out of the publication.
 const ORGANIZATION_TABLES = ['companies', 'industries'] as const;
 
 const REFRESH_DELAY_MS = 300;
@@ -20,36 +14,15 @@ let attachGeneration = 0;
 let activeClient: SupabaseClient | null = null;
 let activeChannel: RealtimeChannel | null = null;
 let refreshTimer: ReturnType<typeof setTimeout> | null = null;
-let pendingProfiles = false;
-let pendingOrganizations = false;
 let warnedAboutPublication = false;
 
-function scheduleRefresh(table: string) {
-  if ((PROFILE_TABLES as readonly string[]).includes(table)) pendingProfiles = true;
-  if ((ORGANIZATION_TABLES as readonly string[]).includes(table)) pendingOrganizations = true;
-
+function scheduleRefresh() {
   if (refreshTimer) clearTimeout(refreshTimer);
   refreshTimer = setTimeout(() => {
-    const refreshProfiles = pendingProfiles;
-    const refreshOrganizations = pendingOrganizations;
-    pendingProfiles = false;
-    pendingOrganizations = false;
     refreshTimer = null;
-
-    // Companies first so profile employment can resolve the new organization ids.
-    const refresh = refreshOrganizations
-      ? organizationService.refreshFromSupabase()
-      : Promise.resolve();
-
-    refresh
-      .catch(() => undefined)
-      .then(() => {
-        if (refreshProfiles) return profileService.syncFromSupabase();
-        return undefined;
-      })
-      .catch((err) => {
-        console.warn('[Supabase Realtime] Refresh failed:', err);
-      });
+    organizationService.refreshFromSupabase().catch((err) => {
+      console.warn('[Supabase Realtime] Refresh failed:', err);
+    });
   }, REFRESH_DELAY_MS);
 }
 
@@ -86,15 +59,7 @@ async function attachChannel() {
     channel = channel.on(
       'postgres_changes',
       { event: '*', schema: 'public', table },
-      () => scheduleRefresh(table)
-    );
-  }
-
-  for (const table of PROFILE_TABLES) {
-    channel = channel.on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table },
-      () => scheduleRefresh(table)
+      scheduleRefresh
     );
   }
 

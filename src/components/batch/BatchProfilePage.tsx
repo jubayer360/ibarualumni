@@ -7,7 +7,7 @@ import { BatchHeader } from './BatchHeader';
 import { BatchStats } from './BatchStats';
 import { OrganizationDistribution } from './OrganizationDistribution';
 import { LocationDistribution } from './LocationDistribution';
-import { CompanyLogo } from '../shared/CompanyLogo';
+
 import { useFullDirectory } from '../../lib/directory-access';
 
 interface BatchProfilePageProps {

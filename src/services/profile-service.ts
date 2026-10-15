@@ -1,5 +1,5 @@
 import { ComprehensiveAlumniRecord } from '../data/mock-dataset';
-import { AlumniProfile, EmploymentHistory, EducationHistory, ProfileActivity, SocialLink } from '../types/database.types';
+import { AlumniProfile} from '../types/database.types';
 import { isValidUUID } from '../lib/uuid';
 import { organizationService } from './organization-service';
 import { supabaseDataService } from './supabase-data-service';
@@ -21,7 +21,6 @@ const RETIRED_STORAGE_KEYS = ['iba_alumni_dynamic_records_v2'];
 class ProfileService {
   private records: ComprehensiveAlumniRecord[] = [];
   private listeners: Set<() => void> = new Set();
-  private isHydrated: boolean = false;
 
   constructor() {
     this.initRecords();
@@ -93,7 +92,6 @@ class ProfileService {
       if (this.sameRecords(this.records, next)) return;
 
       this.records = next;
-      this.isHydrated = true;
       this.notify();
     } catch (err) {
       console.warn('[ProfileService] Supabase sync error:', err);
@@ -108,10 +106,6 @@ class ProfileService {
     return this.records
       .map(r => this.sanitizePublicProfile(r.profile))
       .filter(p => this.isPublicProfile(p));
-  }
-
-  public getAllFullRecords(): ComprehensiveAlumniRecord[] {
-    return [...this.records];
   }
 
   // Strict Privacy Masking
@@ -139,58 +133,6 @@ class ProfileService {
 
   public getFullRecordById(profileId: string): ComprehensiveAlumniRecord | undefined {
     return this.records.find(r => r.profile.id === profileId);
-  }
-
-  public getEditableRecordById(profileId: string): ComprehensiveAlumniRecord | undefined {
-    return this.records.find(r => r.profile.id === profileId);
-  }
-
-  public updateComprehensiveRecord(profileId: string, updates: Partial<ComprehensiveAlumniRecord>, options?: { approved?: boolean }): void {
-    const idx = this.records.findIndex(r => r.profile.id === profileId);
-    if (idx !== -1) {
-      const current = this.records[idx];
-      let nextProfile = {
-        ...current.profile,
-        ...(updates.profile || {}),
-        updated_at: new Date().toISOString()
-      };
-
-      if (current.profile.profile_status === 'published' && !options?.approved) {
-        nextProfile = {
-          ...nextProfile,
-          headline: current.profile.headline,
-          bio: current.profile.bio,
-          current_job_title: current.profile.current_job_title,
-          current_organization_id: current.profile.current_organization_id,
-          current_organization_name: current.profile.current_organization_name,
-          location_city: current.profile.location_city,
-          location_country: current.profile.location_country,
-          profile_status: current.profile.profile_status,
-          is_directory_visible: current.profile.is_directory_visible,
-          phone: current.profile.phone,
-          private_email: current.profile.private_email
-        };
-      }
-
-      const updatedRecord: ComprehensiveAlumniRecord = {
-        ...current,
-        ...updates,
-        profile: nextProfile
-      };
-
-      this.records[idx] = updatedRecord;
-      this.notify();
-
-      // Persist to Supabase if configured
-      if (supabaseDataService.isConnected()) {
-        supabaseDataService.saveProfile(updatedRecord);
-      }
-    }
-  }
-
-  public getProfileById(profileId: string): AlumniProfile | undefined {
-    const record = this.records.find(r => r.profile.id === profileId);
-    return record ? this.sanitizePublicProfile(record.profile) : undefined;
   }
 
   public getAlumniByOrganization(orgId: string): AlumniProfile[] {
@@ -223,12 +165,6 @@ class ProfileService {
           return false;
         });
       })
-      .map(r => this.sanitizePublicProfile(r.profile));
-  }
-
-  public getAlumniByBatch(batchId: string): AlumniProfile[] {
-    return this.records
-      .filter(r => this.isPublicProfile(r.profile) && r.profile.batch_id === batchId)
       .map(r => this.sanitizePublicProfile(r.profile));
   }
 
@@ -342,83 +278,6 @@ class ProfileService {
         return true;
       })
       .map(r => this.sanitizePublicProfile(r.profile));
-  }
-
-  // Create or Update Profile
-  public createProfile(record: ComprehensiveAlumniRecord) {
-    const existingIdx = this.records.findIndex(r => r.profile.id === record.profile.id || r.profile.slug === record.profile.slug);
-    if (existingIdx !== -1) {
-      this.records[existingIdx] = record;
-    } else {
-      this.records.unshift(record);
-    }
-    this.notify();
-
-    if (supabaseDataService.isConnected()) {
-      supabaseDataService.saveProfile(record);
-    }
-  }
-
-  public addEmploymentRecords(profileId: string, records: EmploymentHistory[]): boolean {
-    const target = this.records.find(r => r.profile.id === profileId);
-    if (!target || records.length === 0) return false;
-
-    target.employment = [...records, ...target.employment];
-    const current = records.find(record => record.is_current);
-    if (current) {
-      target.profile.current_job_title = current.job_title;
-      target.profile.current_organization_id = current.organization_id;
-      target.profile.current_organization_name = current.custom_company_name;
-      target.profile.updated_at = new Date().toISOString();
-    }
-    this.notify();
-
-    if (supabaseDataService.isConnected()) {
-      supabaseDataService.saveProfile(target);
-    }
-    return true;
-  }
-
-  public updateProfile(profileId: string, updates: Partial<AlumniProfile>) {
-    const target = this.records.find(r => r.profile.id === profileId);
-    if (target) {
-      target.profile = {
-        ...target.profile,
-        ...updates,
-        updated_at: new Date().toISOString()
-      };
-      this.notify();
-
-      if (supabaseDataService.isConnected()) {
-        supabaseDataService.saveProfile(target);
-      }
-    }
-  }
-
-  public addEmployment(profileId: string, emp: Omit<EmploymentHistory, 'id' | 'profile_id' | 'created_at'>) {
-    const target = this.records.find(r => r.profile.id === profileId);
-    if (target) {
-      const newEmp: EmploymentHistory = {
-        ...emp,
-        id: `emp-${Date.now()}`,
-        profile_id: profileId,
-        created_at: new Date().toISOString()
-      };
-      target.employment.push(newEmp);
-
-      if (newEmp.is_current) {
-        const org = organizationService.getOrganizationById(newEmp.organization_id);
-        target.profile.current_job_title = newEmp.job_title;
-        target.profile.current_organization_id = newEmp.organization_id;
-        target.profile.current_organization_name = org?.name;
-      }
-
-      this.notify();
-
-      if (supabaseDataService.isConnected()) {
-        supabaseDataService.saveProfile(target);
-      }
-    }
   }
 }
 

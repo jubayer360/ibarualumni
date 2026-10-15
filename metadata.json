@@ -1,8 +1,0 @@
-{
-  "name": "V2 IBA RU Alumni Directory",
-  "description": "Official Alumni Directory for the Institute of Business Administration (IBA), University of Rajshahi.",
-  "requestFramePermissions": [],
-  "majorCapabilities": [
-    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
-  ]
-}

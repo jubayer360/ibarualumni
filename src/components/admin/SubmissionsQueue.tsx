@@ -7,17 +7,12 @@ import { batchService } from '../../services/batch-service';
 import { getSupabase } from '../../lib/supabase';
 import { 
   CheckCircle2, 
-  XCircle, 
   Clock, 
-  AlertCircle, 
   Building2, 
   Edit3,
   RefreshCw,
-  Radio,
-  User,
   Mail,
   Phone,
-  Sparkles,
   Inbox
 } from 'lucide-react';
 import { ProfileSubmission } from '../../types/database.types';

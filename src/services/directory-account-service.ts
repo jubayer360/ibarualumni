@@ -158,57 +158,16 @@ class DirectoryAccountService {
     };
   }
 
-  private async syncSocialLinks(profileId: string, linkedinUrl?: string, facebookUrl?: string): Promise<void> {
+  private async syncSocialLinks(profileId: string, phone: string, linkedinUrl?: string, facebookUrl?: string): Promise<void> {
     const client = getSupabase();
     if (!client || !profileId) return;
-
-    try {
-      const { error } = await client.rpc('replace_submitted_social_links', {
-        p_profile_id: profileId,
-        p_linkedin: linkedinUrl || '',
-        p_facebook: facebookUrl || '',
-      });
-      if (!error) return;
-    } catch {
-      // Fall back if RPC is not deployed yet
-    }
-
-    try {
-      await client
-        .from('profile_social_links')
-        .delete()
-        .eq('profile_id', profileId)
-        .in('platform', ['linkedin', 'facebook']);
-
-      const links: Array<{ profile_id: string; platform: string; url: string; label: string; sort_order: number }> = [];
-      if (linkedinUrl?.trim()) {
-        let url = linkedinUrl.trim();
-        if (!url.startsWith('http://') && !url.startsWith('https://')) url = `https://${url}`;
-        links.push({
-          profile_id: profileId,
-          platform: 'linkedin',
-          url,
-          label: 'LinkedIn',
-          sort_order: 0,
-        });
-      }
-      if (facebookUrl?.trim()) {
-        let url = facebookUrl.trim();
-        if (!url.startsWith('http://') && !url.startsWith('https://')) url = `https://${url}`;
-        links.push({
-          profile_id: profileId,
-          platform: 'facebook',
-          url,
-          label: 'Facebook',
-          sort_order: 1,
-        });
-      }
-      if (links.length > 0) {
-        await client.from('profile_social_links').insert(links);
-      }
-    } catch (e) {
-      console.warn('Could not sync social links:', e);
-    }
+    const { error } = await client.rpc('replace_submitted_social_links', {
+      p_profile_id: profileId,
+      p_phone: phone,
+      p_linkedin: linkedinUrl || '',
+      p_facebook: facebookUrl || '',
+    });
+    if (error) console.warn('Could not save social links:', error.message);
   }
 
   public async register(studentId: string, input: ProfileInput): Promise<{ ok: true; session: StudentSession } | { ok: false; message: string }> {
@@ -233,7 +192,7 @@ class DirectoryAccountService {
     if (error || !row?.success) return { ok: false, message: messageFrom(error, row) };
     const session = asSession(row, input.phone, { linkedinUrl: input.linkedinUrl, facebookUrl: input.facebookUrl });
     if (session.profileId && (input.linkedinUrl || input.facebookUrl)) {
-      await this.syncSocialLinks(session.profileId, input.linkedinUrl, input.facebookUrl);
+      await this.syncSocialLinks(session.profileId, input.phone, input.linkedinUrl, input.facebookUrl);
     }
     if (input.photo && session.profileId) {
       const uploaded = await this.uploadProfilePhoto(session.profileId, input.phone, input.photo);
@@ -250,43 +209,11 @@ class DirectoryAccountService {
     const client = getSupabase();
     if (!client) return { ok: false, message: 'The directory database is not connected.' };
     const roll = studentId.replace(/\D/g, '');
-    let data: any = null;
-    let error: any = null;
-    if (roll) {
-      const res = await client.rpc('login_student_account', { p_student_id: roll, p_phone: phone });
-      data = res.data;
-      error = res.error;
-      if (!data?.success) {
-        const fallback = await client.rpc('login_alumni_account', { p_phone: phone });
-        if (fallback.data?.success) {
-          data = fallback.data;
-          error = fallback.error;
-        }
-      }
-    } else {
-      const res = await client.rpc('login_alumni_account', { p_phone: phone });
-      data = res.data;
-      error = res.error;
-    }
+    if (!roll) return { ok: false, message: 'Enter your student ID.' };
+    const { data, error } = await client.rpc('login_student_account', { p_student_id: roll, p_phone: phone });
     const row = (data || null) as Record<string, unknown> | null;
     if (error || !row?.success) return { ok: false, message: messageFrom(error, row) };
     const session = asSession(row, phone);
-    if (session.profileId) {
-      try {
-        const { data: socials } = await client
-          .from('profile_social_links')
-          .select('platform, url')
-          .eq('profile_id', session.profileId);
-        if (socials && Array.isArray(socials)) {
-          const li = socials.find((s: any) => s.platform === 'linkedin');
-          const fb = socials.find((s: any) => s.platform === 'facebook');
-          if (li) session.linkedinUrl = li.url;
-          if (fb) session.facebookUrl = fb.url;
-        }
-      } catch (e) {
-        console.warn('Could not load social links during login:', e);
-      }
-    }
     return { ok: true, session };
   }
 
@@ -312,7 +239,7 @@ class DirectoryAccountService {
     if (error || !row?.success) return { ok: false, message: messageFrom(error, row) };
     const session = asSession(row, phone, { linkedinUrl: input.linkedinUrl, facebookUrl: input.facebookUrl });
     if (session.profileId && (input.linkedinUrl || input.facebookUrl)) {
-      await this.syncSocialLinks(session.profileId, input.linkedinUrl, input.facebookUrl);
+      await this.syncSocialLinks(session.profileId, phone, input.linkedinUrl, input.facebookUrl);
     }
     if (input.photo && session.profileId) {
       const uploaded = await this.uploadProfilePhoto(session.profileId, phone, input.photo);
@@ -342,7 +269,7 @@ class DirectoryAccountService {
     const row = (data || null) as Record<string, unknown> | null;
     if (error || !row?.success) return { ok: false, message: messageFrom(error, row) };
     if (row?.profile_id && (input.linkedinUrl || input.facebookUrl)) {
-      await this.syncSocialLinks(String(row.profile_id), input.linkedinUrl, input.facebookUrl);
+      await this.syncSocialLinks(String(row.profile_id), input.phone, input.linkedinUrl, input.facebookUrl);
     }
     const session = asSession(row || {}, input.phone, { linkedinUrl: input.linkedinUrl, facebookUrl: input.facebookUrl });
     if (input.photo && session.profileId) {
@@ -355,10 +282,12 @@ class DirectoryAccountService {
   public async uploadProfilePhoto(profileId: string, phone: string, photo: Blob): Promise<string | null> {
     const client = getSupabase();
     if (!client || !profileId) return null;
-    const path = `${profileId}.jpg`;
+    // A fresh object per upload: the bucket does not allow overwriting another member's photo.
+    const path = `${profileId}/${crypto.randomUUID()}.jpg`;
     const upload = await client.storage.from(STORAGE_BUCKETS.PROFILE_PHOTOS).upload(path, photo, {
-      upsert: true,
+      upsert: false,
       contentType: 'image/jpeg',
+      cacheControl: '31536000',
     });
     if (upload.error) return null;
     const { data, error } = await client.rpc('set_profile_photo', {
