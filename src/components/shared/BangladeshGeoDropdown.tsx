@@ -143,7 +143,7 @@ export const BangladeshGeoDropdown: React.FC<BangladeshGeoDropdownProps> = ({
 
         <div>
           <label className="block text-[11px] font-medium text-slate-400 mb-1">
-            Jila {required && '*'}
+            District {required && '*'}
           </label>
           <div className="relative">
             <select
@@ -154,7 +154,7 @@ export const BangladeshGeoDropdown: React.FC<BangladeshGeoDropdownProps> = ({
               className="w-full appearance-none bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 pr-8 text-xs text-white focus:outline-none focus:border-blue-500/60 disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <option value="">
-                {selectedDivisionVal ? 'Select jila' : 'Choose division first'}
+                {selectedDivisionVal ? 'Select district' : 'Choose division first'}
               </option>
               {availableDistricts.map(dist => (
                 <option key={dist.value} value={dist.value}>
@@ -168,7 +168,7 @@ export const BangladeshGeoDropdown: React.FC<BangladeshGeoDropdownProps> = ({
 
         <div>
           <label className="block text-[11px] font-medium text-slate-400 mb-1">
-            Upozila {required && '*'}
+            Subdistrict {required && '*'}
           </label>
           <div className="relative">
             <select
@@ -179,7 +179,7 @@ export const BangladeshGeoDropdown: React.FC<BangladeshGeoDropdownProps> = ({
               className="w-full appearance-none bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 pr-8 text-xs text-white focus:outline-none focus:border-blue-500/60 disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <option value="">
-                {selectedDistrictVal ? 'Select upozila' : 'Choose jila first'}
+                {selectedDistrictVal ? 'Select subdistrict' : 'Choose district first'}
               </option>
               {availableUpazilas.map(upz => (
                 <option key={upz.value} value={upz.value}>

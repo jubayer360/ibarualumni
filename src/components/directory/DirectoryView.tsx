@@ -1,11 +1,12 @@
 import React, { useState, useMemo } from 'react';
 import { useLiveRecords } from '../../hooks/useLiveRecords';
-import { Search, Filter, Building2, Layers, MapPin, ExternalLink, X, Briefcase } from 'lucide-react';
+import { Search, Filter, Layers, MapPin, ExternalLink, X, Briefcase } from 'lucide-react';
 import { profileService, DirectoryFilterParams } from '../../services/profile-service';
 import { batchService } from '../../services/batch-service';
 import { sortByLabel } from '../../lib/sort-alpha';
 import { organizationService } from '../../services/organization-service';
 import { AlumniProfile } from '../../types/database.types';
+import { CompanyLogo } from '../shared/CompanyLogo';
 import { useFullDirectory } from '../../lib/directory-access';
 
 interface DirectoryViewProps {
@@ -135,7 +136,7 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
               onChange={(e) => setSelectedBatchId(e.target.value)}
               className="w-full bg-slate-900/80 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-blue-500/50"
             >
-              <option value="">All Batches (BBA 01–11)</option>
+              <option value="">All Batches</option>
               {sortByLabel(batches, (b) => b.name).map(b => (
                 <option key={b.id} value={b.id}>
                   {b.name}{b.graduation_year ? ` · ${b.graduation_year}` : ''}
@@ -286,14 +287,17 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
-                              if (p.current_organization_id) {
-                                const org = organizations.find(o => o.id === p.current_organization_id);
-                                if (org) onSelectCompany(org.slug);
-                              }
+                              const org = (p.current_organization_id ? organizations.find(o => o.id === p.current_organization_id) : undefined)
+                                || organizationService.findCanonicalOrganization(p.current_organization_name || '');
+                              if (org) onSelectCompany(org.slug);
                             }}
-                            className="font-medium text-slate-200 hover:text-emerald-400 transition-colors flex items-center gap-1.5"
+                            className="font-medium text-slate-200 hover:text-emerald-400 transition-colors flex items-center gap-2"
                           >
-                            <Building2 className="w-3.5 h-3.5 text-emerald-400/80 flex-shrink-0" />
+                            <CompanyLogo
+                              companyName={p.current_organization_name}
+                              logoUrl={p.current_organization_id ? organizations.find(o => o.id === p.current_organization_id)?.logo_url : undefined}
+                              size="xs"
+                            />
                             <span className="truncate max-w-[180px]">{p.current_organization_name}</span>
                           </button>
                         ) : (

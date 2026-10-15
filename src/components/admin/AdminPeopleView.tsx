@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pencil, Search, Trash2 } from 'lucide-react';
 import { adminProfileService, AdminProfileRow } from '../../services/admin-profile-service';
-import { supabaseDataService } from '../../services/supabase-data-service';
+import { publicBatchName } from '../../lib/batch-label';
 import { AdminProfileEditor } from './AdminProfileEditor';
 import { CompanyRequestsPanel } from './CompanyRequestsPanel';
-import { RosterStudentEditor } from './RosterStudentEditor';
+import { useConfirm } from '../shared/ConfirmDialog';
+import { profileService } from '../../services/profile-service';
 
 function statusLabel(person: AdminProfileRow): string {
   if (!person.signed_up) return 'Not signed up';
@@ -18,8 +19,8 @@ export const AdminPeopleView: React.FC = () => {
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editingRoster, setEditingRoster] = useState<AdminProfileRow | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [confirm, confirmDialog] = useConfirm();
 
   const load = () => {
     setLoading(true);
@@ -35,27 +36,38 @@ export const AdminPeopleView: React.FC = () => {
     const query = searchQuery.trim().toLowerCase();
     if (!query) return people;
     return people.filter((person) =>
-      [person.full_name, person.student_id, person.batch_name, person.phone, statusLabel(person)]
+      [person.full_name, person.student_id, publicBatchName(person.batch_name), person.phone, statusLabel(person)]
         .join(' ')
         .toLowerCase()
         .includes(query)
     );
   }, [people, searchQuery]);
 
-  const handleDeleteRoster = async (person: AdminProfileRow) => {
-    if (!person.student_id) return;
-    if (!window.confirm(`Delete student ID ${person.student_id} from the roster?`)) return;
+  const handleDeleteSignup = async (person: AdminProfileRow) => {
+    const displayName = person.full_name || person.student_id || 'this profile';
+    const confirmed = await confirm({
+      title: `Delete sign-up data for "${displayName}"?`,
+      message: 'This removes all details submitted during sign up and takes the profile off the directory. Their student ID stays on the roster and can sign up again.',
+      confirmLabel: 'Delete sign-up',
+    });
+    if (!confirmed) return;
     setError('');
     setMessage('');
     setBusyId(person.id);
-    const result = await supabaseDataService.deleteRegistryStudent(person.id);
-    setBusyId(null);
-    if (!result.ok) {
-      setError(result.error || 'Could not delete the student ID.');
-      return;
+    try {
+      const result = await adminProfileService.deleteProfileSignup(person.id);
+      if (!result.ok) {
+        setError(result.error || 'Could not delete sign-up status.');
+        return;
+      }
+      setMessage(`Deleted sign-up data for ${displayName}. Student ID remains on the roster.`);
+      void profileService.syncFromSupabase();
+      load();
+    } catch (err: unknown) {
+      setError((err as Error)?.message || 'Failed to delete sign-up data.');
+    } finally {
+      setBusyId(null);
     }
-    setMessage(`${person.student_id} deleted.`);
-    load();
   };
 
   return (
@@ -65,7 +77,7 @@ export const AdminPeopleView: React.FC = () => {
         <div>
           <h2 className="text-xl font-bold text-white tracking-tight">Alumni Governance & People</h2>
           <p className="text-xs text-slate-400 mt-0.5">
-            Roster student IDs appear here even before sign-up. Other details stay blank until they register ({people.length} records).
+            Signed up alumni accounts and profiles. Deleting here removes sign-up data while keeping the student ID on the roster. ({people.length} {people.length === 1 ? 'member' : 'members'})
           </p>
         </div>
         <div className="relative w-full sm:w-72">
@@ -99,50 +111,38 @@ export const AdminPeopleView: React.FC = () => {
             {!loading && filtered.length === 0 && (
               <tr>
                 <td colSpan={5} className="py-8 px-3 text-center text-slate-500">
-                  {searchQuery.trim() ? 'No people match that search.' : 'No people or student IDs yet.'}
+                  {searchQuery.trim() ? 'No people match that search.' : 'No signed-up alumni yet.'}
                 </td>
               </tr>
             )}
             {filtered.map((person) => (
               <tr key={person.id} className="hover:bg-slate-900/40">
-                <td className={`py-3 px-3 ${person.full_name ? 'font-semibold text-white' : 'text-slate-500'}`}>
+                <td className="py-3 px-3 font-semibold text-white">
                   {person.full_name || '—'}
                 </td>
-                <td className="py-3 px-3 text-slate-300">{person.student_id || '—'}</td>
-                <td className="py-3 px-3 text-slate-300">{person.batch_name || '—'}</td>
+                <td className="py-3 px-3 text-slate-300 font-mono">{person.student_id || '—'}</td>
+                <td className="py-3 px-3 text-slate-300">{publicBatchName(person.batch_name) || '—'}</td>
                 <td className="py-3 px-3 text-slate-400">{statusLabel(person)}</td>
                 <td className="py-3 px-3 text-right">
                   <div className="inline-flex items-center justify-end gap-1.5">
-                    {person.signed_up ? (
-                      <button
-                        type="button"
-                        onClick={() => setEditingId(person.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600/20 text-blue-200 border border-blue-500/30 cursor-pointer"
-                      >
-                        <Pencil className="w-3 h-3" />
-                        Edit
-                      </button>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => setEditingRoster(person)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600/20 text-blue-200 border border-blue-500/30 cursor-pointer"
-                        >
-                          <Pencil className="w-3 h-3" />
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busyId === person.id}
-                          onClick={() => void handleDeleteRoster(person)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-600/15 text-red-300 border border-red-500/30 cursor-pointer disabled:opacity-50"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                          Delete
-                        </button>
-                      </>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => setEditingId(person.id)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600/20 text-blue-200 border border-blue-500/30 cursor-pointer hover:bg-blue-600/30 transition-colors"
+                    >
+                      <Pencil className="w-3 h-3" />
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyId === person.id}
+                      onClick={() => void handleDeleteSignup(person)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-600/15 text-red-300 border border-red-500/30 cursor-pointer disabled:opacity-50 hover:bg-red-600/25 transition-colors"
+                      title="Delete sign-up data (preserves student ID on roster)"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      Delete
+                    </button>
                   </div>
                 </td>
               </tr>
@@ -161,20 +161,7 @@ export const AdminPeopleView: React.FC = () => {
           }}
         />
       )}
-
-      {editingRoster && (
-        <RosterStudentEditor
-          registryId={editingRoster.id}
-          studentId={editingRoster.student_id || ''}
-          batchId={editingRoster.batch_id}
-          onClose={() => setEditingRoster(null)}
-          onSaved={() => {
-            setEditingRoster(null);
-            setMessage('Student ID updated.');
-            load();
-          }}
-        />
-      )}
+      {confirmDialog}
     </div>
   );
 };

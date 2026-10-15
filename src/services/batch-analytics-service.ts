@@ -45,23 +45,32 @@ class BatchAnalyticsService {
       let orgId = r.profile.current_organization_id;
       let orgSlug = '';
 
-      if (currentEmp?.organization_id) {
-        const org = organizationService.getOrganizationById(currentEmp.organization_id);
-        if (org) {
-          orgName = org.name;
-          orgId = org.id;
-          orgSlug = org.slug;
-        }
-      } else if (orgId) {
-        const org = organizationService.getOrganizationById(orgId);
-        if (org) {
-          orgName = org.name;
-          orgSlug = org.slug;
+      const orgIdentifier = currentEmp?.company_id 
+        || currentEmp?.organization_id 
+        || orgId 
+        || currentEmp?.custom_company_name 
+        || orgName;
+
+      const org = orgIdentifier
+        ? (organizationService.getOrganizationById(orgIdentifier)
+           || organizationService.findCanonicalOrganization(orgIdentifier)
+           || organizationService.getOrganizationBySlug(orgIdentifier))
+        : undefined;
+
+      if (org) {
+        orgName = org.name;
+        orgId = org.id;
+        orgSlug = org.slug;
+      } else {
+        const raw = (currentEmp?.custom_company_name || orgName || currentEmp?.organization_id || '').trim();
+        if (!raw || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw)) {
+          orgName = 'Other Enterprise';
+          orgSlug = 'other-enterprise';
+        } else {
+          orgName = raw;
+          orgSlug = raw.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
         }
       }
-
-      if (!orgName) orgName = 'Other Enterprise';
-      if (!orgSlug) orgSlug = orgName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
       const key = orgId || orgName.toLowerCase();
       const existing = orgMap.get(key);

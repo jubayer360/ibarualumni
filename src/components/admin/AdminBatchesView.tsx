@@ -5,6 +5,7 @@ import { adminAuthService } from '../../services/admin-auth-service';
 import { CANONICAL_BBA_PROGRAM_ID } from '../../lib/uuid';
 import { parseStudentIdList } from '../../lib/student-id';
 import { Batch } from '../../types/database.types';
+import { useConfirm } from '../shared/ConfirmDialog';
 
 interface RosterStudent {
   id: string;
@@ -42,6 +43,7 @@ export const AdminBatchesView: React.FC = () => {
   const [studentIdDraft, setStudentIdDraft] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirm, confirmDialog] = useConfirm();
   const [saving, setSaving] = useState(false);
 
   const loadBatches = async () => {
@@ -110,7 +112,12 @@ export const AdminBatchesView: React.FC = () => {
   };
 
   const handleDeleteStudent = async (batchId: string, student: RosterStudent) => {
-    if (!window.confirm(`Delete student ${student.student_id} from this batch?`)) return;
+    const confirmed = await confirm({
+      title: `Delete student ${student.student_id}?`,
+      message: 'This removes the student ID from this batch roster.',
+      confirmLabel: 'Delete student',
+    });
+    if (!confirmed) return;
     setError(null);
     const result = await supabaseDataService.deleteRegistryStudent(student.id);
     if (!result.ok) {
@@ -330,6 +337,7 @@ export const AdminBatchesView: React.FC = () => {
           );
         })}
       </div>
+      {confirmDialog}
     </div>
   );
 };

@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { adminProfileService, CompanyRequest } from '../../services/admin-profile-service';
 import { AlertTriangle, Building2, Briefcase, ArrowRight, X } from 'lucide-react';
-import { getSupabase } from '../../lib/supabase';
 
 interface CustomRoleRequest {
   id: string;
@@ -17,7 +16,8 @@ export const CompanyRequestsPanel: React.FC<{
   onOpenProfile?: (profileId: string) => void;
 }> = ({ onGoToCompanies, onGoToRoles, onOpenProfile }) => {
   const [companyRequests, setCompanyRequests] = useState<CompanyRequest[]>([]);
-  const [roleRequests, setRoleRequests] = useState<CustomRoleRequest[]>([]);
+  // Custom job title requests are not tracked in the database yet.
+  const roleRequests: CustomRoleRequest[] = [];
   const [error, setError] = useState('');
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
 
@@ -26,51 +26,6 @@ export const CompanyRequestsPanel: React.FC<{
     adminProfileService.companyRequests()
       .then(setCompanyRequests)
       .catch((err: Error) => setError(err.message));
-
-    // Load custom (non-catalog) job titles from recent submissions
-    const client = getSupabase();
-    if (!client) return;
-    void client
-      .from('staging_submissions')
-      .select('id, profile_id, submission_data, submitted_at')
-      .eq('status', 'pending')
-      .order('submitted_at', { ascending: false })
-      .limit(50)
-      .then(({ data }) => {
-        if (!data) return;
-        const custom: CustomRoleRequest[] = [];
-        for (const row of data) {
-          try {
-            const parsed = typeof row.submission_data === 'string'
-              ? JSON.parse(row.submission_data)
-              : row.submission_data;
-            const roles: any[] = parsed?.roles || parsed?.employment_history || [];
-            for (const r of roles) {
-              if (r?.job_title && typeof r.job_title === 'string') {
-                custom.push({
-                  id: `${row.id}-${r.job_title}`,
-                  job_title: r.job_title,
-                  person_name: parsed?.full_name || parsed?.name || undefined,
-                  profile_id: row.profile_id || undefined,
-                  submitted_at: row.submitted_at || undefined,
-                });
-              }
-            }
-          } catch {
-            // ignore parse errors
-          }
-        }
-        // Deduplicate by job_title
-        const seen = new Set<string>();
-        setRoleRequests(
-          custom.filter((r) => {
-            const key = r.job_title.toLowerCase().trim();
-            if (seen.has(key)) return false;
-            seen.add(key);
-            return true;
-          }).slice(0, 5)
-        );
-      });
   }, []);
 
   const visibleCompany = companyRequests.filter((r) => !dismissed.has(`company-${r.id}`));

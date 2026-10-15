@@ -114,7 +114,7 @@ CREATE TABLE IF NOT EXISTS public.alumni_profiles (
     preferred_name TEXT,
     program_id UUID NOT NULL REFERENCES public.academic_programs(id) ON DELETE RESTRICT,
     batch_id UUID NOT NULL REFERENCES public.batches(id) ON DELETE RESTRICT,
-    student_id_registry_id UUID UNIQUE REFERENCES public.student_id_registry(id) ON DELETE SET NULL,
+    student_id_registry_id UUID NOT NULL UNIQUE REFERENCES public.student_id_registry(id) ON DELETE CASCADE,
     profile_photo_path TEXT,
     bio TEXT,
     division TEXT,
@@ -149,7 +149,7 @@ ALTER TABLE public.student_id_registry
 
 CREATE TABLE IF NOT EXISTS public.profile_accounts (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    profile_id UUID NOT NULL REFERENCES public.alumni_profiles(id) ON DELETE RESTRICT,
+    profile_id UUID NOT NULL REFERENCES public.alumni_profiles(id) ON DELETE CASCADE,
     auth_user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
     status TEXT NOT NULL CHECK (status IN ('active', 'revoked')),
     linked_by UUID REFERENCES auth.users(id),
@@ -496,7 +496,7 @@ CREATE TABLE IF NOT EXISTS public.profile_field_values (
 -- ------------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.submissions (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    profile_id UUID REFERENCES public.alumni_profiles(id) ON DELETE SET NULL,
+    profile_id UUID REFERENCES public.alumni_profiles(id) ON DELETE CASCADE,
     submission_type TEXT NOT NULL CHECK (submission_type IN ('new_profile', 'profile_update', 'employment_update', 'activity_update', 'education_update', 'reference_suggestion', 'other')),
     status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('draft', 'pending', 'in_review', 'approved', 'rejected', 'deleted', 'withdrawn')),
     submitted_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
@@ -516,7 +516,7 @@ CREATE TABLE IF NOT EXISTS public.submissions (
 
 CREATE TABLE IF NOT EXISTS public.submission_versions (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    submission_id UUID NOT NULL REFERENCES public.submissions(id) ON DELETE RESTRICT,
+    submission_id UUID NOT NULL REFERENCES public.submissions(id) ON DELETE CASCADE,
     version_number INTEGER NOT NULL,
     payload JSONB NOT NULL,
     validation_result JSONB NOT NULL DEFAULT '{}'::jsonb,
@@ -527,7 +527,7 @@ CREATE TABLE IF NOT EXISTS public.submission_versions (
 
 CREATE TABLE IF NOT EXISTS public.approval_events (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    submission_id UUID NOT NULL REFERENCES public.submissions(id) ON DELETE RESTRICT,
+    submission_id UUID NOT NULL REFERENCES public.submissions(id) ON DELETE CASCADE,
     submission_version_id UUID REFERENCES public.submission_versions(id) ON DELETE RESTRICT,
     action TEXT NOT NULL CHECK (action IN ('approved', 'rejected', 'deleted', 'returned_for_changes', 'reopened')),
     actor_user_id UUID NOT NULL REFERENCES auth.users(id),
@@ -564,13 +564,13 @@ CREATE TABLE IF NOT EXISTS public.reference_data_suggestions (
 -- ------------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.audit_logs (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    actor_user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+    actor_user_id UUID,
     actor_role TEXT,
     action TEXT NOT NULL,
     entity_type TEXT NOT NULL,
     entity_id UUID,
-    profile_id UUID REFERENCES public.alumni_profiles(id) ON DELETE SET NULL,
-    submission_id UUID REFERENCES public.submissions(id) ON DELETE SET NULL,
+    profile_id UUID,
+    submission_id UUID,
     before_data JSONB,
     after_data JSONB,
     source TEXT NOT NULL DEFAULT 'application',
@@ -846,7 +846,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS activities_identity_without_org
 
 CREATE TABLE IF NOT EXISTS public.profile_account_events (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    profile_id UUID NOT NULL REFERENCES public.alumni_profiles(id) ON DELETE RESTRICT,
+    profile_id UUID NOT NULL REFERENCES public.alumni_profiles(id) ON DELETE CASCADE,
     auth_user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
     event_type TEXT NOT NULL CHECK (event_type IN ('linked', 'revoked', 'relinked')),
     actor_user_id UUID REFERENCES auth.users(id) ON DELETE RESTRICT,
@@ -985,6 +985,7 @@ SET search_path = ''
 AS $fn$
 DECLARE
   compact TEXT;
+  sub TEXT;
 BEGIN
   IF raw_phone IS NULL OR btrim(raw_phone) = '' THEN
     RETURN NULL;
@@ -993,18 +994,31 @@ BEGIN
   compact := regexp_replace(btrim(raw_phone), '[[:space:]\-\(\)\.]', '', 'g');
 
   IF compact ~ '^\+8801[3-9][0-9]{8}$' THEN
-    RETURN '0' || substring(compact FROM 5);
+    compact := '0' || substring(compact FROM 5);
+  ELSIF compact ~ '^8801[3-9][0-9]{8}$' THEN
+    compact := '0' || substring(compact FROM 4);
+  ELSIF compact ~ '^01[3-9][0-9]{8}$' THEN
+    -- already starts with 01
+  ELSE
+    RETURN NULL;
   END IF;
 
-  IF compact ~ '^8801[3-9][0-9]{8}$' THEN
-    RETURN '0' || substring(compact FROM 4);
+  sub := substring(compact FROM 4);
+
+  -- Reject dummy, repetitive, or fake phone numbers:
+  -- 1) 5 or more consecutive identical digits anywhere in the 11 digits (e.g. 00000, 11111, 01700000000)
+  -- 2) Subscriber number starts with 00 (e.g. 01700...) - invalid in BD national numbering plan
+  -- 3) Common sequential or repetitive dummy patterns
+  -- 4) Repeated 2-digit patterns in the 8-digit subscriber part (e.g. 12121212, 01010101)
+  IF compact ~ '([0-9])\1{4,}'
+     OR sub ~ '^00'
+     OR sub IN ('12345678', '87654321', '01234567', '76543210', '12121212', '01010101', '12312312')
+     OR sub ~ '^([0-9]{2})\1{3}$'
+  THEN
+    RETURN NULL;
   END IF;
 
-  IF compact ~ '^01[3-9][0-9]{8}$' THEN
-    RETURN compact;
-  END IF;
-
-  RETURN NULL;
+  RETURN compact;
 END;
 $fn$;
 
@@ -2470,38 +2484,27 @@ BEGIN
 
   v_profile_id := v_reg.claimed_profile_id;
 
-  FOR v_link IN
-    SELECT * FROM public.profile_accounts
-    WHERE status = 'active'
-      AND (profile_id = v_reg.claimed_profile_id OR auth_user_id = v_reg.claimed_auth_user_id)
-    FOR UPDATE
-  LOOP
-    UPDATE public.profile_accounts
-    SET status = 'revoked', revoked_by = auth.uid(), revoked_at = now(), updated_at = now()
-    WHERE id = v_link.id;
-    INSERT INTO public.profile_account_events (profile_id, auth_user_id, event_type, actor_user_id, reason)
-    VALUES (v_link.profile_id, v_link.auth_user_id, 'revoked', auth.uid(), v_reason);
-  END LOOP;
-
-  IF v_profile_id IS NOT NULL THEN
-    UPDATE public.alumni_profiles
-    SET student_id_registry_id = NULL,
-        publication_status = 'pending_review',
-        published_by = NULL,
-        published_at = NULL,
-        updated_by = auth.uid(),
-        updated_at = now()
-    WHERE id = v_profile_id;
-  END IF;
-
+  -- Reset registry entry
   UPDATE public.student_id_registry
   SET claim_status = 'available',
       claimed_profile_id = NULL,
       claimed_auth_user_id = NULL,
       claimed_at = NULL,
+      seed_phone = NULL,
+      normalized_phone = NULL,
       updated_by = auth.uid(),
       updated_at = now()
   WHERE id = v_reg.id;
+
+  -- Clean up sign-up profile data
+  IF v_profile_id IS NOT NULL THEN
+    DELETE FROM public.approval_events WHERE submission_id IN (SELECT id FROM public.submissions WHERE profile_id = v_profile_id);
+    DELETE FROM public.submission_versions WHERE submission_id IN (SELECT id FROM public.submissions WHERE profile_id = v_profile_id);
+    DELETE FROM public.submissions WHERE profile_id = v_profile_id;
+    DELETE FROM public.profile_account_events WHERE profile_id = v_profile_id;
+    DELETE FROM public.profile_accounts WHERE profile_id = v_profile_id;
+    DELETE FROM public.alumni_profiles WHERE id = v_profile_id;
+  END IF;
 
   INSERT INTO public.student_id_claim_events (
     student_id_registry_id, event_type, actor_user_id, related_profile_id, related_auth_user_id, reason, metadata
@@ -2519,7 +2522,7 @@ BEGIN
   PERFORM public.write_audit_log(
     'CLAIM_REVOKED_AND_RESET', 'student_id_registry', v_reg.id, v_profile_id, NULL,
     jsonb_build_object('claim_status', 'claimed', 'claimed_auth_user_id', v_reg.claimed_auth_user_id, 'claimed_profile_id', v_profile_id),
-    jsonb_build_object('claim_status', 'available', 'reason', v_reason, 'profile_retained', v_profile_id)
+    jsonb_build_object('claim_status', 'available', 'reason', v_reason, 'profile_removed', v_profile_id)
   );
 
   RETURN jsonb_build_object('success', true, 'student_id', v_reg.student_id, 'profile_id', v_profile_id);
@@ -2647,21 +2650,42 @@ BEGIN
 
     SELECT * INTO v_existing FROM public.student_id_registry WHERE student_id = v_student_id;
     IF FOUND THEN
-      v_duplicates := v_duplicates || jsonb_build_array(jsonb_build_object(
-        'row', v_index,
-        'student_id', v_student_id,
-        'type', CASE
-          WHEN v_email IS NOT NULL AND nullif(lower(coalesce(v_existing.seed_email, '')), '') IS NOT NULL
-               AND lower(coalesce(v_existing.seed_email, '')) <> v_email THEN 'conflicting_contact'
-          WHEN v_name IS NOT NULL AND lower(coalesce(v_existing.official_name, '')) <> lower(v_name) THEN 'name_discrepancy'
-          ELSE 'exact_duplicate'
-        END
-      ));
-      CONTINUE;
+      IF nullif(btrim(coalesce(v_existing.official_name, '')), '') IS NOT NULL THEN
+        -- Both student ID and name already exist in DB
+        v_duplicates := v_duplicates || jsonb_build_array(jsonb_build_object(
+          'row', v_index,
+          'student_id', v_student_id,
+          'name', v_existing.official_name,
+          'type', 'duplicate_both_exist',
+          'message', 'Both student ID and name already exist in registry.'
+        ));
+        CONTINUE;
+      ELSIF v_name IS NOT NULL AND btrim(v_name) <> '' THEN
+        -- Student ID exists with no name; take name only!
+        v_valid := v_valid || jsonb_build_array(jsonb_build_object(
+          'action', 'update_name_only',
+          'student_id', v_student_id,
+          'official_name', v_name,
+          'batch_id', v_existing.batch_id,
+          'program_id', v_existing.program_id,
+          'registry_id', v_existing.id
+        ));
+        CONTINUE;
+      ELSE
+        -- Student ID is already in DB without a name, but input also has no name
+        v_duplicates := v_duplicates || jsonb_build_array(jsonb_build_object(
+          'row', v_index,
+          'student_id', v_student_id,
+          'type', 'exact_duplicate',
+          'message', 'Student ID already exists on the roster.'
+        ));
+        CONTINUE;
+      END IF;
     END IF;
 
     SELECT program_id INTO v_program_id FROM public.batches WHERE id = v_batch_id;
     v_valid := v_valid || jsonb_build_array(jsonb_build_object(
+      'action', 'insert',
       'student_id', v_student_id,
       'official_name', v_name,
       'seed_email', v_email,
@@ -2710,6 +2734,7 @@ DECLARE
   v_imp public.student_id_imports%ROWTYPE;
   v_row JSONB;
   v_inserted INTEGER := 0;
+  v_names_taken INTEGER := 0;
   v_duplicates JSONB := '[]'::jsonb;
   v_summary JSONB;
 BEGIN
@@ -2736,6 +2761,17 @@ BEGIN
 
   FOR v_row IN SELECT * FROM jsonb_array_elements(coalesce(v_imp.preview_payload->'rows', '[]'::jsonb))
   LOOP
+    IF coalesce(v_row->>'action', '') = 'update_name_only' THEN
+      UPDATE public.student_id_registry
+      SET official_name = nullif(btrim(v_row->>'official_name'), ''),
+          updated_by = auth.uid(),
+          updated_at = now()
+      WHERE student_id = v_row->>'student_id'
+        AND (official_name IS NULL OR btrim(official_name) = '');
+      v_names_taken := v_names_taken + 1;
+      CONTINUE;
+    END IF;
+
     IF EXISTS (SELECT 1 FROM public.student_id_registry WHERE student_id = v_row->>'student_id') THEN
       v_duplicates := v_duplicates || jsonb_build_array(jsonb_build_object('student_id', v_row->>'student_id', 'type', 'exact_duplicate'));
       CONTINUE;
@@ -2771,6 +2807,7 @@ BEGIN
     'success', true,
     'import_id', v_imp.id,
     'inserted', v_inserted,
+    'names_taken', v_names_taken,
     'duplicates', v_duplicates,
     'idempotent', false
   );
@@ -4306,7 +4343,8 @@ GRANT EXECUTE ON FUNCTION public.delete_registry_student(UUID) TO authenticated;
 CREATE OR REPLACE FUNCTION public.update_registry_student(
   p_id UUID,
   p_student_id TEXT,
-  p_batch_id UUID
+  p_batch_id UUID,
+  p_official_name TEXT DEFAULT NULL
 )
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -4355,27 +4393,29 @@ BEGIN
   SET student_id = v_student_id,
       batch_id = v_batch.id,
       program_id = v_batch.program_id,
+      official_name = nullif(btrim(coalesce(p_official_name, '')), ''),
       updated_by = auth.uid(),
       updated_at = now()
   WHERE id = p_id;
 
   PERFORM public.write_audit_log(
     'STUDENT_EDITED', 'student_id_registry', p_id, NULL, NULL,
-    jsonb_build_object('student_id', v_row.student_id, 'batch_id', v_row.batch_id),
-    jsonb_build_object('student_id', v_student_id, 'batch_id', v_batch.id)
+    jsonb_build_object('student_id', v_row.student_id, 'batch_id', v_row.batch_id, 'official_name', v_row.official_name),
+    jsonb_build_object('student_id', v_student_id, 'batch_id', v_batch.id, 'official_name', p_official_name)
   );
 
   RETURN jsonb_build_object(
     'success', true,
     'id', p_id,
     'student_id', v_student_id,
-    'batch_id', v_batch.id
+    'batch_id', v_batch.id,
+    'official_name', p_official_name
   );
 END;
 $fn$;
 
-REVOKE ALL ON FUNCTION public.update_registry_student(UUID, TEXT, UUID) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.update_registry_student(UUID, TEXT, UUID) TO authenticated;
+REVOKE ALL ON FUNCTION public.update_registry_student(UUID, TEXT, UUID, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.update_registry_student(UUID, TEXT, UUID, TEXT) TO authenticated;
 
 NOTIFY pgrst, 'reload schema';
 -- The Activities tab reads audit_logs.
@@ -4689,6 +4729,8 @@ DECLARE
   v_start DATE;
   v_end DATE;
   v_current BOOLEAN;
+  v_comp_id UUID;
+  v_role_id UUID;
 BEGIN
   DELETE FROM public.employment_records WHERE profile_id = p_profile_id;
   IF p_employment IS NULL OR jsonb_typeof(p_employment) <> 'array' THEN
@@ -4718,13 +4760,39 @@ BEGIN
       v_end := (v_item->>'end_year' || '-01-01')::date;
     END IF;
 
+    -- Look up canonical company by id, or by name / normalized_name / slug
+    v_comp_id := public.safe_uuid(v_item->>'company_id');
+    IF v_comp_id IS NULL OR NOT EXISTS (SELECT 1 FROM public.companies WHERE id = v_comp_id AND is_active) THEN
+      SELECT id INTO v_comp_id FROM public.companies
+      WHERE is_active AND (
+        normalized_name = public.normalize_entity_name(v_item->>'organization_name')
+        OR lower(btrim(name)) = lower(btrim(v_item->>'organization_name'))
+        OR slug = lower(btrim(v_item->>'organization_name'))
+      )
+      LIMIT 1;
+    END IF;
+
+    -- Look up canonical job role by id, or by name / normalized_name / slug
+    v_role_id := public.safe_uuid(v_item->>'job_role_id');
+    IF v_role_id IS NULL OR NOT EXISTS (SELECT 1 FROM public.job_roles WHERE id = v_role_id AND is_active) THEN
+      SELECT id INTO v_role_id FROM public.job_roles
+      WHERE is_active AND (
+        normalized_name = public.normalize_entity_name(v_item->>'job_title')
+        OR lower(btrim(name)) = lower(btrim(v_item->>'job_title'))
+        OR slug = lower(btrim(v_item->>'job_title'))
+      )
+      LIMIT 1;
+    END IF;
+
     INSERT INTO public.employment_records (
-      profile_id, employment_type_id, custom_company_name, custom_job_title,
+      profile_id, company_id, job_role_id, employment_type_id, custom_company_name, custom_job_title,
       start_date, end_date, is_current, canonical_exception, exception_reason, sort_order
     ) VALUES (
-      p_profile_id, v_type_id, btrim(v_item->>'organization_name'), btrim(v_item->>'job_title'),
+      p_profile_id, v_comp_id, v_role_id, v_type_id, btrim(v_item->>'organization_name'), btrim(v_item->>'job_title'),
       v_start, CASE WHEN v_current THEN NULL ELSE v_end END, v_current,
-      true, 'Submitted by the person. Company and title are not catalogued yet.', v_index
+      (v_comp_id IS NULL OR v_role_id IS NULL),
+      CASE WHEN (v_comp_id IS NULL OR v_role_id IS NULL) THEN 'Submitted by the person. Company and/or title are not catalogued yet.' ELSE NULL END,
+      v_index
     );
     v_index := v_index + 1;
   END LOOP;
@@ -5698,30 +5766,11 @@ BEGIN
         ) AS row_data,
         p.updated_at AS sort_at
       FROM public.alumni_profiles p
+      INNER JOIN public.student_id_registry r ON r.id = p.student_id_registry_id
       LEFT JOIN public.batches b ON b.id = p.batch_id
-      LEFT JOIN public.student_id_registry r ON r.id = p.student_id_registry_id
       WHERE p.profile_state = 'active'
-
-      UNION ALL
-
-      SELECT
-        jsonb_build_object(
-          'id', r.id,
-          'full_name', coalesce(r.official_name, ''),
-          'phone', NULL,
-          'batch_id', r.batch_id,
-          'batch_name', b.display_name,
-          'publication_status', 'not_signed_up',
-          'student_id', r.student_id,
-          'updated_at', r.updated_at,
-          'signed_up', false
-        ) AS row_data,
-        r.updated_at AS sort_at
-      FROM public.student_id_registry r
-      LEFT JOIN public.batches b ON b.id = r.batch_id
-      WHERE r.enabled
-        AND r.claim_status = 'available'
-        AND r.claimed_profile_id IS NULL
+        AND r.student_id IS NOT NULL
+        AND r.student_id <> ''
     ) listed
   ), '[]'::jsonb);
 END;
@@ -5819,16 +5868,98 @@ BEGIN
 END;
 $fn$;
 
+CREATE OR REPLACE FUNCTION public.admin_delete_profile_signup(p_profile_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_profile public.alumni_profiles%ROWTYPE;
+  v_reg_id UUID;
+  v_student_id TEXT;
+  v_official_name TEXT;
+BEGIN
+  IF NOT public.is_admin_or_super() THEN
+    RAISE EXCEPTION 'Only an Admin can delete sign-up status';
+  END IF;
+
+  SELECT * INTO v_profile FROM public.alumni_profiles WHERE id = p_profile_id;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Profile not found');
+  END IF;
+
+  v_reg_id := v_profile.student_id_registry_id;
+  IF v_reg_id IS NULL THEN
+    SELECT id INTO v_reg_id FROM public.student_id_registry WHERE claimed_profile_id = p_profile_id LIMIT 1;
+  END IF;
+
+  -- Reset the student_id_registry entry (keeping student_id and official_name intact!)
+  IF v_reg_id IS NOT NULL THEN
+    UPDATE public.student_id_registry
+    SET claimed_profile_id = NULL,
+        claimed_auth_user_id = NULL,
+        claim_status = 'available',
+        claimed_at = NULL,
+        seed_phone = NULL,
+        normalized_phone = NULL,
+        updated_at = now()
+    WHERE id = v_reg_id
+    RETURNING student_id, official_name INTO v_student_id, v_official_name;
+  END IF;
+
+  -- Also reset any other registry entries pointing to this profile just in case
+  UPDATE public.student_id_registry
+  SET claimed_profile_id = NULL,
+      claimed_auth_user_id = NULL,
+      claim_status = 'available',
+      claimed_at = NULL,
+      seed_phone = NULL,
+      normalized_phone = NULL,
+      updated_at = now()
+  WHERE claimed_profile_id = p_profile_id;
+
+  -- Delete related tables
+  DELETE FROM public.approval_events WHERE submission_id IN (SELECT id FROM public.submissions WHERE profile_id = p_profile_id);
+  DELETE FROM public.submission_versions WHERE submission_id IN (SELECT id FROM public.submissions WHERE profile_id = p_profile_id);
+  DELETE FROM public.submissions WHERE profile_id = p_profile_id;
+  DELETE FROM public.profile_account_events WHERE profile_id = p_profile_id;
+  DELETE FROM public.profile_accounts WHERE profile_id = p_profile_id;
+
+  -- Delete the alumni profile (cascading into social_links, employment, achievements, etc.)
+  DELETE FROM public.alumni_profiles WHERE id = p_profile_id;
+
+  PERFORM public.write_audit_log(
+    'PROFILE_SIGNUP_DELETED', 'alumni_profiles', p_profile_id, NULL, NULL,
+    NULL, jsonb_build_object(
+      'profile_id', p_profile_id,
+      'student_id', v_student_id,
+      'official_name', v_official_name,
+      'full_name', v_profile.full_name
+    )
+  );
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'profile_id', p_profile_id,
+    'student_id', v_student_id,
+    'official_name', v_official_name
+  );
+END;
+$fn$;
+
 REVOKE ALL ON FUNCTION public.notify_unknown_company() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.admin_company_requests() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.admin_list_profiles() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.admin_profile_payload(UUID) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.admin_save_profile(UUID, TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.admin_delete_profile_signup(UUID) FROM PUBLIC, anon;
 
 GRANT EXECUTE ON FUNCTION public.admin_company_requests() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_list_profiles() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_profile_payload(UUID) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_save_profile(UUID, TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_delete_profile_signup(UUID) TO authenticated;
 
 NOTIFY pgrst, 'reload schema';
 
@@ -6486,6 +6617,8 @@ DECLARE
   v_batch public.batches%ROWTYPE;
   v_profile_id UUID;
   v_slug TEXT;
+  v_student_id TEXT := nullif(regexp_replace(coalesce(p_student_id, ''), '\D', '', 'g'), '');
+  v_reg public.student_id_registry%ROWTYPE;
 BEGIN
   IF char_length(v_name) < 2 THEN
     RAISE EXCEPTION 'Full name is required';
@@ -6494,10 +6627,22 @@ BEGIN
   IF v_phone IS NULL THEN
     RAISE EXCEPTION 'Enter a Bangladesh mobile number as 01XXXXXXXXX';
   END IF;
+  IF v_student_id IS NULL THEN
+    RAISE EXCEPTION 'Student ID is required to sign up';
+  END IF;
+
+  SELECT * INTO v_reg FROM public.student_id_registry WHERE student_id = v_student_id FOR UPDATE;
+  IF NOT FOUND OR v_reg.enabled IS NOT TRUE OR v_reg.claim_status = 'disabled' THEN
+    RAISE EXCEPTION 'This student ID is not on the roster';
+  END IF;
+  IF v_reg.claimed_profile_id IS NOT NULL THEN
+    RAISE EXCEPTION 'This student ID already has an account';
+  END IF;
+
   IF v_year IS NOT NULL AND (v_year < 1990 OR v_year > 2100) THEN
     RAISE EXCEPTION 'Graduation year is not valid';
   END IF;
-  SELECT * INTO v_batch FROM public.batches WHERE id = p_batch_id AND is_active;
+  SELECT * INTO v_batch FROM public.batches WHERE id = coalesce(p_batch_id, v_reg.batch_id) AND is_active;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Choose a batch';
   END IF;
@@ -6507,21 +6652,30 @@ BEGIN
   v_slug := v_slug || '-' || substr(md5(v_phone || clock_timestamp()::text), 1, 8);
 
   INSERT INTO public.alumni_profiles (
-    public_slug, full_name, preferred_name, program_id, batch_id,
+    public_slug, full_name, preferred_name, program_id, batch_id, student_id_registry_id,
     headline, bio, contact_email, phone_local, graduation_year, division, district, upazila,
     academic_status, career_status, profile_state, publication_status, verification_status, source_type
   ) VALUES (
-    v_slug, v_name, v_name, v_batch.program_id, v_batch.id,
+    v_slug, v_name, v_name, v_batch.program_id, v_batch.id, v_reg.id,
     nullif(btrim(coalesce(p_headline, '')), ''), nullif(btrim(coalesce(p_bio, '')), ''),
     nullif(lower(btrim(coalesce(p_email, ''))), ''), v_phone, v_year,
     nullif(btrim(coalesce(p_division, '')), ''),
     nullif(btrim(coalesce(p_district, '')), ''),
     nullif(btrim(coalesce(p_upazila, '')), ''),
-    NULL, NULL, 'active', 'pending_review', 'unverified', 'alumni_self_submission'
+    NULL, NULL, 'active', 'pending_review', 'student_id_verified', 'alumni_self_submission'
   )
   RETURNING id INTO v_profile_id;
 
-  PERFORM public.attach_optional_student_id(v_profile_id, p_student_id, v_phone);
+  UPDATE public.student_id_registry
+  SET claim_status = 'claimed',
+      claimed_profile_id = v_profile_id,
+      claimed_at = coalesce(claimed_at, now()),
+      normalized_phone = coalesce(normalized_phone, v_phone),
+      seed_phone = coalesce(seed_phone, v_phone),
+      batch_id = v_batch.id,
+      updated_at = now()
+  WHERE id = v_reg.id;
+
   PERFORM public.replace_submitted_roles(v_profile_id, p_employment);
   PERFORM public.replace_submitted_achievements(v_profile_id, p_achievements);
 
@@ -6632,5 +6786,538 @@ REVOKE ALL ON FUNCTION public.save_student_profile(TEXT, TEXT, TEXT, UUID, INTEG
 GRANT EXECUTE ON FUNCTION public.set_profile_photo(UUID, TEXT, TEXT) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.submit_alumni_profile(TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB, TEXT, TEXT, TEXT, TEXT) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.save_student_profile(TEXT, TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB, TEXT, TEXT, TEXT) TO anon, authenticated;
+
+-- Admin Live Submissions & Realtime Publication
+CREATE OR REPLACE FUNCTION public.admin_list_submissions()
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+BEGIN
+  IF NOT public.is_admin_or_super() THEN
+    RAISE EXCEPTION 'Only an Admin can read submissions';
+  END IF;
+
+  RETURN coalesce((
+    SELECT jsonb_agg(jsonb_build_object(
+      'id', s.id,
+      'profile_id', s.profile_id,
+      'submission_type', s.submission_type,
+      'status', s.status,
+      'source_type', s.source_type,
+      'submitter_name', coalesce(p.full_name, s.summary, v.payload->>'submitter_name', 'Unnamed'),
+      'submitter_email', coalesce(p.contact_email, v.payload->>'submitter_email', ''),
+      'submitter_phone', coalesce(p.phone_local, s.normalized_phone, v.payload->>'submitter_phone', ''),
+      'normalized_phone', coalesce(s.normalized_phone, p.phone_local, v.payload->>'normalized_phone', ''),
+      'student_id', coalesce(reg.student_id, v.payload->>'student_id', ''),
+      'batch_id', coalesce(p.batch_id, (v.payload->>'batch_id')::uuid, null),
+      'batch_name', coalesce(b.display_name, v.payload->>'batch_name', ''),
+      'batch_code', coalesce('BB' || lpad(b.batch_number::text, 2, '0'), v.payload->>'batch_code', b.display_name, ''),
+      'reviewer_notes', s.review_note,
+      'submitted_at', coalesce(s.submitted_at, s.created_at),
+      'created_at', s.created_at,
+      'current_version', s.current_version,
+      'submission_data', jsonb_build_object(
+        'headline', coalesce(p.headline, v.payload#>>'{submission_data,headline}'),
+        'bio', coalesce(p.bio, v.payload#>>'{submission_data,bio}'),
+        'current_company', coalesce(
+          (SELECT r.custom_company_name FROM public.employment_records r WHERE r.profile_id = p.id AND r.is_current LIMIT 1),
+          (SELECT r.custom_company_name FROM public.employment_records r WHERE r.profile_id = p.id ORDER BY r.sort_order LIMIT 1),
+          v.payload#>>'{submission_data,current_company}',
+          ''
+        ),
+        'current_company_id', coalesce(s.current_company_id, (v.payload#>>'{submission_data,current_company_id}')::uuid, null),
+        'current_role', coalesce(
+          (SELECT r.custom_job_title FROM public.employment_records r WHERE r.profile_id = p.id AND r.is_current LIMIT 1),
+          (SELECT r.custom_job_title FROM public.employment_records r WHERE r.profile_id = p.id ORDER BY r.sort_order LIMIT 1),
+          v.payload#>>'{submission_data,current_role}',
+          ''
+        ),
+        'city', coalesce(p.district, v.payload#>>'{submission_data,city}', 'Dhaka'),
+        'district', coalesce(p.district, v.payload#>>'{submission_data,district}'),
+        'division', coalesce(p.division, v.payload#>>'{submission_data,division}'),
+        'upazila', coalesce(p.upazila, v.payload#>>'{submission_data,upazila}'),
+        'employment', coalesce(
+          (
+            SELECT jsonb_agg(jsonb_build_object(
+              'organization_name', r.custom_company_name,
+              'job_title', r.custom_job_title,
+              'employment_type', replace(coalesce(t.slug, 'full-time'), '-', '_'),
+              'start_year', to_char(r.start_date, 'YYYY'),
+              'end_year', to_char(r.end_date, 'YYYY'),
+              'is_current', r.is_current
+            ) ORDER BY r.sort_order)
+            FROM public.employment_records r
+            LEFT JOIN public.employment_types t ON t.id = r.employment_type_id
+            WHERE r.profile_id = p.id
+          ),
+          v.payload#>'{submission_data,employment}',
+          '[]'::jsonb
+        )
+      )
+    ) ORDER BY coalesce(s.submitted_at, s.created_at) DESC)
+    FROM public.submissions s
+    LEFT JOIN public.alumni_profiles p ON p.id = s.profile_id
+    LEFT JOIN public.batches b ON b.id = p.batch_id
+    LEFT JOIN public.student_id_registry reg ON reg.id = p.student_id_registry_id
+    LEFT JOIN LATERAL (
+      SELECT payload FROM public.submission_versions sv
+      WHERE sv.submission_id = s.id
+      ORDER BY sv.version_number DESC
+      LIMIT 1
+    ) v ON true
+  ), '[]'::jsonb);
+END;
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.admin_delete_submission(
+  p_submission_id UUID,
+  p_reason TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_sub public.submissions%ROWTYPE;
+BEGIN
+  IF NOT public.is_admin_or_super() THEN
+    RAISE EXCEPTION 'Only an Admin can delete a submission';
+  END IF;
+
+  SELECT * INTO v_sub FROM public.submissions WHERE id = p_submission_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Submission not found';
+  END IF;
+
+  -- Delete approval events and versions
+  DELETE FROM public.approval_events WHERE submission_id = p_submission_id;
+  DELETE FROM public.submission_versions WHERE submission_id = p_submission_id;
+  DELETE FROM public.submissions WHERE id = p_submission_id;
+
+  PERFORM public.write_audit_log(
+    'SUBMISSION_DELETED', 'submissions', p_submission_id, v_sub.profile_id, p_submission_id,
+    jsonb_build_object('status', v_sub.status),
+    jsonb_build_object('status', 'deleted', 'reason', coalesce(p_reason, 'Deleted by admin'))
+  );
+
+  RETURN jsonb_build_object('success', true);
+END;
+$fn$;
+
+REVOKE ALL ON FUNCTION public.admin_list_submissions() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.admin_delete_submission(UUID, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_list_submissions() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_delete_submission(UUID, TEXT) TO authenticated;
+
+-- Add submissions table to Realtime publication
+DO $rt$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_publication_tables
+      WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'submissions'
+    ) THEN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.submissions;
+    END IF;
+  END IF;
+EXCEPTION WHEN insufficient_privilege OR undefined_object OR undefined_table THEN
+  NULL;
+END;
+$rt$;
+
+ALTER TABLE public.submissions REPLICA IDENTITY FULL;
+
+NOTIFY pgrst, 'reload schema';
+
+-- Migration 027: Keep the student ID roster consistent with alumni profiles,
+-- and remove database objects the app no longer uses.
+--
+-- Background
+-- * Approving a submission used to run twice: once in the database and once in
+--   an in-browser copy that invented a second profile (id "prof-sub-...") and
+--   cached it in localStorage. That produced duplicate names in the directory.
+--   The browser copy is removed in the app. The database itself only ever had one
+--   profile per student ID (alumni_profiles_student_id_registry_id_key).
+-- * The roster row and the profile point at each other. If a profile was ever
+--   removed outside admin_delete_profile_signup / reset_student_id_claim, the
+--   fk_claimed_profile ON DELETE SET NULL action left the roster row "claimed"
+--   with no profile. This migration resets the roster row whenever a profile is
+--   deleted, and adds a constraint so the two states cannot drift again.
+
+-- ---------------------------------------------------------------------------
+-- 1. Roster <-> profile consistency
+-- ---------------------------------------------------------------------------
+
+-- Repair any drift before adding the constraint.
+UPDATE public.student_id_registry r
+SET claim_status = 'available',
+    claimed_profile_id = NULL,
+    claimed_auth_user_id = NULL,
+    claimed_at = NULL,
+    updated_at = now()
+WHERE r.claim_status = 'claimed'
+  AND (
+    r.claimed_profile_id IS NULL
+    OR NOT EXISTS (SELECT 1 FROM public.alumni_profiles p WHERE p.id = r.claimed_profile_id)
+  );
+
+UPDATE public.student_id_registry r
+SET claim_status = 'claimed',
+    updated_at = now()
+WHERE r.claimed_profile_id IS NOT NULL
+  AND r.claim_status = 'available';
+
+CREATE OR REPLACE FUNCTION public.release_roster_claim_on_profile_delete()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+BEGIN
+  UPDATE public.student_id_registry
+  SET claim_status = 'available',
+      claimed_profile_id = NULL,
+      claimed_auth_user_id = NULL,
+      claimed_at = NULL,
+      normalized_phone = NULL,
+      updated_at = now()
+  WHERE claimed_profile_id = OLD.id;
+  RETURN OLD;
+END;
+$fn$;
+
+REVOKE ALL ON FUNCTION public.release_roster_claim_on_profile_delete() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS release_roster_claim_on_profile_delete ON public.alumni_profiles;
+CREATE TRIGGER release_roster_claim_on_profile_delete
+  BEFORE DELETE ON public.alumni_profiles
+  FOR EACH ROW EXECUTE FUNCTION public.release_roster_claim_on_profile_delete();
+
+ALTER TABLE public.student_id_registry
+  DROP CONSTRAINT IF EXISTS student_id_registry_claim_matches_profile;
+ALTER TABLE public.student_id_registry
+  ADD CONSTRAINT student_id_registry_claim_matches_profile
+  CHECK ((claim_status = 'claimed') = (claimed_profile_id IS NOT NULL));
+
+-- ---------------------------------------------------------------------------
+-- 2. Functions the app no longer calls
+--    (legacy approval path, retired import path, and unused admin tools).
+--    RESTRICT is the default, so this aborts if anything still depends on them.
+-- ---------------------------------------------------------------------------
+
+DROP FUNCTION IF EXISTS public.save_and_approve_submission(uuid, jsonb);
+DROP FUNCTION IF EXISTS public.delete_pending_submission(uuid, text, integer);
+DROP FUNCTION IF EXISTS public.review_submission_decision(uuid, text, text, integer);
+DROP FUNCTION IF EXISTS public.apply_submission_snapshot(uuid, jsonb, uuid, uuid);
+DROP FUNCTION IF EXISTS public.safe_date(text);
+DROP FUNCTION IF EXISTS public.safe_int(text);
+DROP FUNCTION IF EXISTS public.manage_canonical_catalog(text, text, jsonb);
+DROP FUNCTION IF EXISTS public.cancel_student_id_import(uuid);
+DROP FUNCTION IF EXISTS public.import_student_ids(text, jsonb);
+DROP FUNCTION IF EXISTS public.assign_user_role(uuid, text, text);
+DROP FUNCTION IF EXISTS public.upsert_job_role(text, text, uuid, boolean);
+DROP FUNCTION IF EXISTS public.resolve_reference_suggestion(uuid, uuid, text);
+DROP FUNCTION IF EXISTS public.relink_profile_account(uuid, uuid, text);
+DROP FUNCTION IF EXISTS public.upsert_custom_field(jsonb);
+DROP FUNCTION IF EXISTS public.admin_read_profile(uuid);
+DROP FUNCTION IF EXISTS public.read_own_profile();
+
+-- The 3-argument overload shadows the 4-argument version (p_official_name has a
+-- default), which makes 3-argument calls ambiguous.
+DROP FUNCTION IF EXISTS public.update_registry_student(uuid, text, uuid);
+
+-- ---------------------------------------------------------------------------
+-- 3. Views the app never reads
+-- ---------------------------------------------------------------------------
+
+DROP VIEW IF EXISTS public.directory_shared_contacts;
+DROP VIEW IF EXISTS public.directory_profiles;
+
+-- ---------------------------------------------------------------------------
+-- 4. Empty tables for features that were never built
+--    (skills, certifications, custom fields, institution catalog, job functions,
+--    role change log, site settings). Abort if any of them holds data.
+-- ---------------------------------------------------------------------------
+
+DO $guard$
+DECLARE
+  v_table TEXT;
+  v_rows BIGINT;
+BEGIN
+  FOREACH v_table IN ARRAY ARRAY[
+    'alumni_skills', 'skills', 'alumni_certifications', 'certifications',
+    'profile_field_values', 'custom_field_options', 'custom_field_definitions',
+    'institutions', 'job_functions', 'role_change_logs'
+  ] LOOP
+    IF to_regclass('public.' || v_table) IS NOT NULL THEN
+      EXECUTE format('SELECT count(*) FROM public.%I', v_table) INTO v_rows;
+      IF v_rows > 0 THEN
+        RAISE EXCEPTION 'Refusing to drop public.% because it has % rows', v_table, v_rows;
+      END IF;
+    END IF;
+  END LOOP;
+END;
+$guard$;
+
+ALTER TABLE IF EXISTS public.reference_data_suggestions
+  DROP CONSTRAINT IF EXISTS reference_data_suggestions_resolved_skill_id_fkey,
+  DROP CONSTRAINT IF EXISTS reference_data_suggestions_resolved_certification_id_fkey,
+  DROP CONSTRAINT IF EXISTS reference_data_suggestions_resolved_institution_id_fkey;
+ALTER TABLE IF EXISTS public.education_history
+  DROP CONSTRAINT IF EXISTS education_history_institution_id_fkey;
+ALTER TABLE IF EXISTS public.employment_records
+  DROP CONSTRAINT IF EXISTS employment_records_job_function_id_fkey;
+
+DROP TABLE IF EXISTS public.alumni_skills;
+DROP TABLE IF EXISTS public.skills;
+DROP TABLE IF EXISTS public.alumni_certifications;
+DROP TABLE IF EXISTS public.certifications;
+DROP TABLE IF EXISTS public.profile_field_values;
+DROP TABLE IF EXISTS public.custom_field_options;
+DROP TABLE IF EXISTS public.custom_field_definitions;
+DROP TABLE IF EXISTS public.institutions;
+DROP TABLE IF EXISTS public.job_functions;
+DROP TABLE IF EXISTS public.role_change_logs;
+DROP TABLE IF EXISTS public.site_settings;
+
+-- ---------------------------------------------------------------------------
+-- 5. Abandoned student ID import previews
+-- ---------------------------------------------------------------------------
+
+DELETE FROM public.student_id_imports i
+WHERE i.status = 'preview'
+  AND coalesce(i.expires_at, i.created_at + interval '1 day') < now()
+  AND NOT EXISTS (SELECT 1 FROM public.student_id_registry r WHERE r.import_id = i.id);
+
+-- Same end state as migration 023_dynamic_company_role_linking.sql.
+-- ==============================================================================
+-- Migration 023: Dynamic Automatic Company and Job Role Linking
+-- Ensures all employment records automatically bind to canonical companies
+-- and job roles, keeping Analytics and Directories fully dynamic and wired.
+-- ==============================================================================
+
+-- 1. Function to auto-link company_id and job_role_id before insert/update on employment_records
+CREATE OR REPLACE FUNCTION public.sync_employment_company_link()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+BEGIN
+  -- Auto-link company_id if not explicitly provided
+  IF NEW.company_id IS NULL AND nullif(btrim(coalesce(NEW.custom_company_name, '')), '') IS NOT NULL THEN
+    SELECT id INTO NEW.company_id
+    FROM public.companies
+    WHERE is_active AND (
+      normalized_name = public.normalize_entity_name(NEW.custom_company_name)
+      OR lower(btrim(name)) = lower(btrim(NEW.custom_company_name))
+      OR slug = lower(btrim(NEW.custom_company_name))
+    )
+    LIMIT 1;
+  END IF;
+
+  -- Auto-link job_role_id if not explicitly provided
+  IF NEW.job_role_id IS NULL AND nullif(btrim(coalesce(NEW.custom_job_title, '')), '') IS NOT NULL THEN
+    SELECT id INTO NEW.job_role_id
+    FROM public.job_roles
+    WHERE is_active AND (
+      normalized_name = public.normalize_entity_name(NEW.custom_job_title)
+      OR lower(btrim(name)) = lower(btrim(NEW.custom_job_title))
+      OR slug = lower(btrim(NEW.custom_job_title))
+    )
+    LIMIT 1;
+  END IF;
+
+  RETURN NEW;
+END;
+$fn$;
+
+DROP TRIGGER IF EXISTS trg_sync_employment_company_link ON public.employment_records;
+CREATE TRIGGER trg_sync_employment_company_link
+  BEFORE INSERT OR UPDATE ON public.employment_records
+  FOR EACH ROW EXECUTE FUNCTION public.sync_employment_company_link();
+
+-- 2. When a company is added or updated, retroactively link any unlinked employment records
+CREATE OR REPLACE FUNCTION public.link_existing_employment_to_company()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+BEGIN
+  IF NEW.is_active THEN
+    UPDATE public.employment_records
+    SET company_id = NEW.id
+    WHERE company_id IS NULL
+      AND (
+        public.normalize_entity_name(custom_company_name) = NEW.normalized_name
+        OR lower(btrim(custom_company_name)) = lower(btrim(NEW.name))
+        OR lower(btrim(custom_company_name)) = NEW.slug
+      );
+  END IF;
+  RETURN NEW;
+END;
+$fn$;
+
+DROP TRIGGER IF EXISTS trg_link_existing_employment_to_company ON public.companies;
+CREATE TRIGGER trg_link_existing_employment_to_company
+  AFTER INSERT OR UPDATE ON public.companies
+  FOR EACH ROW EXECUTE FUNCTION public.link_existing_employment_to_company();
+
+-- 3. When a job role is added or updated, retroactively link any unlinked employment records
+CREATE OR REPLACE FUNCTION public.link_existing_employment_to_job_role()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+BEGIN
+  IF NEW.is_active THEN
+    UPDATE public.employment_records
+    SET job_role_id = NEW.id
+    WHERE job_role_id IS NULL
+      AND (
+        public.normalize_entity_name(custom_job_title) = NEW.normalized_name
+        OR lower(btrim(custom_job_title)) = lower(btrim(NEW.name))
+        OR lower(btrim(custom_job_title)) = NEW.slug
+      );
+  END IF;
+  RETURN NEW;
+END;
+$fn$;
+
+DROP TRIGGER IF EXISTS trg_link_existing_employment_to_job_role ON public.job_roles;
+CREATE TRIGGER trg_link_existing_employment_to_job_role
+  AFTER INSERT OR UPDATE ON public.job_roles
+  FOR EACH ROW EXECUTE FUNCTION public.link_existing_employment_to_job_role();
+
+-- 4. Update replace_submitted_roles to resolve companies and roles automatically
+CREATE OR REPLACE FUNCTION public.replace_submitted_roles(p_profile_id UUID, p_employment JSONB)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_item JSONB;
+  v_index INTEGER := 0;
+  v_type TEXT;
+  v_type_id UUID;
+  v_start DATE;
+  v_end DATE;
+  v_current BOOLEAN;
+  v_comp_id UUID;
+  v_role_id UUID;
+BEGIN
+  DELETE FROM public.employment_records WHERE profile_id = p_profile_id;
+  IF p_employment IS NULL OR jsonb_typeof(p_employment) <> 'array' THEN
+    RETURN;
+  END IF;
+
+  FOR v_item IN SELECT value FROM jsonb_array_elements(p_employment)
+  LOOP
+    IF nullif(btrim(coalesce(v_item->>'organization_name', '')), '') IS NULL
+       OR nullif(btrim(coalesce(v_item->>'job_title', '')), '') IS NULL THEN
+      CONTINUE;
+    END IF;
+
+    v_type := replace(lower(btrim(coalesce(v_item->>'employment_type', ''))), '_', '-');
+    IF v_type IN ('self-employed', 'freelance') THEN
+      v_type := 'founder';
+    END IF;
+    SELECT id INTO v_type_id FROM public.employment_types WHERE slug = v_type AND is_active;
+
+    v_current := coalesce((v_item->>'is_current')::boolean, false);
+    v_start := NULL;
+    v_end := NULL;
+    IF coalesce(v_item->>'start_year', '') ~ '^[0-9]{4}$' THEN
+      v_start := (v_item->>'start_year' || '-01-01')::date;
+    END IF;
+    IF NOT v_current AND coalesce(v_item->>'end_year', '') ~ '^[0-9]{4}$' THEN
+      v_end := (v_item->>'end_year' || '-01-01')::date;
+    END IF;
+
+    -- Look up canonical company by id, or by name / normalized_name / slug
+    v_comp_id := public.safe_uuid(v_item->>'company_id');
+    IF v_comp_id IS NULL OR NOT EXISTS (SELECT 1 FROM public.companies WHERE id = v_comp_id AND is_active) THEN
+      SELECT id INTO v_comp_id FROM public.companies
+      WHERE is_active AND (
+        normalized_name = public.normalize_entity_name(v_item->>'organization_name')
+        OR lower(btrim(name)) = lower(btrim(v_item->>'organization_name'))
+        OR slug = lower(btrim(v_item->>'organization_name'))
+      )
+      LIMIT 1;
+    END IF;
+
+    -- Look up canonical job role by id, or by name / normalized_name / slug
+    v_role_id := public.safe_uuid(v_item->>'job_role_id');
+    IF v_role_id IS NULL OR NOT EXISTS (SELECT 1 FROM public.job_roles WHERE id = v_role_id AND is_active) THEN
+      SELECT id INTO v_role_id FROM public.job_roles
+      WHERE is_active AND (
+        normalized_name = public.normalize_entity_name(v_item->>'job_title')
+        OR lower(btrim(name)) = lower(btrim(v_item->>'job_title'))
+        OR slug = lower(btrim(v_item->>'job_title'))
+      )
+      LIMIT 1;
+    END IF;
+
+    INSERT INTO public.employment_records (
+      profile_id, company_id, job_role_id, employment_type_id, custom_company_name, custom_job_title,
+      start_date, end_date, is_current, canonical_exception, exception_reason, sort_order
+    ) VALUES (
+      p_profile_id, v_comp_id, v_role_id, v_type_id, btrim(v_item->>'organization_name'), btrim(v_item->>'job_title'),
+      v_start, CASE WHEN v_current THEN NULL ELSE v_end END, v_current,
+      (v_comp_id IS NULL OR v_role_id IS NULL),
+      CASE WHEN (v_comp_id IS NULL OR v_role_id IS NULL) THEN 'Submitted by the person. Company and/or title are not catalogued yet.' ELSE NULL END,
+      v_index
+    );
+    v_index := v_index + 1;
+  END LOOP;
+END;
+$fn$;
+
+-- 5. Run immediate sync on existing records
+UPDATE public.employment_records er
+SET company_id = c.id
+FROM public.companies c
+WHERE er.company_id IS NULL
+  AND c.is_active
+  AND (
+    public.normalize_entity_name(er.custom_company_name) = c.normalized_name
+    OR lower(btrim(er.custom_company_name)) = lower(btrim(c.name))
+    OR lower(btrim(er.custom_company_name)) = c.slug
+  );
+
+UPDATE public.employment_records er
+SET job_role_id = jr.id
+FROM public.job_roles jr
+WHERE er.job_role_id IS NULL
+  AND jr.is_active
+  AND (
+    public.normalize_entity_name(er.custom_job_title) = jr.normalized_name
+    OR lower(btrim(er.custom_job_title)) = lower(btrim(jr.name))
+    OR lower(btrim(er.custom_job_title)) = jr.slug
+  );
+
+-- Same end state as migration 028_public_job_role_read.sql.
+-- ==============================================================================
+-- Migration 028: Public read access to active job roles
+-- The public signup and profile forms (RoleHistoryFields, CareerHistorySection)
+-- read job_roles with the anon key to suggest role titles. Migration 003 limited
+-- the policy to authenticated users and anon had no SELECT grant, so the
+-- suggestions were always empty for alumni. Job roles are reference data like
+-- industries and companies, which anon can already read.
+-- ==============================================================================
+
+GRANT SELECT ON public.job_roles TO anon, authenticated;
+
+DROP POLICY IF EXISTS "Active job roles are readable" ON public.job_roles;
+CREATE POLICY "Active job roles are readable"
+  ON public.job_roles FOR SELECT TO anon, authenticated
+  USING (is_active = true OR public.is_admin_or_super());
 
 NOTIFY pgrst, 'reload schema';

@@ -62,9 +62,19 @@ class AnalyticsService {
     const industries = organizationService.getAllIndustries();
     const countries = new Set(profiles.map(p => p.location_country || 'Bangladesh').filter(Boolean));
 
+    // Also include any unique custom company names from profiles/employment
+    const customCompanySet = new Set<string>();
+    orgs.forEach(o => customCompanySet.add(o.name.toLowerCase()));
+    profiles.forEach(p => {
+      const full = profileService.getFullRecordById(p.id);
+      const emp = full?.employment?.find(e => e.is_current) || full?.employment?.[0];
+      const orgName = emp?.custom_company_name || p.current_organization_name;
+      if (orgName && orgName.trim()) customCompanySet.add(orgName.trim().toLowerCase());
+    });
+
     return {
       totalAlumni: profiles.length,
-      totalOrganizations: orgs.length,
+      totalOrganizations: Math.max(orgs.length, customCompanySet.size),
       totalIndustries: industries.length,
       totalCountries: Math.max(1, countries.size),
       totalBatches: batches.length
@@ -78,9 +88,18 @@ class AnalyticsService {
     const industries = organizationService.getAllIndustries();
     const countries = new Set(profiles.map(p => p.location_country || 'Bangladesh').filter(Boolean));
 
+    const customCompanySet = new Set<string>();
+    orgs.forEach(o => customCompanySet.add(o.name.toLowerCase()));
+    profiles.forEach(p => {
+      const full = profileService.getFullRecordById(p.id);
+      const emp = full?.employment?.find(e => e.is_current) || full?.employment?.[0];
+      const orgName = emp?.custom_company_name || p.current_organization_name;
+      if (orgName && orgName.trim()) customCompanySet.add(orgName.trim().toLowerCase());
+    });
+
     return {
       totalAlumni: profiles.length,
-      totalOrganizations: orgs.length,
+      totalOrganizations: Math.max(orgs.length, customCompanySet.size),
       totalIndustries: industries.length,
       totalCountries: Math.max(1, countries.size)
     };
@@ -99,34 +118,52 @@ class AnalyticsService {
     profiles.forEach(p => {
       const full = profileService.getFullRecordById(p.id);
       const emp = full?.employment?.find(e => e.is_current) || full?.employment?.[0];
-      if (emp) {
-        totalEmployed++;
-        let cName = '';
-        let cSlug = '';
-        let logo = 'generic';
-        let logoUrl: string | undefined;
+      
+      const orgIdentifier = emp?.company_id 
+        || emp?.organization_id 
+        || p.current_organization_id 
+        || emp?.custom_company_name 
+        || p.current_organization_name;
 
-        if (emp.organization_id) {
-          const org = organizationService.getOrganizationById(emp.organization_id);
-          if (org) {
-            cName = org.name;
-            cSlug = org.slug;
-            logo = org.slug.split('-')[0];
-            logoUrl = org.logo_url;
-          } else {
-            cName = emp.organization_id;
-            cSlug = emp.organization_id.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-          }
-        } else if (emp.custom_company_name) {
-          cName = emp.custom_company_name.trim();
-          cSlug = cName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-        }
+      if (!orgIdentifier && !emp) return;
 
-        if (cName) {
-          const item = companyCounts.get(cSlug) || { count: 0, name: cName, slug: cSlug, logoType: logo, logoUrl };
-          item.count += 1;
-          companyCounts.set(cSlug, item);
+      totalEmployed++;
+
+      // Canonical lookup via organizationService
+      const canonicalOrg = orgIdentifier
+        ? (organizationService.getOrganizationById(orgIdentifier)
+           || organizationService.findCanonicalOrganization(orgIdentifier)
+           || organizationService.getOrganizationBySlug(orgIdentifier))
+        : undefined;
+
+      let cName = '';
+      let cSlug = '';
+      let logo = 'generic';
+      let logoUrl: string | undefined;
+
+      if (canonicalOrg) {
+        cName = canonicalOrg.name;
+        cSlug = canonicalOrg.slug;
+        logo = canonicalOrg.slug;
+        logoUrl = canonicalOrg.logo_url;
+      } else {
+        const rawName = (emp?.custom_company_name || p.current_organization_name || emp?.organization_id || '').trim();
+        // If rawName looks like a UUID and not found in catalog, avoid displaying raw UUID
+        if (!rawName || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawName)) {
+          cName = 'Other Enterprise';
+          cSlug = 'other-enterprise';
+        } else {
+          cName = rawName;
+          cSlug = rawName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
         }
+      }
+
+      if (cName) {
+        const key = cSlug || cName.toLowerCase();
+        const item = companyCounts.get(key) || { count: 0, name: cName, slug: cSlug, logoType: logo, logoUrl };
+        item.count += 1;
+        if (!item.logoUrl && logoUrl) item.logoUrl = logoUrl;
+        companyCounts.set(key, item);
       }
     });
 
@@ -143,7 +180,7 @@ class AnalyticsService {
     return sorted.map((item, idx) => ({
       id: item.slug,
       name: item.name,
-      shortName: item.name.length > 18 ? item.name.split(' ')[0] : item.name,
+      shortName: item.name.length > 22 ? item.name.split(' ')[0] : item.name,
       slug: item.slug,
       count: item.count,
       percentage: totalEmployed > 0 ? Number(((item.count / totalEmployed) * 100).toFixed(1)) : 0,
@@ -166,7 +203,7 @@ class AnalyticsService {
       const full = profileService.getFullRecordById(p.id);
       const emp = full?.employment?.find(e => e.is_current) || full?.employment?.[0];
       const roleTitle = emp?.job_title || p.current_job_title;
-      if (roleTitle && roleTitle.trim()) {
+      if (roleTitle && roleTitle.trim() && roleTitle.trim().toLowerCase() !== 'alumnus') {
         const clean = roleTitle.trim();
         roleCounts.set(clean, (roleCounts.get(clean) || 0) + 1);
       }
@@ -289,13 +326,28 @@ class AnalyticsService {
 
     profiles.forEach(p => {
       const full = profileService.getFullRecordById(p.id);
-      const batchCode = p.batch_code || 'BB1';
+      const batch = batchService.getBatchById(p.batch_id) || rawBatches.find(b => b.code === p.batch_code);
+      const batchCode = batch?.code || p.batch_code || 'BB1';
       const emp = full?.employment?.find(e => e.is_current) || full?.employment?.[0];
-      if (emp?.organization_id) {
-        const org = organizationService.getOrganizationById(emp.organization_id);
-        const ind = org ? organizationService.getAllIndustries().find(i => i.id === org.industry_id) : undefined;
-        if (ind) {
-          const key = `${batchCode}:${ind.name}`;
+
+      const orgIdentifier = emp?.company_id 
+        || emp?.organization_id 
+        || p.current_organization_id 
+        || emp?.custom_company_name 
+        || p.current_organization_name;
+
+      if (orgIdentifier) {
+        const org = organizationService.getOrganizationById(orgIdentifier)
+          || organizationService.findCanonicalOrganization(orgIdentifier)
+          || organizationService.getOrganizationBySlug(orgIdentifier);
+
+        let indName: string | undefined;
+        if (org?.industry_id) {
+          indName = rawIndustries.find(i => i.id === org.industry_id)?.name;
+        }
+
+        if (indName) {
+          const key = `${batchCode}:${indName}`;
           countMap.set(key, (countMap.get(key) || 0) + 1);
         }
       }
@@ -310,7 +362,7 @@ class AnalyticsService {
           batchCode: b.code,
           industry: ind,
           count,
-          intensity: count > 0 ? Math.min(1, count / 10) : 0
+          intensity: count > 0 ? Math.min(1, Math.max(0.2, count / 5)) : 0
         });
       });
     });

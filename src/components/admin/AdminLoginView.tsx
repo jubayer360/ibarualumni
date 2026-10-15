@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Landmark, KeyRound, Lock, Eye, EyeOff, ArrowRight, ArrowLeft, ShieldAlert } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, ArrowRight, ArrowLeft, ShieldAlert } from 'lucide-react';
+import ruLogo from '../../rulogo.png';
 import { adminAuthService } from '../../services/admin-auth-service';
 
 interface AdminLoginViewProps {
@@ -11,7 +12,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
   onLoginSuccess,
   onBackToPublic
 }) => {
-  const [keyOrEmail, setKeyOrEmail] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
@@ -24,7 +25,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
     setErrorMessage('');
 
     try {
-      const res = await adminAuthService.login(keyOrEmail, password, rememberMe);
+      const res = await adminAuthService.login(email, password, rememberMe);
       if (res.success) {
         onLoginSuccess();
       } else {
@@ -59,8 +60,12 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
         <div className="bg-[#070D1F]/90 border border-blue-500/25 rounded-3xl p-8 sm:p-10 backdrop-blur-xl shadow-[0_16px_48px_-12px_rgba(0,0,0,0.8)]">
           {/* Institutional Logo / Brand */}
           <div className="flex flex-col items-center text-center mb-7">
-            <div className="w-12 h-12 rounded-2xl bg-blue-600/15 border border-blue-500/30 flex items-center justify-center text-white mb-3.5 shadow-inner">
-              <Landmark className="w-7 h-7 text-white stroke-[1.75]" />
+            <div className="w-14 h-14 rounded-2xl flex items-center justify-center mb-3.5">
+              <img 
+                src={ruLogo} 
+                alt="RU Logo" 
+                className="w-14 h-14 object-contain drop-shadow-md" 
+              />
             </div>
             <div className="font-extrabold text-white tracking-wider text-base leading-tight">
               IBA RU
@@ -73,7 +78,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
           {/* Heading & Subtitle */}
           <div className="text-center mb-7">
             <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mb-2">
-              Superadmin Portal
+              Admin Portal
             </h1>
             <p className="text-xs sm:text-sm text-slate-400 leading-relaxed max-w-xs mx-auto">
               Sign in to manage companies, alumni records, and database configuration.
@@ -90,21 +95,21 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
 
           {/* Login Form */}
           <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5">
-            {/* Username Field */}
+            {/* Email Field */}
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                Username
+                Email
               </label>
               <div className="relative">
-                <KeyRound className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
-                  type="text"
-                  name="username"
+                  type="email"
+                  name="email"
                   autoComplete="username"
                   required
-                  value={keyOrEmail}
-                  onChange={(e) => setKeyOrEmail(e.target.value)}
-                  placeholder="Enter username"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Enter admin email"
                   className="w-full bg-[#0A1224] border border-slate-800 focus:border-blue-500 rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none transition-colors"
                 />
               </div>
@@ -161,7 +166,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
               disabled={isLoading}
               className="w-full mt-2 py-3 px-4 rounded-xl font-semibold text-xs sm:text-sm bg-[#0066FF] hover:bg-[#0055DD] text-white flex items-center justify-center gap-2 transition-all shadow-lg shadow-blue-600/30 cursor-pointer disabled:opacity-60 active:scale-[0.99]"
             >
-              <span>{isLoading ? 'Authenticating...' : 'Sign In as Superadmin'}</span>
+              <span>{isLoading ? 'Authenticating...' : 'Sign In'}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>

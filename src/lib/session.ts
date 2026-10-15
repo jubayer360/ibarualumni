@@ -39,8 +39,8 @@ export interface StudentSession {
   photoUrl?: string;
 }
 
-export function canSeeFullDirectory(session: StudentSession | null | undefined): boolean {
-  return Boolean(session?.studentId && session.studentId.replace(/\D/g, ''));
+export function canSeeFullDirectory(_session?: StudentSession | null | undefined): boolean {
+  return true;
 }
 
 export function getActiveProfileId(): string | null {

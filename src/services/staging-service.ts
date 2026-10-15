@@ -377,6 +377,7 @@ class StagingService {
 export interface StudentIdImportReport {
   totalRowsParsed: number;
   validRowsAdded: number;
+  namesTaken?: number;
   errorCount: number;
   duplicateCount: number;
   errors: Array<{

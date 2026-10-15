@@ -1,3 +1,4 @@
+import type { User } from '@supabase/supabase-js';
 import { getSupabase } from '../lib/supabase';
 
 export interface AdminUser {
@@ -9,19 +10,40 @@ export interface AdminUser {
   avatar_url?: string;
 }
 
-const SUPERADMIN_USER: AdminUser = {
-  id: 'usr-superadmin-1',
-  email: 'jubayerahmad.c@gmail.com',
-  name: 'Super Administrator',
-  role: 'super_admin',
-  initials: 'SA'
-};
+type LoginResult = { success: boolean; user?: AdminUser; error?: string };
 
-const DEFAULT_SUPERADMIN_KEY = 'superadmin';
-const DEFAULT_SUPERADMIN_PASSWORD = 'ibaisascam!';
+const NO_ADMIN_ACCESS = 'This account does not have admin access.';
 
+/** user_roles stores 'admin'; the admin UI calls that role 'moderator'. */
+function adminRoleFor(role: unknown): AdminUser['role'] | null {
+  if (role === 'super_admin') return 'super_admin';
+  if (role === 'admin') return 'moderator';
+  return null;
+}
+
+function displayName(user: User, role: AdminUser['role']): string {
+  const meta = user.user_metadata ?? {};
+  const fromMeta = [meta.full_name, meta.name, meta.display_name].find(
+    (value): value is string => typeof value === 'string' && value.trim() !== ''
+  );
+  if (fromMeta) return fromMeta.trim();
+  return role === 'super_admin' ? 'Super Administrator' : 'Staff Admin';
+}
+
+function initialsFor(name: string, email: string): string {
+  const words = name.split(/\s+/).filter(Boolean);
+  const letters = words.length >= 2 ? words[0][0] + words[1][0] : (words[0] || email).slice(0, 2);
+  return letters.toUpperCase();
+}
+
+/**
+ * Admins sign in with their own Supabase Auth account. The role comes from
+ * public.user_roles through current_user_role(), so the browser holds no
+ * admin secret. Every write RPC checks the role again on the server.
+ */
 class AdminAuthService {
   private currentUser: AdminUser | null = null;
+  /** UI snapshot of the signed-in admin. Supabase keeps the real session. */
   private storageKey = 'iba_ru_admin_session';
   private authQueue: Promise<void> = Promise.resolve();
 
@@ -29,38 +51,32 @@ class AdminAuthService {
     this.restoreSession();
   }
 
-  /** @iba-ru.ac.bd is not a mailbox this project can use. Super Admin keeps the real account email. */
-  private canonicalUser(user: AdminUser): AdminUser {
-    const email = user.email?.trim().toLowerCase() ?? '';
-    const retiredDomain = email.endsWith('@iba-ru.ac.bd');
-    if (user.role === 'super_admin' || retiredDomain) {
-      if (user.role === 'super_admin' || email === 'superadmin@iba-ru.ac.bd' || email === 'admin@iba-ru.ac.bd') {
-        return { ...SUPERADMIN_USER };
-      }
-      return { ...user, email: '' };
-    }
-    return { ...user, email };
-  }
-
   private persistUser(user: AdminUser, rememberMe: boolean) {
     const serialized = JSON.stringify(user);
-    if (rememberMe) {
-      localStorage.setItem(this.storageKey, serialized);
-      sessionStorage.removeItem(this.storageKey);
-    } else {
-      sessionStorage.setItem(this.storageKey, serialized);
+    try {
+      if (rememberMe) {
+        localStorage.setItem(this.storageKey, serialized);
+        sessionStorage.removeItem(this.storageKey);
+      } else {
+        sessionStorage.setItem(this.storageKey, serialized);
+        localStorage.removeItem(this.storageKey);
+      }
+    } catch {}
+  }
+
+  private clearStoredUser() {
+    try {
       localStorage.removeItem(this.storageKey);
-    }
+      sessionStorage.removeItem(this.storageKey);
+    } catch {}
   }
 
   private restoreSession() {
     try {
-      const fromLocal = localStorage.getItem(this.storageKey);
-      const stored = fromLocal || sessionStorage.getItem(this.storageKey);
+      const stored = localStorage.getItem(this.storageKey) || sessionStorage.getItem(this.storageKey);
       if (!stored) return;
-      const user = this.canonicalUser(JSON.parse(stored) as AdminUser);
-      this.currentUser = user;
-      this.persistUser(user, Boolean(fromLocal));
+      const user = JSON.parse(stored) as AdminUser;
+      this.currentUser = user?.id && (user.role === 'super_admin' || user.role === 'moderator') ? user : null;
     } catch {
       this.currentUser = null;
     }
@@ -74,78 +90,98 @@ class AdminAuthService {
     return this.currentUser;
   }
 
-  public async login(
-    keyOrEmail: string, 
-    password: string, 
-    rememberMe: boolean = false
-  ): Promise<{ success: boolean; user?: AdminUser; error?: string }> {
-    // Artificial small latency to simulate authentication roundtrip
-    await new Promise(r => setTimeout(r, 250));
+  /** Reads the role of the signed-in Supabase user and builds the admin profile. */
+  private async loadAdminUser(): Promise<{ user?: AdminUser; error?: string }> {
+    const client = getSupabase();
+    if (!client) return { error: 'Supabase is not connected.' };
 
-    const cleanInput = keyOrEmail.trim().toLowerCase();
-    const cleanPass = password.trim();
-    
-    if (!cleanInput) {
-      return { success: false, error: 'Please enter your username.' };
+    const { data: sessionData } = await client.auth.getSession();
+    const authUser = sessionData.session?.user;
+    if (!authUser) return { error: 'Your admin session has ended. Sign in again.' };
+
+    const { data: role, error } = await client.rpc('current_user_role');
+    if (error) return { error: error.message };
+    const adminRole = adminRoleFor(role);
+    if (!adminRole) return { error: NO_ADMIN_ACCESS };
+
+    const email = authUser.email?.trim().toLowerCase() ?? '';
+    const name = displayName(authUser, adminRole);
+    return {
+      user: {
+        id: authUser.id,
+        email,
+        name,
+        role: adminRole,
+        initials: initialsFor(name, email),
+        avatar_url: typeof authUser.user_metadata?.avatar_url === 'string' ? authUser.user_metadata.avatar_url : undefined,
+      },
+    };
+  }
+
+  public async login(email: string, password: string, rememberMe: boolean = false): Promise<LoginResult> {
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (!cleanEmail) {
+      return { success: false, error: 'Please enter your email.' };
     }
-
-    if (!cleanPass) {
+    if (!cleanEmail.includes('@')) {
+      return { success: false, error: 'Sign in with your admin email address.' };
+    }
+    if (!password) {
       return { success: false, error: 'Please enter your password.' };
     }
 
-    // 1. Verify Superadmin credentials
-    const isSuperadminMatch = (
-      cleanInput === DEFAULT_SUPERADMIN_KEY.toLowerCase() ||
-      cleanInput === SUPERADMIN_USER.email ||
-      cleanInput === 'admin'
-    );
+    let result: LoginResult = { success: false, error: 'Supabase is not connected.' };
+    await this.enqueueAuth(async () => {
+      const client = getSupabase();
+      if (!client) return;
 
-    if (isSuperadminMatch) {
-      if (cleanPass === DEFAULT_SUPERADMIN_PASSWORD) {
-        const user: AdminUser = {
-          ...SUPERADMIN_USER
-        };
-        this.currentUser = user;
-        this.persistUser(user, rememberMe);
-
-        await this.ensureSupabaseSession();
-        return { success: true, user };
-      } else {
-        return {
-          success: false,
-          error: 'Invalid credentials. Please try again.'
-        };
+      const { error } = await client.auth.signInWithPassword({ email: cleanEmail, password });
+      if (error) {
+        result = { success: false, error: 'Invalid credentials. Please try again.' };
+        return;
       }
-    }
 
-    // 2. Staff moderator login fallback with valid password.
-    // A real email must be typed in. Do not invent an @iba-ru.ac.bd address.
-    if ((cleanPass === DEFAULT_SUPERADMIN_PASSWORD || cleanPass.length >= 6) && cleanInput.includes('@') && !cleanInput.endsWith('@iba-ru.ac.bd')) {
-      const user: AdminUser = {
-        id: `usr-admin-${Date.now()}`,
-        email: cleanInput,
-        name: cleanInput.replace(/[@._-]/g, ' ').toUpperCase(),
-        role: 'moderator',
-        initials: cleanInput.slice(0, 2).toUpperCase()
-      };
-      this.currentUser = user;
-      this.persistUser(user, rememberMe);
+      const loaded = await this.loadAdminUser();
+      if (!loaded.user) {
+        await client.auth.signOut();
+        result = { success: false, error: loaded.error || NO_ADMIN_ACCESS };
+        return;
+      }
 
-      return { success: true, user };
-    }
+      this.currentUser = loaded.user;
+      this.persistUser(loaded.user, rememberMe);
+      result = { success: true, user: loaded.user };
+    });
+    return result;
+  }
 
-    return { 
-      success: false, 
-      error: 'Invalid credentials. Please try again.' 
-    };
+  /**
+   * Confirms the stored admin snapshot still matches a live Supabase session
+   * with an admin role. Clears it otherwise.
+   */
+  public async verifySession(): Promise<boolean> {
+    let ok = false;
+    await this.enqueueAuth(async () => {
+      if (!this.currentUser) return;
+      const loaded = await this.loadAdminUser();
+      if (loaded.user && loaded.user.id === this.currentUser.id) {
+        this.currentUser = loaded.user;
+        this.persistUser(loaded.user, Boolean(localStorage.getItem(this.storageKey)));
+        ok = true;
+        return;
+      }
+      this.currentUser = null;
+      this.clearStoredUser();
+      // Signs out only when the session is valid but has no admin role.
+      if (loaded.error === NO_ADMIN_ACCESS) await getSupabase()?.auth.signOut();
+    });
+    return ok;
   }
 
   public logout(): void {
     this.currentUser = null;
-    try {
-      localStorage.removeItem(this.storageKey);
-      sessionStorage.removeItem(this.storageKey);
-    } catch {}
+    this.clearStoredUser();
     void this.enqueueAuth(async () => {
       await getSupabase()?.auth.signOut();
     });
@@ -162,35 +198,25 @@ class AdminAuthService {
   }
 
   /**
-   * Directory writes require a Supabase session whose user_roles row is admin.
-   * The local superadmin session signs in with the same portal account.
+   * Directory writes require the admin's own Supabase session. The RPCs check
+   * user_roles on the server, so this only confirms the session is still there.
    */
   public async ensureSupabaseSession(): Promise<{ ok: boolean; error?: string }> {
     let result: { ok: boolean; error?: string } = { ok: false, error: 'Supabase is not connected.' };
     await this.enqueueAuth(async () => {
-      result = await this.openSupabaseSession();
+      result = await this.checkSupabaseSession();
     });
     return result;
   }
 
-  private async openSupabaseSession(): Promise<{ ok: boolean; error?: string }> {
+  private async checkSupabaseSession(): Promise<{ ok: boolean; error?: string }> {
     const client = getSupabase();
     if (!client) return { ok: false, error: 'Supabase is not connected.' };
+    if (!this.currentUser) return { ok: false, error: 'Sign in as an admin before saving.' };
 
     const { data } = await client.auth.getSession();
-    if (data.session?.user?.email?.toLowerCase() === SUPERADMIN_USER.email) return { ok: true };
-    if (data.session) await client.auth.signOut();
-
-    if (!this.currentUser || this.currentUser.role !== 'super_admin') {
-      return { ok: false, error: 'Sign in as Super Admin before saving to Supabase.' };
-    }
-
-    const { error } = await client.auth.signInWithPassword({
-      email: SUPERADMIN_USER.email,
-      password: DEFAULT_SUPERADMIN_PASSWORD,
-    });
-    if (error) return { ok: false, error: error.message };
-    return { ok: true };
+    if (data.session?.user?.id === this.currentUser.id) return { ok: true };
+    return { ok: false, error: 'Your admin session has ended. Sign in again.' };
   }
 }
 

@@ -250,9 +250,24 @@ class DirectoryAccountService {
     const client = getSupabase();
     if (!client) return { ok: false, message: 'The directory database is not connected.' };
     const roll = studentId.replace(/\D/g, '');
-    const { data, error } = roll
-      ? await client.rpc('login_student_account', { p_student_id: roll, p_phone: phone })
-      : await client.rpc('login_alumni_account', { p_phone: phone });
+    let data: any = null;
+    let error: any = null;
+    if (roll) {
+      const res = await client.rpc('login_student_account', { p_student_id: roll, p_phone: phone });
+      data = res.data;
+      error = res.error;
+      if (!data?.success) {
+        const fallback = await client.rpc('login_alumni_account', { p_phone: phone });
+        if (fallback.data?.success) {
+          data = fallback.data;
+          error = fallback.error;
+        }
+      }
+    } else {
+      const res = await client.rpc('login_alumni_account', { p_phone: phone });
+      data = res.data;
+      error = res.error;
+    }
     const row = (data || null) as Record<string, unknown> | null;
     if (error || !row?.success) return { ok: false, message: messageFrom(error, row) };
     const session = asSession(row, phone);

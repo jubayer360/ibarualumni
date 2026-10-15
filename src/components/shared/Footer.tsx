@@ -1,8 +1,9 @@
 import React from 'react';
 import { getStudentSession } from '../../lib/session';
+import { AppTab, linkProps } from '../../lib/router';
 
 interface FooterProps {
-  onNavigate: (tab: string, param?: string) => void;
+  onNavigate: (tab: AppTab, param?: string) => void;
 }
 
 export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
@@ -28,32 +29,32 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
 
           {/* Quick Navigation Links */}
           <div className="flex flex-wrap items-center justify-center gap-5 text-xs text-slate-400">
-            <button onClick={() => onNavigate('directory')} className="hover:text-blue-400 transition-colors">
+            <a {...linkProps('directory', onNavigate)} className="hover:text-blue-400 transition-colors">
               Directory
-            </button>
-            <button onClick={() => onNavigate('companies')} className="hover:text-blue-400 transition-colors">
+            </a>
+            <a {...linkProps('companies', onNavigate)} className="hover:text-blue-400 transition-colors">
               Companies
-            </button>
-            <button onClick={() => onNavigate('batches')} className="hover:text-blue-400 transition-colors">
+            </a>
+            <a {...linkProps('batches', onNavigate)} className="hover:text-blue-400 transition-colors">
               Batches
-            </button>
-            <button onClick={() => onNavigate('analytics')} className="hover:text-blue-400 transition-colors">
+            </a>
+            <a {...linkProps('analytics', onNavigate)} className="hover:text-blue-400 transition-colors">
               Career Landscape
-            </button>
-            <button onClick={() => onNavigate('claim')} className="hover:text-blue-400 transition-colors">
+            </a>
+            <a {...linkProps('claim', onNavigate)} className="hover:text-blue-400 transition-colors">
               Sign up
-            </button>
-            <button onClick={() => onNavigate('login')} className="hover:text-blue-400 transition-colors">
+            </a>
+            <a {...linkProps('login', onNavigate)} className="hover:text-blue-400 transition-colors">
               Log in
-            </button>
+            </a>
             {signedIn && (
-              <button onClick={() => onNavigate('update_profile')} className="hover:text-blue-400 transition-colors">
+              <a {...linkProps('update_profile', onNavigate)} className="hover:text-blue-400 transition-colors">
                 Edit Profile
-              </button>
+              </a>
             )}
-            <button onClick={() => onNavigate('alumni_link')} className="hover:text-blue-400 transition-colors">
+            <a {...linkProps('alumni_link', onNavigate)} className="hover:text-blue-400 transition-colors">
               Alumni
-            </button>
+            </a>
           </div>
         </div>
 

@@ -1,0 +1,118 @@
+/**
+ * Path-based routing for the public site. The URL is the source of truth for
+ * which view is shown, so every view can be bookmarked, shared, and reached
+ * with the browser back/forward buttons.
+ */
+
+export type AppTab =
+  | 'home'
+  | 'directory'
+  | 'alumni'
+  | 'companies'
+  | 'batches'
+  | 'analytics'
+  | 'login'
+  | 'alumni_link'
+  | 'claim'
+  | 'update_profile'
+  | 'admin';
+
+export interface AppRoute {
+  tab: AppTab;
+  /** Slug, batch code, or directory search text, depending on the tab. */
+  param: string;
+}
+
+export const SUPERADMIN_PATH = '/superadmin';
+
+/** Top-level path for each tab. Tabs with a param append `/<param>`, except the directory, which uses `?q=`. */
+const TAB_PATHS: Record<AppTab, string> = {
+  home: '/',
+  directory: '/directories',
+  alumni: '/alumni',
+  companies: '/companies',
+  batches: '/batches',
+  analytics: '/analytics',
+  login: '/login',
+  alumni_link: '/join',
+  claim: '/signup',
+  update_profile: '/profile',
+  admin: SUPERADMIN_PATH,
+};
+
+/** Old or alternative spellings that should land on a canonical path. */
+const PATH_ALIASES: Record<string, AppTab> = {
+  directory: 'directory',
+  company: 'companies',
+  batch: 'batches',
+  claim: 'claim',
+  'sign-in': 'login',
+  signin: 'login',
+};
+
+const SEGMENT_TO_TAB: Record<string, AppTab> = Object.fromEntries(
+  (Object.entries(TAB_PATHS) as Array<[AppTab, string]>)
+    .filter(([tab]) => tab !== 'home')
+    .map(([tab, path]) => [path.slice(1), tab])
+);
+
+export function pathForRoute(tab: AppTab, param = ''): string {
+  const base = TAB_PATHS[tab];
+  const value = param.trim();
+  if (!value) return base;
+  if (tab === 'directory') return `${base}?q=${encodeURIComponent(value)}`;
+  if (tab === 'alumni' || tab === 'companies' || tab === 'batches') {
+    return `${base}/${encodeURIComponent(value)}`;
+  }
+  return base;
+}
+
+function safeDecode(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+export function parseLocation(loc: Pick<Location, 'pathname' | 'search'> = window.location): AppRoute {
+  const segments = loc.pathname.split('/').filter(Boolean);
+  if (segments.length === 0) return { tab: 'home', param: '' };
+
+  const head = segments[0].toLowerCase();
+  const tab = SEGMENT_TO_TAB[head] ?? PATH_ALIASES[head];
+  if (!tab) return { tab: 'home', param: '' };
+
+  if (tab === 'directory') {
+    const query = new URLSearchParams(loc.search).get('q') ?? '';
+    return { tab, param: query };
+  }
+  if (tab === 'alumni' || tab === 'companies' || tab === 'batches') {
+    return { tab, param: segments[1] ? safeDecode(segments[1]) : '' };
+  }
+  return { tab, param: '' };
+}
+
+/** The canonical URL for the current location, or null if it is already canonical. */
+export function canonicalPath(loc: Pick<Location, 'pathname' | 'search'> = window.location): string | null {
+  const route = parseLocation(loc);
+  // The admin area owns everything under /superadmin.
+  if (route.tab === 'admin') return null;
+  const target = pathForRoute(route.tab, route.param);
+  return target === `${loc.pathname}${loc.search}` ? null : target;
+}
+
+/**
+ * Props for an `<a>` that navigates in-app on a plain click but still behaves
+ * like a normal link for ctrl/cmd/shift/middle clicks and "copy link".
+ */
+export function linkProps(tab: AppTab, onNavigate: (tab: AppTab, param?: string) => void, param = '') {
+  return {
+    href: pathForRoute(tab, param),
+    onClick: (event: { button: number; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; preventDefault: () => void }) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      onNavigate(tab, param);
+    },
+  };
+}

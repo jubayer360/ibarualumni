@@ -27,6 +27,7 @@ import { organizationService } from '../../services/organization-service';
 import { batchService } from '../../services/batch-service';
 import { normalizePhoneNumber } from '../../lib/phone-utils';
 import { CompanyLogo } from '../shared/CompanyLogo';
+import { adminProfileService } from '../../services/admin-profile-service';
 
 interface SubmissionDetailsModalProps {
   submission: ProfileSubmission | null;
@@ -60,6 +61,7 @@ export const SubmissionDetailsModal: React.FC<SubmissionDetailsModalProps> = ({
   // Delete Confirmation State
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteReason, setDeleteReason] = useState('Spam or duplicate submission rejected by reviewer');
+  const [actionError, setActionError] = useState('');
 
   // Inline Create Company State
   const [showCreateCompany, setShowCreateCompany] = useState(false);
@@ -195,78 +197,101 @@ export const SubmissionDetailsModal: React.FC<SubmissionDetailsModalProps> = ({
   };
 
   // Handle Atomic Save & Approve
-  const handleSaveAndApprove = () => {
-    if (isCompanyUnresolved) {
-      return; // Blocked: unresolved references cannot be approved
-    }
+  const handleSaveAndApprove = async () => {
+    setActionError('');
+    try {
+      if (submission.profile_id) {
+        const targetBatch = allBatches.find(b => b.code === batchCode || b.id === batchCode || b.name === batchCode);
+        const resolvedBatchId = targetBatch?.id || (submission as any).batch_id || allBatches[0]?.id;
 
-    const res = submissionService.saveAndApproveSubmission(
-      submission.id,
-      {
-        submitter_name: name,
-        submitter_email: email,
-        submitter_phone: phone,
-        batch_code: batchCode,
-        student_id: studentId || undefined,
-        headline,
-        current_role: role,
-        current_company: companyName,
-        current_company_id: resolvedOrg ? resolvedOrg.id : companyId,
-        city,
-        bio,
-        notes: reviewerNotes
-      },
-      'Admin Reviewer'
-    );
+        await adminProfileService.save(submission.profile_id, {
+          fullName: name,
+          phone,
+          batchId: resolvedBatchId,
+          graduationYear: null,
+          email,
+          headline,
+          bio,
+          district: city || undefined,
+          employment: [
+            {
+              key: 'role-1',
+              organization_name: companyName,
+              job_title: role,
+              employment_type: 'full_time',
+              start_year: String(new Date().getFullYear()),
+              end_year: '',
+              is_current: true,
+            }
+          ],
+          achievements: [],
+        });
+      }
 
-    if (res.success) {
-      onActionComplete(res.message);
+      await adminProfileService.decideSubmission(
+        submission.id,
+        'approved',
+        reviewerNotes || 'Approved and published to directory.'
+      );
+
+      onActionComplete('Submission approved and published to the directory.');
       onClose();
+    } catch (err: any) {
+      console.warn('Approval failed:', err);
+      setActionError(err?.message || 'The database rejected this approval. Nothing was published.');
     }
   };
 
   // Handle Save Edits Only
-  const handleSaveEditsOnly = () => {
-    const res = submissionService.updateSubmission(
-      submission.id,
-      {
-        submitter_name: name,
-        submitter_email: email,
-        submitter_phone: phone,
-        batch_code: batchCode,
-        student_id: studentId || undefined,
-        reviewer_notes: reviewerNotes,
-        submission_data: {
-          headline,
-          current_role: role,
-          current_company: companyName,
-          current_company_id: resolvedOrg ? resolvedOrg.id : companyId,
-          city,
-          bio
-        }
-      },
-      'Admin Reviewer'
-    );
+  const handleSaveEditsOnly = async () => {
+    setActionError('');
+    try {
+      if (submission.profile_id) {
+        const targetBatch = allBatches.find(b => b.code === batchCode || b.id === batchCode || b.name === batchCode);
+        const resolvedBatchId = targetBatch?.id || (submission as any).batch_id || allBatches[0]?.id;
 
-    if (res.success) {
+        await adminProfileService.save(submission.profile_id, {
+          fullName: name,
+          phone,
+          batchId: resolvedBatchId,
+          graduationYear: null,
+          email,
+          headline,
+          bio,
+          district: city || undefined,
+          employment: [
+            {
+              key: 'role-1',
+              organization_name: companyName,
+              job_title: role,
+              employment_type: 'full_time',
+              start_year: String(new Date().getFullYear()),
+              end_year: '',
+              is_current: true,
+            }
+          ],
+          achievements: [],
+        });
+      }
+
       onActionComplete('Pending submission changes saved.');
       onClose();
+    } catch (err: any) {
+      console.warn('Saving edits failed:', err);
+      setActionError(err?.message || 'The database rejected these changes.');
     }
   };
 
   // Handle Admin Delete Pending Submission
-  const handleDeletePending = () => {
-    const res = submissionService.deletePendingSubmission(
-      submission.id,
-      'Admin Staff',
-      deleteReason
-    );
-
-    if (res.success) {
-      onActionComplete(res.message);
+  const handleDeletePending = async () => {
+    setActionError('');
+    try {
+      await adminProfileService.deleteSubmission(submission.id, deleteReason);
+      onActionComplete('Submission deleted successfully.');
       onClose();
-    } else {
-      alert(res.message);
+    } catch (err: any) {
+      console.warn('Deleting submission failed:', err);
+      setActionError(err?.message || 'The database rejected this deletion.');
     }
   };
 
@@ -289,10 +314,10 @@ export const SubmissionDetailsModal: React.FC<SubmissionDetailsModalProps> = ({
               </span>
             </div>
             <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-              Review Submission Details & Governance
+              Review & Edit Submission
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Inspect submitted credentials, resolve canonical references, and approve atomically.
+              Review the submitted details, make any edits, and approve to publish.
             </p>
           </div>
 
@@ -515,7 +540,7 @@ export const SubmissionDetailsModal: React.FC<SubmissionDetailsModalProps> = ({
           {/* Row 1: Identity & Contact */}
           <div className="p-4 rounded-2xl bg-[#091124] border border-slate-800/90 space-y-3">
             <span className="text-[11px] font-mono uppercase text-blue-400 font-bold block">
-              1. Candidate Identity & Verified Contacts
+              1. Identity & Contact Info
             </span>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -598,7 +623,7 @@ export const SubmissionDetailsModal: React.FC<SubmissionDetailsModalProps> = ({
           {/* Row 2: Professional Position with Autocomplete */}
           <div className="p-4 rounded-2xl bg-[#091124] border border-slate-800/90 space-y-3">
             <span className="text-[11px] font-mono uppercase text-blue-400 font-bold block">
-              2. Career Placement & Canonical References
+              2. Current Position & Company
             </span>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -765,6 +790,10 @@ export const SubmissionDetailsModal: React.FC<SubmissionDetailsModalProps> = ({
           </div>
         )}
 
+        {actionError && (
+          <p className="mt-4 text-xs text-rose-300">{actionError}</p>
+        )}
+
         {/* Footer Action Bar */}
         <div className="mt-7 pt-4 border-t border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           {/* Left: Delete Pending Submission CTA */}
@@ -794,13 +823,8 @@ export const SubmissionDetailsModal: React.FC<SubmissionDetailsModalProps> = ({
               <button
                 type="button"
                 onClick={handleSaveAndApprove}
-                disabled={isCompanyUnresolved}
-                title={isCompanyUnresolved ? 'Resolve company reference before approving' : 'Save and approve living profile'}
-                className={`px-5 py-2.5 rounded-xl text-xs font-bold transition-all shadow-md flex items-center gap-2 cursor-pointer ${
-                  isCompanyUnresolved
-                    ? 'bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed'
-                    : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/30 active:scale-95'
-                }`}
+                title="Save changes and publish profile to directory"
+                className="px-5 py-2.5 rounded-xl text-xs font-bold transition-all shadow-md flex items-center gap-2 cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/30 active:scale-95"
               >
                 <ShieldCheck className="w-4 h-4" />
                 <span>Save & Approve Profile</span>

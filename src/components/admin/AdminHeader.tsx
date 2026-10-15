@@ -25,7 +25,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
   const currentUser = adminAuthService.getCurrentUser();
 
   return (
-    <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7 relative z-20">
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-20">
       <div className="flex items-start gap-3 min-w-0">
         {showMenuButton && onOpenMenu && (
           <button
@@ -87,11 +87,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
                 <span>{currentUser?.role === 'super_admin' ? 'Super Administrator' : 'Staff Admin'}</span>
               </div>
               <div className="text-[11px] text-slate-400 truncate mt-0.5 font-mono">
-                {currentUser?.role === 'super_admin'
-                  ? 'jubayerahmad.c@gmail.com'
-                  : currentUser?.email && !currentUser.email.toLowerCase().endsWith('@iba-ru.ac.bd')
-                    ? currentUser.email
-                    : ''}
+                {currentUser?.email || ''}
               </div>
             </div>
 
@@ -120,6 +116,6 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
         )}
         </div>
       </div>
-    </header>
+    </div>
   );
 };

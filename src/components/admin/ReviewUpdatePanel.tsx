@@ -223,17 +223,7 @@ export const ReviewUpdatePanel: React.FC<ReviewUpdatePanelProps> = ({
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl font-semibold text-xs bg-[#059669] hover:bg-[#10B981] text-white transition-all shadow-md shadow-emerald-900/30 cursor-pointer disabled:opacity-50"
           >
             <Check className="w-4 h-4 stroke-[2.5]" />
-            <span>Approve</span>
-          </button>
-
-          {/* Request Changes */}
-          <button
-            onClick={handleRequestChanges}
-            disabled={submitting}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl font-semibold text-xs border border-amber-500/50 hover:bg-amber-500/15 text-amber-300 transition-all cursor-pointer disabled:opacity-50"
-          >
-            <RotateCcw className="w-3.5 h-3.5 stroke-[2]" />
-            <span>Request Changes</span>
+            <span>Approve & Publish</span>
           </button>
 
           {/* Reject */}

@@ -1,10 +1,12 @@
 import { Batch } from '../types/database.types';
+import { supabaseDataService } from './supabase-data-service';
 
 export const INITIAL_BATCHES: Batch[] = [
   {
-    id: 'batch-bb1',
+    id: '22222222-2222-2222-2222-000000000001',
     name: 'BBA 01',
     code: 'BB1',
+    batch_number: 1,
     admission_year: 2016,
     graduation_year: 2020,
     status: 'graduated',
@@ -13,9 +15,10 @@ export const INITIAL_BATCHES: Batch[] = [
     updated_at: '2024-01-01T00:00:00Z'
   },
   {
-    id: 'batch-bb2',
+    id: '22222222-2222-2222-2222-000000000002',
     name: 'BBA 02',
     code: 'BB2',
+    batch_number: 2,
     admission_year: 2017,
     graduation_year: 2021,
     status: 'graduated',
@@ -24,9 +27,10 @@ export const INITIAL_BATCHES: Batch[] = [
     updated_at: '2024-01-01T00:00:00Z'
   },
   {
-    id: 'batch-bb3',
+    id: '22222222-2222-2222-2222-000000000003',
     name: 'BBA 03',
     code: 'BB3',
+    batch_number: 3,
     admission_year: 2018,
     graduation_year: 2022,
     status: 'graduated',
@@ -35,9 +39,10 @@ export const INITIAL_BATCHES: Batch[] = [
     updated_at: '2024-01-01T00:00:00Z'
   },
   {
-    id: 'batch-bb4',
+    id: '22222222-2222-2222-2222-000000000004',
     name: 'BBA 04',
     code: 'BB4',
+    batch_number: 4,
     admission_year: 2019,
     graduation_year: 2023,
     status: 'graduated',
@@ -46,9 +51,10 @@ export const INITIAL_BATCHES: Batch[] = [
     updated_at: '2024-01-01T00:00:00Z'
   },
   {
-    id: 'batch-bb5',
+    id: '22222222-2222-2222-2222-000000000005',
     name: 'BBA 05',
     code: 'BB5',
+    batch_number: 5,
     admission_year: 2020,
     graduation_year: 2024,
     status: 'graduated',
@@ -57,64 +63,70 @@ export const INITIAL_BATCHES: Batch[] = [
     updated_at: '2024-01-01T00:00:00Z'
   },
   {
-    id: 'batch-bb6',
+    id: '22222222-2222-2222-2222-000000000006',
     name: 'BBA 06',
     code: 'BB6',
+    batch_number: 6,
     admission_year: 2021,
     graduation_year: 2025,
     status: 'graduated',
-    description: 'Sixth undergraduate batch of IBA RU (Graduated). Source of the initial data.',
+    description: 'Sixth undergraduate batch of IBA RU.',
     created_at: '2024-01-01T00:00:00Z',
     updated_at: '2024-01-01T00:00:00Z'
   },
   {
-    id: 'batch-bb7',
+    id: '22222222-2222-2222-2222-000000000007',
     name: 'BBA 07',
     code: 'BB7',
+    batch_number: 7,
     admission_year: 2022,
-    graduation_year: null,
-    status: 'current',
-    description: 'BBA cohort admitted in 2022.',
+    graduation_year: 2026,
+    status: 'graduated',
+    description: 'Seventh undergraduate batch of IBA RU.',
     created_at: '2024-01-01T00:00:00Z',
     updated_at: '2024-01-01T00:00:00Z'
   },
   {
-    id: 'batch-bb8',
+    id: '22222222-2222-2222-2222-000000000008',
     name: 'BBA 08',
     code: 'BB8',
+    batch_number: 8,
     admission_year: 2023,
     graduation_year: null,
     status: 'current',
-    description: 'BBA cohort admitted in 2023.',
+    description: 'Current 4th year undergraduate batch of IBA RU.',
     created_at: '2024-01-01T00:00:00Z',
     updated_at: '2024-01-01T00:00:00Z'
   },
   {
-    id: 'batch-bb9',
+    id: '22222222-2222-2222-2222-000000000009',
     name: 'BBA 09',
     code: 'BB9',
+    batch_number: 9,
     admission_year: 2024,
     graduation_year: null,
     status: 'current',
-    description: 'BBA cohort admitted in 2024.',
+    description: 'Current 3rd year undergraduate batch of IBA RU.',
     created_at: '2024-01-01T00:00:00Z',
     updated_at: '2024-01-01T00:00:00Z'
   },
   {
-    id: 'batch-bb10',
+    id: '22222222-2222-2222-2222-000000000010',
     name: 'BBA 10',
     code: 'BB10',
+    batch_number: 10,
     admission_year: 2025,
     graduation_year: null,
     status: 'current',
-    description: 'BBA cohort admitted in 2025.',
+    description: 'Current 2nd year undergraduate batch of IBA RU.',
     created_at: '2024-01-01T00:00:00Z',
     updated_at: '2024-01-01T00:00:00Z'
   },
   {
-    id: 'batch-bb11',
+    id: '22222222-2222-2222-2222-000000000011',
     name: 'BBA 11',
     code: 'BB11',
+    batch_number: 11,
     admission_year: 2026,
     graduation_year: null,
     status: 'current',
@@ -124,7 +136,7 @@ export const INITIAL_BATCHES: Batch[] = [
   }
 ];
 
-const STORAGE_KEY = 'iba_batches';
+const STORAGE_KEY = 'iba_batches_v2';
 
 function loadBatches(): Batch[] {
   if (typeof localStorage === 'undefined') return [...INITIAL_BATCHES];
@@ -142,6 +154,24 @@ function loadBatches(): Batch[] {
 class BatchService {
   private batches: Batch[] = loadBatches();
   private listeners = new Set<() => void>();
+
+  constructor() {
+    void this.refreshFromSupabase();
+  }
+
+  public async refreshFromSupabase(): Promise<void> {
+    try {
+      if (!supabaseDataService.isConnected()) return;
+      const remote = await supabaseDataService.fetchBatches();
+      if (remote && remote.length > 0) {
+        this.batches = remote;
+        this.persist();
+        this.notify();
+      }
+    } catch {
+      // Non-blocking fallback
+    }
+  }
 
   public subscribe(listener: () => void): () => void {
     this.listeners.add(listener);

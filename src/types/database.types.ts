@@ -83,6 +83,7 @@ export interface AcademicProgram {
 export interface Batch {
   id: string;
   program_id?: string;
+  program_label?: string;   // Short program name from academic_programs, e.g. "BBA" or "MBA"
   batch_number?: number;
   name: string;             // Display name, e.g. "BBA 06"
   code: string;             // Canonical code, e.g. "BB6"
@@ -328,6 +329,7 @@ export interface ProfileSubmission {
   id: string;
   profile_id?: string | null;
   submission_type?: string;
+  source_type?: string;
   batch_member_id?: string | null;
   existing_profile_id?: string | null;
   submitter_name: string;
@@ -336,6 +338,7 @@ export interface ProfileSubmission {
   normalized_phone?: string;
   student_id?: string;
   batch_code: string;
+  batch_name?: string;
   submission_data: {
     headline?: string;
     bio?: string;

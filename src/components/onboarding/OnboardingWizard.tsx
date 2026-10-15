@@ -5,6 +5,7 @@ import {
   ArrowRight,
   ArrowLeft,
   CheckCircle2,
+  AlertCircle,
   User,
   GraduationCap,
   Briefcase,
@@ -43,7 +44,7 @@ type WizardStep = 'welcome' | 'lookup' | 'identity' | 'career' | 'story' | 'comp
 
 const SIGNUP_STEPS: WizardStep[] = ['welcome', 'lookup', 'identity', 'career', 'story'];
 const EDIT_STEPS: WizardStep[] = ['identity', 'career', 'story'];
-const ALUMNI_STEPS: WizardStep[] = ['welcome', 'identity', 'career', 'story'];
+const ALUMNI_STEPS: WizardStep[] = ['welcome', 'lookup', 'identity', 'career', 'story'];
 
 function getSteps(mode: string) {
   if (mode === 'edit') return EDIT_STEPS;
@@ -59,6 +60,52 @@ const STEP_META: Record<WizardStep, { icon: typeof User; label: string; color: s
   story: { icon: FileText, label: 'Your Story', color: '#FB923C' },
   complete: { icon: CheckCircle2, label: 'Complete', color: '#34D399' },
 };
+
+function validateLinkedInUrl(url: string): string | null {
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  const pattern = /^(https?:\/\/)?([a-z]{2,3}\.)?linkedin\.com\/(in|pub|company)\/[a-zA-Z0-9_\-./%]+$/i;
+  const genericPattern = /^(https?:\/\/)?([a-z]{2,3}\.)?linkedin\.com\/[a-zA-Z0-9_\-./%]+$/i;
+  if (!pattern.test(trimmed) && !genericPattern.test(trimmed)) {
+    return 'Enter a valid LinkedIn profile URL (e.g. https://linkedin.com/in/username)';
+  }
+  return null;
+}
+
+function validateFacebookUrl(url: string): string | null {
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  const pattern = /^(https?:\/\/)?([a-z]{2,3}\.)?(facebook\.com|fb\.com)\/[a-zA-Z0-9_\-./%?=&]+$/i;
+  if (!pattern.test(trimmed)) {
+    return 'Enter a valid Facebook profile URL (e.g. https://facebook.com/username)';
+  }
+  return null;
+}
+
+function validatePhoneNumber(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return 'Phone number is required.';
+  }
+  let compact = trimmed.replace(/[\s\-().]/g, '');
+  if (compact.startsWith('+880')) compact = `0${compact.slice(4)}`;
+  else if (compact.startsWith('880')) compact = `0${compact.slice(3)}`;
+  else if (compact.startsWith('+88')) compact = compact.slice(3);
+
+  if (/^1[3-9]\d{8}$/.test(compact)) {
+    compact = '0' + compact;
+  }
+
+  if (compact.length < 11) {
+    return 'Enter a complete 11-digit mobile number (e.g. 017XXXXXXXX).';
+  }
+
+  const result = normalizePhoneNumber(compact);
+  if (!result.isValid) {
+    return result.error || 'Enter a valid Bangladesh mobile number as 01XXXXXXXXX.';
+  }
+  return null;
+}
 
 /* ─── Animated Constellation Particles ─── */
 function ConstellationParticles() {
@@ -451,6 +498,8 @@ function FormInput({
   pattern,
   value,
   onChange,
+  onBlur,
+  warning,
   placeholder,
   mono,
   hint,
@@ -464,6 +513,8 @@ function FormInput({
   pattern?: string;
   value: string;
   onChange: (v: string) => void;
+  onBlur?: () => void;
+  warning?: string | null;
   placeholder?: string;
   mono?: boolean;
   hint?: React.ReactNode;
@@ -484,11 +535,21 @@ function FormInput({
         readOnly={readOnly}
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        onBlur={onBlur}
         placeholder={placeholder}
-        className={`w-full bg-slate-900/80 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/20 transition-all ${mono ? 'font-mono' : ''
-          } ${readOnly ? 'text-slate-400 cursor-not-allowed' : ''}`}
+        className={`w-full bg-slate-900/80 border rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none transition-all ${warning
+          ? 'border-amber-500/80 focus:border-amber-500 focus:ring-1 focus:ring-amber-500/30'
+          : 'border-slate-800 focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/20'
+          } ${mono ? 'font-mono' : ''} ${readOnly ? 'text-slate-400 cursor-not-allowed' : ''}`}
       />
-      {hint && <span className="text-[11px] text-slate-500 mt-1 block">{hint}</span>}
+      {warning ? (
+        <span className="text-[11px] text-amber-400 mt-1.5 flex items-center gap-1.5 font-normal">
+          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+          {warning}
+        </span>
+      ) : hint ? (
+        <span className="text-[11px] text-slate-500 mt-1 block">{hint}</span>
+      ) : null}
     </label>
   );
 }
@@ -568,6 +629,10 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   const [bio, setBio] = useState(session?.bio || '');
   const [linkedinUrl, setLinkedinUrl] = useState(session?.linkedinUrl || '');
   const [facebookUrl, setFacebookUrl] = useState(session?.facebookUrl || '');
+  const [phoneWarning, setPhoneWarning] = useState<string | null>(null);
+  const [linkedinWarning, setLinkedinWarning] = useState<string | null>(null);
+  const [facebookWarning, setFacebookWarning] = useState<string | null>(null);
+  const [welcomeModal, setWelcomeModal] = useState<{ isOpen: boolean; name: string } | null>(null);
   const [district, setDistrict] = useState(session?.district || '');
   const [division, setDivision] = useState(session?.division || '');
   const [upazila, setUpazila] = useState(session?.upazila || '');
@@ -599,6 +664,97 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     directoryAccountService.listBatches().then(setBatches);
   }, []);
 
+  const batchOptions = useMemo(() => {
+    const list = batches.map((batch) => ({
+      value: batch.id,
+      label: publicBatchName(batch.display_name),
+      searchText: batch.display_name,
+    }));
+    if (batchId && batchName && !list.some((b) => b.value === batchId)) {
+      list.unshift({
+        value: batchId,
+        label: publicBatchName(batchName),
+        searchText: batchName,
+      });
+    }
+    return list;
+  }, [batches, batchId, batchName]);
+
+  const handlePhoneBlur = () => {
+    let clean = phone.trim();
+    if (clean.length === 10 && /^1[3-9]\d{8}$/.test(clean)) {
+      clean = '0' + clean;
+      setPhone(clean);
+    }
+    setPhoneWarning(validatePhoneNumber(clean));
+  };
+
+  const handlePhoneChange = (val: string) => {
+    let digits = val.replace(/\D/g, '');
+    if (digits.startsWith('880')) {
+      digits = '0' + digits.slice(3);
+    } else if (digits.startsWith('88') && digits.length >= 12) {
+      digits = digits.slice(2);
+    }
+    digits = digits.slice(0, 11);
+    setPhone(digits);
+
+    // Instant validation like link validation:
+    if (digits.length === 11) {
+      setPhoneWarning(validatePhoneNumber(digits));
+    } else if (phoneWarning) {
+      setPhoneWarning(null);
+    }
+  };
+
+  const handleLinkedinBlur = () => {
+    setLinkedinWarning(validateLinkedInUrl(linkedinUrl));
+  };
+
+  const handleFacebookBlur = () => {
+    setFacebookWarning(validateFacebookUrl(facebookUrl));
+  };
+
+  const handleIdentityContinue = () => {
+    setErrorMessage('');
+
+    if (!fullName.trim()) {
+      setErrorMessage('Full name is required.');
+      return;
+    }
+
+    if (mode === 'alumni' && !batchId) {
+      setErrorMessage('Choose a batch.');
+      return;
+    }
+
+    let cleanPhone = phone.trim();
+    if (cleanPhone.length === 10 && /^1[3-9]\d{8}$/.test(cleanPhone)) {
+      cleanPhone = '0' + cleanPhone;
+      setPhone(cleanPhone);
+    }
+
+    const pWarn = validatePhoneNumber(cleanPhone);
+    if (pWarn) {
+      setPhoneWarning(pWarn);
+      return;
+    }
+
+    const liWarn = validateLinkedInUrl(linkedinUrl);
+    if (liWarn) {
+      setLinkedinWarning(liWarn);
+      return;
+    }
+
+    const fbWarn = validateFacebookUrl(facebookUrl);
+    if (fbWarn) {
+      setFacebookWarning(fbWarn);
+      return;
+    }
+
+    goNext();
+  };
+
   const goNext = useCallback(() => {
     const next = currentIndex + 1;
     if (next < steps.length) {
@@ -615,7 +771,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     }
   }, [currentIndex, steps]);
 
-  /* ─ Lookup handler (signup only) ─ */
+  /* ─ Lookup handler ─ */
   const handleLookup = async (event: React.FormEvent) => {
     event.preventDefault();
     setErrorMessage('');
@@ -627,10 +783,25 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       return;
     }
     setStudentId(lookupId.trim());
-    setFullName(result.officialName);
-    setBatchId(result.batchId);
-    setBatchName(result.batchName);
-    if (result.graduationYear) setGraduationYear(String(result.graduationYear));
+    if (result.officialName) {
+      setFullName(result.officialName);
+    }
+    if (result.batchId) {
+      setBatchId(result.batchId);
+      setBatchName(result.batchName);
+    }
+    if (result.graduationYear) {
+      setGraduationYear(String(result.graduationYear));
+    }
+    // Show welcome popup mentioning name or generic welcome
+    setWelcomeModal({
+      isOpen: true,
+      name: result.officialName ? result.officialName.trim() : '',
+    });
+  };
+
+  const handleWelcomeModalContinue = () => {
+    setWelcomeModal(null);
     goNext();
   };
 
@@ -638,8 +809,15 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setErrorMessage('');
-    if (!/^\d{11}$/.test(phone)) {
-      setErrorMessage('Enter a valid 11-digit phone number after +88.');
+    let currentPhone = phone.trim();
+    if (currentPhone.length === 10 && /^1[3-9]\d{8}$/.test(currentPhone)) {
+      currentPhone = '0' + currentPhone;
+      setPhone(currentPhone);
+    }
+    const phoneCheck = normalizePhoneNumber(currentPhone);
+    if (!phoneCheck.isValid) {
+      setCurrentStep('identity');
+      setPhoneWarning(phoneCheck.error || 'Enter a valid 11-digit phone number after +88.');
       return;
     }
     const year = graduationYear.trim() ? Number(graduationYear) : null;
@@ -648,13 +826,14 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       return;
     }
     if (!batchId) {
+      setCurrentStep('identity');
       setErrorMessage('Choose a batch.');
       return;
     }
 
     const input = {
       fullName,
-      phone: '+88' + phone,
+      phone: '+88' + currentPhone,
       batchId,
       graduationYear: year,
       email,
@@ -724,10 +903,12 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     isSubmit,
     submitLabel,
     canGoBack = true,
+    onNext,
   }: {
     isSubmit?: boolean;
     submitLabel?: string;
     canGoBack?: boolean;
+    onNext?: () => void;
   }) => (
     <div className="flex items-center gap-3 pt-4">
       {canGoBack && currentIndex > 0 && (
@@ -769,7 +950,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       ) : (
         <motion.button
           type="button"
-          onClick={goNext}
+          onClick={onNext || goNext}
           className="flex-1 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-sm shadow-lg shadow-blue-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
           whileHover={{ scale: 1.01, x: 2 }}
           whileTap={{ scale: 0.98 }}
@@ -894,7 +1075,18 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                       onChange={setFullName}
                       placeholder="e.g. Md. Name"
                     />
-                    {mode === 'signup' && (
+                    {(mode === 'signup' || mode === 'alumni') && (
+                      <FormInput
+                        label="Student ID"
+                        icon={Hash}
+                        readOnly
+                        value={studentId}
+                        onChange={() => { }}
+                        mono
+                        hint="Verified Student ID."
+                      />
+                    )}
+                    {mode === 'edit' && studentId && (
                       <FormInput
                         label="Student ID"
                         icon={Hash}
@@ -904,25 +1096,18 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                         mono
                       />
                     )}
-                    {mode === 'alumni' && (
-                      <FormInput
-                        label="Student ID"
-                        icon={Hash}
-                        inputMode="numeric"
-                        value={studentId}
-                        onChange={(value) => setStudentId(value.replace(/\D/g, ''))}
-                        placeholder="Optional"
-                        hint="Optional. Add a roster student ID to open the full directory. You can add it later."
-                        mono
-                      />
-                    )}
                     <label className="block text-xs font-semibold text-slate-300">
                       <span className="flex items-center gap-1.5 mb-1.5">
                         <Phone className="w-3.5 h-3.5 text-slate-500" />
                         Phone Number
                         <span className="text-blue-400 text-[10px]">*</span>
                       </span>
-                      <div className="flex items-center bg-slate-900/80 border border-slate-800 rounded-xl overflow-hidden focus-within:border-blue-500/50 focus-within:ring-1 focus-within:ring-blue-500/20 transition-all">
+                      <div
+                        className={`flex items-center bg-slate-900/80 border rounded-xl overflow-hidden transition-all ${phoneWarning
+                          ? 'border-amber-500/80 focus-within:border-amber-500 focus-within:ring-1 focus-within:ring-amber-500/30'
+                          : 'border-slate-800 focus-within:border-blue-500/50 focus-within:ring-1 focus-within:ring-blue-500/20'
+                          }`}
+                      >
                         <span className="px-3 py-2.5 text-sm font-mono text-blue-400 bg-slate-800/60 border-r border-slate-700 select-none whitespace-nowrap">+88</span>
                         <input
                           type="tel"
@@ -930,17 +1115,27 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                           maxLength={11}
                           readOnly={mode === 'edit'}
                           value={phone}
-                          onChange={(e) => {
-                            const digits = e.target.value.replace(/\D/g, '').slice(0, 11);
-                            setPhone(digits);
-                          }}
+                          onChange={(e) => handlePhoneChange(e.target.value)}
+                          onBlur={handlePhoneBlur}
                           placeholder="017XXXXXXXX"
-                          className={`flex-1 bg-transparent px-3 py-2.5 text-sm font-mono text-white placeholder-slate-600 focus:outline-none ${mode === 'edit' ? 'text-slate-400 cursor-not-allowed' : ''}`}
+                          className={`flex-1 bg-transparent px-3 py-2.5 text-sm font-mono text-white placeholder-slate-600 focus:outline-none ${mode === 'edit' ? 'text-slate-400 cursor-not-allowed' : ''
+                            }`}
                         />
                       </div>
+                      {phoneWarning ? (
+                        <p className="mt-1.5 text-[11px] text-amber-400 flex items-center gap-1.5 font-normal">
+                          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                          <span>{phoneWarning}</span>
+                        </p>
+                      ) : phone.length === 11 && normalizePhoneNumber(phone).isValid ? (
+                        <p className="mt-1.5 text-[11px] text-emerald-400 flex items-center gap-1.5 font-normal">
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>Valid {normalizePhoneNumber(phone).carrier} number</span>
+                        </p>
+                      ) : null}
                       <div className="flex items-center space-x-3 mt-2 text-slate-400 text-[10px]">
                         <div className="w-1.5 h-1.5 rounded-full bg-green-500"></div>
-                        <p>Visble to alumni only, not public</p>
+                        <p>Visible to alumni only, not public</p>
                       </div>
                     </label>
                     <FormInput
@@ -965,11 +1160,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                           />
                         ) : (
                           <BatchSearchField
-                            options={batches.map((batch) => ({
-                              value: batch.id,
-                              label: publicBatchName(batch.display_name),
-                              searchText: batch.display_name,
-                            }))}
+                            options={batchOptions}
                             value={batchId}
                             onChange={setBatchId}
                             className="w-full bg-slate-900/80 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/20 transition-all"
@@ -992,7 +1183,12 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                       icon={Linkedin}
                       type="url"
                       value={linkedinUrl}
-                      onChange={setLinkedinUrl}
+                      onChange={(val) => {
+                        setLinkedinUrl(val);
+                        if (linkedinWarning) setLinkedinWarning(null);
+                      }}
+                      onBlur={handleLinkedinBlur}
+                      warning={linkedinWarning}
                       placeholder="https://linkedin.com/in/username"
                     />
                     <FormInput
@@ -1000,7 +1196,12 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                       icon={Facebook}
                       type="url"
                       value={facebookUrl}
-                      onChange={setFacebookUrl}
+                      onChange={(val) => {
+                        setFacebookUrl(val);
+                        if (facebookWarning) setFacebookWarning(null);
+                      }}
+                      onBlur={handleFacebookBlur}
+                      warning={facebookWarning}
                       placeholder="https://facebook.com/username"
                     />
                     <div className="sm:col-span-2">
@@ -1017,7 +1218,16 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                       />
                     </div>
                   </div>
-                  <NavButtons canGoBack={mode !== 'edit'} />
+                  {errorMessage && (
+                    <motion.div
+                      className="p-3 rounded-xl bg-rose-950/40 border border-rose-500/30 text-rose-300 text-xs"
+                      initial={{ opacity: 0, y: -5 }}
+                      animate={{ opacity: 1, y: 0 }}
+                    >
+                      {errorMessage}
+                    </motion.div>
+                  )}
+                  <NavButtons canGoBack={mode !== 'edit'} onNext={handleIdentityContinue} />
                 </div>
               </StepCard>
             )}
@@ -1119,6 +1329,71 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
           </AnimatePresence>
         </div>
       </div>
+
+      {/* Welcome Popup Modal after successful lookup */}
+      <AnimatePresence>
+        {welcomeModal?.isOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+            <motion.div
+              className="relative w-full max-w-md rounded-2xl bg-[#0b1224] border border-blue-500/30 p-6 sm:p-8 text-center shadow-2xl overflow-hidden"
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              transition={{ duration: 0.3, ease: 'easeOut' }}
+            >
+              {/* Glowing background orb */}
+              <div className="absolute -top-16 -right-16 w-36 h-36 bg-blue-500/20 rounded-full blur-2xl pointer-events-none" />
+              <div className="absolute -bottom-16 -left-16 w-36 h-36 bg-purple-500/20 rounded-full blur-2xl pointer-events-none" />
+
+              {/* Icon badge */}
+              <motion.div
+                className="mx-auto mb-5 w-16 h-16 rounded-2xl bg-gradient-to-tr from-blue-600/30 to-purple-600/30 border border-blue-500/40 flex items-center justify-center text-blue-400 shadow-lg shadow-blue-500/10"
+                initial={{ scale: 0 }}
+                animate={{ scale: 1 }}
+                transition={{ type: 'spring', stiffness: 260, damping: 20, delay: 0.1 }}
+              >
+                <Sparkles className="w-8 h-8 text-blue-400" />
+              </motion.div>
+
+              {/* Headline */}
+              <h3 className="text-xl sm:text-2xl font-extrabold text-white mb-2 tracking-tight">
+                {welcomeModal.name ? (
+                  <>
+                    Welcome,{' '}
+                    <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-indigo-300">
+                      {welcomeModal.name}
+                    </span>
+                    !
+                  </>
+                ) : (
+                  <>Welcome to <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-indigo-300">IBA RU Network</span>!</>
+                )}
+              </h3>
+
+              {/* Body */}
+              <p className="text-xs sm:text-sm text-slate-300 mb-6 leading-relaxed">
+                {welcomeModal.name ? (
+                  <>Your student ID has been found in the institutional database. Click <span className="text-blue-400 font-bold">Continue</span> to finish your onboarding.</>
+                ) : (
+                  <>Your student ID has been found in the institutional database. Click <span className="text-blue-400 font-bold">Continue</span> to finish your onboarding.</>
+                )}
+              </p>
+
+              {/* Action */}
+              <motion.button
+                type="button"
+                onClick={handleWelcomeModalContinue}
+                className="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-sm shadow-xl shadow-blue-600/30 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+              >
+                <span>Continue</span>
+                <ArrowRight className="w-4 h-4" />
+              </motion.button>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

@@ -1,17 +1,12 @@
-import React, { lazy, Suspense, useEffect, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { clearStudentSession, getStudentSession, setStudentSession, StudentSession } from './lib/session';
+import { AppRoute, AppTab, canonicalPath, linkProps, parseLocation, pathForRoute } from './lib/router';
 import { Navbar } from './components/shared/Navbar';
 import { Footer } from './components/shared/Footer';
 import { HeroSearch } from './components/home/HeroSearch';
 import { NetworkMetrics } from './components/home/NetworkMetrics';
 import { CompanyMarquee } from './components/home/CompanyMarquee';
 import { DetectedEntityType } from './services/search-service';
-
-const SUPERADMIN_PATH = '/superadmin';
-
-function isSuperadminPath(pathname: string = window.location.pathname) {
-  return pathname === SUPERADMIN_PATH || pathname === `${SUPERADMIN_PATH}/`;
-}
 
 const SearchResultsView = lazy(() =>
   import('./components/search/SearchResultsView').then((module) => ({ default: module.SearchResultsView }))
@@ -49,108 +44,80 @@ function SectionFallback() {
 }
 
 export default function App() {
-  const [currentTab, setCurrentTab] = useState<string>(() =>
-    isSuperadminPath() ? 'admin' : 'home'
-  );
+  const [route, setRoute] = useState<AppRoute>(() => parseLocation());
   const [studentSession, setStudentSessionState] = useState<StudentSession | null>(() => getStudentSession());
-  const [activeProfileSlug, setActiveProfileSlug] = useState<string>('');
-  const [activeCompanySlug, setActiveCompanySlug] = useState<string>('');
-  const [activeBatchCode, setActiveBatchCode] = useState<string>('');
-  const [directorySearchQuery, setDirectorySearchQuery] = useState<string>('');
 
+  const currentTab = route.tab;
+  const activeProfileSlug = currentTab === 'alumni' ? route.param : '';
+  const activeCompanySlug = currentTab === 'companies' ? route.param : '';
+  const activeBatchCode = currentTab === 'batches' ? route.param : '';
+  const directorySearchQuery = currentTab === 'directory' ? route.param : '';
+
+  // Normalize aliases and trailing slashes (e.g. /directory → /directories) and keep state in sync with back/forward.
   useEffect(() => {
-    const onPopState = () => {
-      if (isSuperadminPath()) {
-        setCurrentTab('admin');
-        return;
-      }
-      setCurrentTab((tab) => (tab === 'admin' ? 'home' : tab));
-    };
+    const canonical = canonicalPath();
+    if (canonical) window.history.replaceState({}, '', canonical);
+    const onPopState = () => setRoute(parseLocation());
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  useEffect(() => {
-    if (currentTab === 'admin' && !isSuperadminPath()) {
-      window.history.replaceState({}, '', SUPERADMIN_PATH);
+  const goTo = useCallback((tab: AppTab, param = '', options: { scroll?: boolean } = {}) => {
+    const path = pathForRoute(tab, param);
+    if (`${window.location.pathname}${window.location.search}` !== path) {
+      window.history.pushState({}, '', path);
     }
-  }, [currentTab]);
+    setRoute({ tab, param: tab === 'directory' || tab === 'alumni' || tab === 'companies' || tab === 'batches' ? param : '' });
+    if (options.scroll !== false) window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
 
   // Handle intelligent search entity selection
   const handleSelectEntity = (type: DetectedEntityType, targetUrl: string) => {
     if (type === 'organization') {
-      const slug = targetUrl.replace('/companies/', '');
-      setActiveCompanySlug(slug);
-      setCurrentTab('companies');
+      goTo('companies', targetUrl.replace('/companies/', ''));
     } else if (type === 'batch') {
-      const code = targetUrl.replace('/batches/', '');
-      setActiveBatchCode(code);
-      setCurrentTab('batches');
+      goTo('batches', targetUrl.replace('/batches/', ''));
     } else if (type === 'person' || type === 'career_role') {
-      const slug = targetUrl.replace('/alumni/', '');
-      setActiveProfileSlug(slug);
-      setCurrentTab('alumni');
+      goTo('alumni', targetUrl.replace('/alumni/', ''));
     } else if (type === 'student_id') {
-      setCurrentTab('claim');
+      goTo('claim');
     } else if (type === 'location') {
       const loc = targetUrl.split('location=')[1];
-      setDirectorySearchQuery(decodeURIComponent(loc || ''));
-      setCurrentTab('directory');
+      goTo('directory', decodeURIComponent(loc || ''));
     } else {
-      setCurrentTab('directory');
+      goTo('directory');
     }
   };
 
   const openSession = (session: StudentSession) => {
     setStudentSession(session);
     setStudentSessionState(session);
-    setCurrentTab('update_profile');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    goTo('update_profile');
   };
 
   const handleSignOut = () => {
     clearStudentSession();
     setStudentSessionState(null);
-    setActiveProfileSlug('');
-    setCurrentTab('home');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    goTo('home');
   };
 
   const handleNavigate = (tab: string, param?: string) => {
-    if (tab === 'admin') {
-      if (!isSuperadminPath()) {
-        window.history.pushState({}, '', SUPERADMIN_PATH);
-      }
-      setCurrentTab('admin');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
-    if (tab === 'directory') {
-      setDirectorySearchQuery(param || '');
-      setActiveProfileSlug('');
-    } else if (tab === 'companies') {
-      setActiveCompanySlug(param || '');
-    } else if (tab === 'batches') {
-      setActiveBatchCode(param || '');
-    }
-    if (isSuperadminPath()) {
-      window.history.pushState({}, '', '/');
-    }
-    setCurrentTab(tab);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    goTo(tab as AppTab, param || '');
   };
+
+  // A profile URL with no slug has nothing to show; send it to the directory.
+  useEffect(() => {
+    if (currentTab === 'alumni' && !activeProfileSlug) {
+      window.history.replaceState({}, '', pathForRoute('directory'));
+      setRoute({ tab: 'directory', param: '' });
+    }
+  }, [currentTab, activeProfileSlug]);
 
   // Dedicated Admin Area Shell & Auth Boundary — reachable at /superadmin only
   if (currentTab === 'admin') {
     return (
       <Suspense fallback={<div className="min-h-screen bg-[#040711]" role="status" aria-label="Loading" />}>
-        <AdminLayout
-          onBackToPublic={() => {
-            window.history.pushState({}, '', '/');
-            setCurrentTab('home');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-        />
+        <AdminLayout onBackToPublic={() => goTo('home')} />
       </Suspense>
     );
   }
@@ -180,17 +147,13 @@ export default function App() {
             {/* Bottom Horizontal Organization Logo Marquee */}
             <div className="pb-8 sm:pb-12">
               <CompanyMarquee 
-                onSelectCompany={(slug) => {
-                  setActiveCompanySlug(slug);
-                  setCurrentTab('companies');
-                }} 
+                onSelectCompany={(slug) => goTo('companies', slug)} 
               />
               <div className="mt-8 flex flex-col items-center gap-3 px-4">
                 {/* ── Hero CTA: Join the Network ── */}
-                <button
-                  type="button"
-                  onClick={() => handleNavigate('alumni_link')}
-                  className="join-network-btn group relative overflow-hidden rounded-full px-14 py-4 text-lg font-bold tracking-wide text-white shadow-[0_0_32px_rgba(37,99,235,0.35)] transition-all duration-300 hover:shadow-[0_0_48px_rgba(37,99,235,0.5)] hover:scale-[1.03] active:scale-[0.98]"
+                <a
+                  {...linkProps('alumni_link', handleNavigate)}
+                  className="join-network-btn group relative overflow-hidden rounded-full px-14 py-4 text-lg font-bold tracking-wide text-white shadow-[0_0_32px_rgba(37,99,235,0.35)] transition-all duration-300 hover:shadow-[0_0_48px_rgba(37,99,235,0.5)] hover:scale-[1.03] active:scale-[0.98] cursor-pointer"
                   style={{
                     background: 'linear-gradient(160deg, #1e3a5f 0%, #1d4ed8 45%, #3b82f6 100%)',
                   }}
@@ -201,24 +164,16 @@ export default function App() {
                     <svg className="w-5 h-5 opacity-90" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197" /></svg>
                     Join the Network
                   </span>
-                </button>
+                </a>
 
-                {/* ── Sub-actions: Sign Up & Log In ── */}
-                <div className="flex w-full max-w-[340px] gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleNavigate('claim')}
-                    className="flex-1 rounded-full py-2.5 text-sm font-semibold text-slate-200 bg-white/[0.06] border border-white/10 backdrop-blur-sm transition-all duration-200 hover:bg-white/[0.12] hover:border-white/20 hover:text-white"
+                {/* ── Sub-action: Log In right below Join the Network ── */}
+                <div className="w-full max-w-[280px]">
+                  <a
+                    {...linkProps('login', handleNavigate)}
+                    className="block text-center w-full rounded-full py-2.5 text-sm font-semibold text-slate-300 bg-white/[0.05] border border-slate-700/80 backdrop-blur-sm transition-all duration-200 hover:bg-white/[0.1] hover:border-slate-500 hover:text-white cursor-pointer"
                   >
-                    Sign Up
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleNavigate('login')}
-                    className="flex-1 rounded-full py-2.5 text-sm font-semibold text-slate-400 bg-transparent border border-slate-800 transition-all duration-200 hover:border-slate-600 hover:text-slate-200 hover:bg-white/[0.04]"
-                  >
-                    Log In
-                  </button>
+                    Log in
+                  </a>
                 </div>
               </div>
             </div>
@@ -231,26 +186,17 @@ export default function App() {
           <SearchResultsView
             searchQuery={directorySearchQuery}
             onBackToSearch={() => handleNavigate('home')}
-            onSelectProfile={(slug) => {
-              setActiveProfileSlug(slug);
-              setCurrentTab('alumni');
-            }}
+            onSelectProfile={(slug) => goTo('alumni', slug)}
           />
         )}
 
         {currentTab === 'alumni' && (
           <AlumniProfileView
-            slug={activeProfileSlug || 'md-abdullah-rahman-bb3'}
-            onBack={() => setCurrentTab('directory')}
-            onSelectBatch={(code) => {
-              setActiveBatchCode(code);
-              setCurrentTab('batches');
-            }}
-            onSelectCompany={(slug) => {
-              setActiveCompanySlug(slug);
-              setCurrentTab('companies');
-            }}
-            onSelectProfile={(slug) => setActiveProfileSlug(slug)}
+            slug={activeProfileSlug}
+            onBack={() => goTo('directory')}
+            onSelectBatch={(code) => goTo('batches', code)}
+            onSelectCompany={(slug) => goTo('companies', slug)}
+            onSelectProfile={(slug) => goTo('alumni', slug)}
           />
         )}
 
@@ -258,20 +204,14 @@ export default function App() {
           activeCompanySlug ? (
             <CompanyProfileView
               selectedSlug={activeCompanySlug}
-              onBackToDirectory={() => setActiveCompanySlug('')}
-              onSelectCompany={(slug) => setActiveCompanySlug(slug)}
-              onSelectProfile={(slug) => {
-                setActiveProfileSlug(slug);
-                setCurrentTab('alumni');
-              }}
-              onSelectBatch={(code) => {
-                setActiveBatchCode(code);
-                setCurrentTab('batches');
-              }}
+              onBackToDirectory={() => goTo('companies')}
+              onSelectCompany={(slug) => goTo('companies', slug)}
+              onSelectProfile={(slug) => goTo('alumni', slug)}
+              onSelectBatch={(code) => goTo('batches', code)}
             />
           ) : (
             <CompanyOverviewView
-              onSelectCompany={(slug) => setActiveCompanySlug(slug)}
+              onSelectCompany={(slug) => goTo('companies', slug)}
             />
           )
         )}
@@ -279,33 +219,18 @@ export default function App() {
         {currentTab === 'batches' && (
           <BatchDirectoryView
             selectedCode={activeBatchCode}
-            onSelectBatch={(code) => setActiveBatchCode(code)}
-            onSelectProfile={(slug) => {
-              setActiveProfileSlug(slug);
-              setCurrentTab('alumni');
-            }}
-            onSelectCompany={(slug) => {
-              setActiveCompanySlug(slug);
-              setCurrentTab('companies');
-            }}
-            onNavigateToClaim={() => setCurrentTab('claim')}
+            onSelectBatch={(code) => goTo('batches', code)}
+            onSelectProfile={(slug) => goTo('alumni', slug)}
+            onSelectCompany={(slug) => goTo('companies', slug)}
+            onNavigateToClaim={() => goTo('claim')}
           />
         )}
 
         {currentTab === 'analytics' && (
           <AnalyticsView
-            onSelectCompany={(slug) => {
-              setActiveCompanySlug(slug);
-              setCurrentTab('companies');
-            }}
-            onNavigateToDirectory={(query) => {
-              setDirectorySearchQuery(query || '');
-              setCurrentTab('directory');
-            }}
-            onSelectProfile={(slug) => {
-              setActiveProfileSlug(slug);
-              setCurrentTab('alumni');
-            }}
+            onSelectCompany={(slug) => goTo('companies', slug)}
+            onNavigateToDirectory={(query) => goTo('directory', query || '')}
+            onSelectProfile={(slug) => goTo('alumni', slug)}
           />
         )}
 
@@ -321,7 +246,7 @@ export default function App() {
             <LoginView
               reason="Log in to edit your profile."
               onSuccess={openSession}
-              onNavigateToSignUp={() => setCurrentTab('claim')}
+              onNavigateToSignUp={() => goTo('alumni_link')}
             />
           )
         )}
@@ -329,7 +254,7 @@ export default function App() {
         {currentTab === 'login' && (
           <LoginView
             onSuccess={openSession}
-            onNavigateToSignUp={() => setCurrentTab('claim')}
+            onNavigateToSignUp={() => goTo('alumni_link')}
           />
         )}
 
@@ -341,7 +266,7 @@ export default function App() {
           <OnboardingWizard
             mode="alumni"
             onSignedIn={openSession}
-            onFinished={() => setCurrentTab('directory')}
+            onFinished={() => goTo('directory')}
           />
         )}
         </Suspense>

@@ -33,7 +33,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ reason, onSuccess, onNavig
       <div className="text-center mb-8">
         <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">Log in</h1>
         <p className="text-xs sm:text-sm text-slate-400 mt-1 max-w-md mx-auto">
-          {reason || 'Current students: student ID and phone. Alumni without a student ID: phone only.'}
+          {reason || 'Alumni and current students: enter your registered phone number (and Student ID if applicable) to log in.'}
         </p>
       </div>
 
@@ -46,7 +46,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ reason, onSuccess, onNavig
             pattern="[0-9]*"
             value={studentId}
             onChange={(event) => setStudentId(event.target.value.replace(/\D/g, ''))}
-            placeholder="Optional for alumni"
+            placeholder="Optional if using registered phone"
             className="w-full bg-slate-900/90 border border-slate-800 rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-blue-500/60"
           />
         </div>
@@ -67,7 +67,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ reason, onSuccess, onNavig
         <button
           type="submit"
           disabled={loading}
-          className="w-full py-3 rounded-xl bg-[#0066FF] hover:bg-blue-600 text-white font-semibold text-sm flex items-center justify-center gap-2 disabled:opacity-50"
+          className="w-full py-3 rounded-xl bg-[#0066FF] hover:bg-blue-600 text-white font-semibold text-sm flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
         >
           <span>{loading ? 'Checking your account...' : 'Log in'}</span>
           <ArrowRight className="w-4 h-4" />
@@ -75,9 +75,9 @@ export const LoginView: React.FC<LoginViewProps> = ({ reason, onSuccess, onNavig
         <button
           type="button"
           onClick={onNavigateToSignUp}
-          className="w-full text-center text-[11px] text-slate-400 hover:text-blue-300 underline underline-offset-2"
+          className="w-full text-center text-[11px] text-slate-400 hover:text-blue-300 underline underline-offset-2 cursor-pointer"
         >
-          New here? Sign up
+          New here? Join the Network
         </button>
       </form>
     </div>

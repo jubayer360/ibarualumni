@@ -180,9 +180,12 @@ export const EducationSection: React.FC<EducationSectionProps> = ({
                   Start Year
                 </label>
                 <input
-                  type="number"
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  placeholder="e.g. 2020"
                   value={formData.start_year}
-                  onChange={(e) => setFormData({ ...formData, start_year: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, start_year: e.target.value.replace(/\D/g, '').slice(0, 4) })}
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-purple-500"
                 />
               </div>
@@ -191,9 +194,12 @@ export const EducationSection: React.FC<EducationSectionProps> = ({
                   End Year / Graduation
                 </label>
                 <input
-                  type="number"
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  placeholder="e.g. 2024"
                   value={formData.end_year}
-                  onChange={(e) => setFormData({ ...formData, end_year: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, end_year: e.target.value.replace(/\D/g, '').slice(0, 4) })}
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-purple-500"
                 />
               </div>

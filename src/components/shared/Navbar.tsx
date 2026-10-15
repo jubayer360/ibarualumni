@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  Landmark, 
   ArrowRight, 
   Menu, 
   X, 
@@ -11,10 +10,12 @@ import {
   ExternalLink,
   Mail
 } from 'lucide-react';
+import ruLogo from '../../rulogo.png';
 import { profileService } from '../../services/profile-service';
 import { batchService } from '../../services/batch-service';
 import { publicBatchName } from '../../lib/batch-label';
 import { getStudentSession } from '../../lib/session';
+import { AppTab, linkProps } from '../../lib/router';
 
 interface NavbarProps {
   currentTab: string;
@@ -47,7 +48,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
       : studentSession?.batchName || ''
   );
 
-  const navItems = [
+  const navItems: Array<{ id: AppTab; label: string }> = [
     { id: 'directory', label: 'Directory' },
     { id: 'companies', label: 'Companies' },
     { id: 'batches', label: 'Batches' },
@@ -64,13 +65,17 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
     <header className="relative z-40 w-full bg-transparent">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-20">
-          {/* Brand Logo (Matching reference design with institutional pillars icon) */}
-          <div 
-            onClick={() => onNavigate('home')} 
+          {/* Brand Logo */}
+          <a
+            {...linkProps('home', onNavigate)}
             className="flex items-center gap-3 cursor-pointer group select-none"
           >
-            <div className="w-10 h-10 rounded-lg flex items-center justify-center text-white transition-transform group-hover:scale-105">
-              <Landmark className="w-7 h-7 text-white stroke-[1.75]" />
+            <div className="w-10 h-10 rounded-lg flex items-center justify-center transition-transform group-hover:scale-105">
+              <img 
+                src={ruLogo} 
+                alt="RU Logo" 
+                className="w-10 h-10 object-contain drop-shadow-sm" 
+              />
             </div>
             <div>
               <div className="font-extrabold text-white tracking-wider text-base leading-tight flex items-center gap-1.5">
@@ -80,16 +85,17 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
                 Alumni Network
               </p>
             </div>
-          </div>
+          </a>
 
           {/* Desktop Navigation Links */}
           <nav className="hidden lg:flex items-center gap-6">
             {navItems.map(item => {
               const isActive = currentTab === item.id;
               return (
-                <button
+                <a
                   key={item.id}
-                  onClick={() => onNavigate(item.id)}
+                  {...linkProps(item.id, onNavigate)}
+                  aria-current={isActive ? 'page' : undefined}
                   className={`text-sm transition-colors cursor-pointer relative py-1 ${
                     isActive
                       ? 'text-white font-medium'
@@ -100,7 +106,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
                   {isActive && (
                     <span className="absolute -bottom-1.5 left-0 right-0 h-[2px] bg-[#38BDF8] rounded-full shadow-[0_0_8px_rgba(56,189,248,0.8)]" />
                   )}
-                </button>
+                </a>
               );
             })}
           </nav>
@@ -262,27 +268,21 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
                 </button>
               </div>
             ) : (
-              /* Public View Mode (Default) — Alumni is the primary guest CTA */
+              /* Public View Mode (Default) — Two buttons: Join the Network & Log In */
               <div className="flex items-center gap-2 shrink-0">
-                <button
-                  onClick={() => onNavigate('alumni_link')}
+                <a
+                  {...linkProps('alumni_link', onNavigate)}
                   className="whitespace-nowrap flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold bg-[#0066FF] hover:bg-[#0055DD] text-white shadow-md shadow-blue-600/25 transition-all cursor-pointer"
                 >
-                  <span>Alumni</span>
+                  <span>Join the Network</span>
                   <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
-                </button>
-                <button
-                  onClick={() => onNavigate('claim')}
-                  className="whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-medium text-slate-200 bg-slate-900/80 border border-slate-800 hover:border-slate-700 transition-all cursor-pointer"
-                >
-                  Sign up
-                </button>
-                <button
-                  onClick={() => onNavigate('login')}
+                </a>
+                <a
+                  {...linkProps('login', onNavigate)}
                   className="whitespace-nowrap flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-slate-300 hover:text-white bg-transparent border border-slate-800 hover:border-slate-600 transition-all cursor-pointer"
                 >
                   <span>Log in</span>
-                </button>
+                </a>
               </div>
             )}
           </div>
@@ -305,20 +305,21 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
           {navItems.map(item => {
             const isActive = currentTab === item.id;
             return (
-              <button
+              <a
                 key={item.id}
-                onClick={() => {
-                  onNavigate(item.id);
+                {...linkProps(item.id, (tab) => {
+                  onNavigate(tab);
                   setMobileMenuOpen(false);
-                }}
-                className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium ${
+                })}
+                aria-current={isActive ? 'page' : undefined}
+                className={`block w-full text-left px-3 py-2 rounded-lg text-sm font-medium ${
                   isActive
                     ? 'bg-blue-600/20 text-blue-300'
                     : 'text-slate-300 hover:text-white hover:bg-slate-800/40'
                 }`}
               >
                 {item.label}
-              </button>
+              </a>
             );
           })}
 
@@ -359,23 +360,14 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
                   }}
                   className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-full text-xs font-semibold bg-[#0066FF] text-white"
                 >
-                  Alumni
-                </button>
-                <button
-                  onClick={() => {
-                    onNavigate('claim');
-                    setMobileMenuOpen(false);
-                  }}
-                  className="w-full px-4 py-2 rounded-xl text-xs font-medium text-slate-200 bg-slate-900 border border-slate-800"
-                >
-                  Sign up
+                  Join the Network
                 </button>
                 <button
                   onClick={() => {
                     onNavigate('login');
                     setMobileMenuOpen(false);
                   }}
-                  className="w-full text-center text-xs text-slate-400 py-1"
+                  className="w-full text-center text-xs text-slate-300 hover:text-white py-2"
                 >
                   Log in
                 </button>

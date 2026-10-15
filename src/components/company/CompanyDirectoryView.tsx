@@ -8,7 +8,6 @@ import {
   Users, 
   GraduationCap, 
   Briefcase, 
-  BarChart3, 
   ChevronDown,
   ChevronRight,
   Search
@@ -48,17 +47,26 @@ export const CompanyDirectoryView: React.FC<CompanyDirectoryViewProps> = ({
 
   // Resolve current organization
   const currentSlug = selectedSlug || '';
-  const org = (currentSlug ? organizationService.getOrganizationBySlug(currentSlug) : undefined) || allOrganizations[0];
+  const org = (currentSlug ? (organizationService.getOrganizationBySlug(currentSlug) || organizationService.findCanonicalOrganization(currentSlug)) : undefined) || allOrganizations[0];
 
-  const industry = industries.find(i => i.id === org.industry_id);
+  const industry = industries.find(i => i.id === org?.industry_id);
 
   // Derive alumni for this organization
   const alumni = useMemo(() => {
+    if (!org) return [];
     return profileService.getAlumniByOrganization(org.id);
-  }, [org.id, liveTick]);
+  }, [org?.id, liveTick]);
 
   // Compute analytics dynamically from real relational data
   const analytics = useMemo(() => {
+    if (!org) {
+      return {
+        batchList: [],
+        roleList: [],
+        rolesCount: 0,
+      };
+    }
+
     // 1. Batches representation
     const batchMap = new Map<string, number>();
     alumni.forEach(a => {
@@ -73,88 +81,43 @@ export const CompanyDirectoryView: React.FC<CompanyDirectoryViewProps> = ({
       .filter(item => item.count > 0)
       .sort((a, b) => a.batch.code.localeCompare(b.batch.code));
 
-    // 2. Functions breakdown
-    const functionMap = new Map<string, number>();
+    // 2. Roles breakdown - completely dynamic based on alumni roles at this company
+    const roleCounts = new Map<string, number>();
     alumni.forEach(a => {
       const full = profileService.getFullRecordById(a.id);
-      const emp = full?.employment.find(e => e.organization_id === org.id);
-      const dept = (emp?.department || '').toLowerCase();
-      const title = (a.current_job_title || '').toLowerCase();
-
-      let func = 'Others';
-      if (dept.includes('market') || title.includes('market') || title.includes('brand')) {
-        func = 'Marketing';
-      } else if (dept.includes('sale') || title.includes('sale') || title.includes('account') || title.includes('trade')) {
-        func = 'Sales';
-      } else if (dept.includes('finance') || title.includes('finance') || title.includes('audit')) {
-        func = 'Finance';
-      } else if (dept.includes('human') || dept.includes('hr') || title.includes('hr') || title.includes('people') || title.includes('talent')) {
-        func = 'HR';
-      } else if (dept.includes('supply') || title.includes('supply') || title.includes('logistics') || title.includes('operation')) {
-        func = 'Others';
-      }
-
-      functionMap.set(func, (functionMap.get(func) || 0) + 1);
-    });
-
-    const definedFunctions = [
-      { name: 'Marketing', color: '#0066FF', count: functionMap.get('Marketing') || 0 },
-      { name: 'Sales', color: '#8B5CF6', count: functionMap.get('Sales') || 0 },
-      { name: 'Finance', color: '#06B6D4', count: functionMap.get('Finance') || 0 },
-      { name: 'HR', color: '#F97316', count: functionMap.get('HR') || 0 },
-      { name: 'Others', color: '#64748B', count: functionMap.get('Others') || 0 }
-    ].filter(f => f.count > 0);
-
-    // 3. Career Levels breakdown
-    let entryCount = 0;
-    let midCount = 0;
-    let seniorCount = 0;
-
-    alumni.forEach(a => {
-      const title = (a.current_job_title || '').toLowerCase();
-      if (title.includes('senior') || title.includes('lead') || title.includes('head') || title.includes('director') || title.includes('key account')) {
-        seniorCount++;
-      } else if (title.includes('manager') || title.includes('partner') || title.includes('consultant')) {
-        midCount++;
+      const emp = full?.employment.find(e => 
+        e.organization_id === org.id 
+        || e.company_id === org.id 
+        || (org.name && e.custom_company_name?.toLowerCase() === org.name.toLowerCase())
+      );
+      const rawTitle = (emp?.job_title || a.current_job_title || '').trim();
+      if (rawTitle && rawTitle.toLowerCase() !== 'alumnus') {
+        roleCounts.set(rawTitle, (roleCounts.get(rawTitle) || 0) + 1);
       } else {
-        entryCount++;
+        roleCounts.set('Other Roles', (roleCounts.get('Other Roles') || 0) + 1);
       }
     });
 
-    // 4. Locations & Unique Roles
-    const locationMap = new Map<string, number>();
-    const rolesSet = new Set<string>();
+    const colorPalette = [
+      '#0066FF', '#8B5CF6', '#06B6D4', '#10B981', '#F59E0B', 
+      '#EC4899', '#6366F1', '#14B8A6', '#F97316', '#64748B'
+    ];
 
-    alumni.forEach(a => {
-      const city = a.location_city || 'Dhaka';
-      locationMap.set(city, (locationMap.get(city) || 0) + 1);
-      if (a.current_job_title) {
-        rolesSet.add(a.current_job_title);
-      }
-    });
+    const sortedRoles = Array.from(roleCounts.entries())
+      .sort((a, b) => b[1] - a[1]);
 
-    let topCity = 'Dhaka';
-    let topCityCount = 0;
-    locationMap.forEach((count, city) => {
-      if (count > topCityCount) {
-        topCityCount = count;
-        topCity = city;
-      }
-    });
+    const dynamicRoles = sortedRoles.map(([name, count], idx) => ({
+      name,
+      count,
+      color: colorPalette[idx % colorPalette.length]
+    }));
 
     return {
       batchList,
-      functionList: definedFunctions,
-      careerLevels: {
-        entry: entryCount,
-        mid: midCount,
-        senior: seniorCount
-      },
-      rolesCount: rolesSet.size || 8,
-      primaryCity: topCity,
-      primaryCityAlumniCount: locationMap.size
+      roleList: dynamicRoles,
+      rolesCount: roleCounts.size
     };
-  }, [alumni, batches, org.id]);
+  }, [alumni, batches, org?.id, org?.name]);
 
   // Sorted Alumni List
   const sortedAlumni = useMemo(() => {
@@ -316,8 +279,8 @@ export const CompanyDirectoryView: React.FC<CompanyDirectoryViewProps> = ({
         </div>
       </div>
 
-      {/* 3. Statistics Cards Row (5 horizontal cards matching reference design) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 mb-6 sm:mb-8">
+      {/* 3. Statistics Cards Row (Alumni, Batches, Roles) */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4 mb-6 sm:mb-8">
         {/* 1. IBA Alumni */}
         <div className="bg-[#070D1F]/80 border border-slate-800/80 rounded-2xl p-4 flex items-center gap-3.5 backdrop-blur-sm shadow-sm">
           <div className="w-11 h-11 rounded-full bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-400 flex-shrink-0">
@@ -362,43 +325,10 @@ export const CompanyDirectoryView: React.FC<CompanyDirectoryViewProps> = ({
             </div>
           </div>
         </div>
-
-        {/* 4. Career Levels */}
-        <div className="bg-[#070D1F]/80 border border-slate-800/80 rounded-2xl p-4 flex items-center gap-3.5 backdrop-blur-sm shadow-sm">
-          <div className="w-11 h-11 rounded-full bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 flex-shrink-0">
-            <BarChart3 className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="text-2xl font-extrabold text-white leading-none font-sans">
-              3
-            </div>
-            <div className="text-xs text-slate-400 mt-1 font-normal">
-              Career Levels
-            </div>
-          </div>
-        </div>
-
-        {/* 5. Primary Location */}
-        <div className="bg-[#070D1F]/80 border border-slate-800/80 rounded-2xl p-4 flex items-center gap-3.5 backdrop-blur-sm shadow-sm col-span-2 sm:col-span-1">
-          <div className="w-11 h-11 rounded-full bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 flex-shrink-0">
-            <MapPin className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="text-2xl font-extrabold text-white leading-none font-sans">
-              {analytics.primaryCityAlumniCount > 0 ? 1 : 0}
-            </div>
-            <div className="text-xs text-slate-400 mt-0.5 leading-tight font-normal">
-              Primary Location
-            </div>
-            <div className="text-[11px] text-slate-300 font-medium">
-              {analytics.primaryCity}
-            </div>
-          </div>
-        </div>
       </div>
 
-      {/* 4. Analytics Row (3 Cards: Alumni by Batch, Alumni by Function, Alumni by Career Level) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 mb-8">
+      {/* 4. Analytics Row: Batch Distribution & Dynamic Roles */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 mb-8">
         {/* Panel 1: Alumni by Batch */}
         <div className="bg-[#070D1F]/80 border border-slate-800/80 rounded-2xl sm:rounded-3xl p-5 sm:p-6 backdrop-blur-sm flex flex-col justify-between">
           <div>
@@ -453,161 +383,95 @@ export const CompanyDirectoryView: React.FC<CompanyDirectoryViewProps> = ({
           </div>
         </div>
 
-        {/* Panel 2: Alumni by Function (Donut Chart) */}
+        {/* Panel 2: Dynamic Roles at Company */}
         <div className="bg-[#070D1F]/80 border border-slate-800/80 rounded-2xl sm:rounded-3xl p-5 sm:p-6 backdrop-blur-sm flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between gap-2 mb-4">
               <h3 className="font-bold text-white text-sm sm:text-base tracking-tight">
-                Alumni by Function
+                Roles at {org.name}
               </h3>
-              <button
-                onClick={() => onBackToDirectory()}
-                className="text-xs text-blue-400 hover:text-blue-300 font-medium cursor-pointer"
-              >
-                View all →
-              </button>
+              <span className="text-xs text-slate-400 font-normal">
+                {analytics.rolesCount} {analytics.rolesCount === 1 ? 'Role' : 'Unique Roles'}
+              </span>
             </div>
 
-            {/* Donut Chart + Legend Container */}
-            <div className="flex items-center justify-between gap-4 py-2">
-              {/* Donut Chart SVG */}
-              <div className="relative w-36 h-36 flex-shrink-0 flex items-center justify-center">
-                <svg className="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
-                  {/* Background Track */}
-                  <circle
-                    cx="50"
-                    cy="50"
-                    r={radius}
-                    fill="transparent"
-                    stroke="#1E293B"
-                    strokeWidth="13"
-                  />
-                  {/* Slices */}
-                  {analytics.functionList.map((fn) => {
-                    const pct = fn.count / totalAlumniCount;
-                    const strokeLength = pct * circumference;
-                    const offset = accumulatedOffset;
-                    accumulatedOffset += strokeLength;
-
-                    return (
-                      <circle
-                        key={fn.name}
-                        cx="50"
-                        cy="50"
-                        r={radius}
-                        fill="transparent"
-                        stroke={fn.color}
-                        strokeWidth="13"
-                        strokeDasharray={`${strokeLength} ${circumference}`}
-                        strokeDashoffset={-offset}
-                        className="transition-all duration-300 hover:opacity-90"
-                      />
-                    );
-                  })}
-                </svg>
-
-                {/* Center of Donut */}
-                <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-                  <span className="text-xl sm:text-2xl font-extrabold text-white leading-none">
-                    {alumni.length}
-                  </span>
-                  <span className="text-[11px] text-slate-400 font-normal mt-0.5">
-                    Alumni
-                  </span>
-                </div>
+            {analytics.roleList.length === 0 ? (
+              <div className="h-40 flex items-center justify-center text-xs text-slate-500">
+                No roles recorded yet
               </div>
+            ) : (
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-6 py-2">
+                {/* Donut Chart SVG */}
+                <div className="relative w-36 h-36 flex-shrink-0 flex items-center justify-center">
+                  <svg className="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+                    {/* Background Track */}
+                    <circle
+                      cx="50"
+                      cy="50"
+                      r={radius}
+                      fill="transparent"
+                      stroke="#1E293B"
+                      strokeWidth="13"
+                    />
+                    {/* Slices */}
+                    {(() => {
+                      let offsetAcc = 0;
+                      return analytics.roleList.map((role) => {
+                        const pct = role.count / totalAlumniCount;
+                        const strokeLength = pct * circumference;
+                        const offset = offsetAcc;
+                        offsetAcc += strokeLength;
 
-              {/* Legend List on Right */}
-              <div className="flex-1 space-y-2 min-w-0">
-                {analytics.functionList.map((fn) => (
-                  <div key={fn.name} className="flex items-center justify-between text-xs gap-2">
-                    <div className="flex items-center gap-2 truncate">
-                      <span
-                        className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                        style={{ backgroundColor: fn.color }}
-                      />
-                      <span className="text-slate-300 font-medium truncate">
-                        {fn.name}
-                      </span>
-                    </div>
-                    <span className="text-slate-200 font-semibold font-mono text-right flex-shrink-0">
-                      {fn.count}
+                        return (
+                          <circle
+                            key={role.name}
+                            cx="50"
+                            cy="50"
+                            r={radius}
+                            fill="transparent"
+                            stroke={role.color}
+                            strokeWidth="13"
+                            strokeDasharray={`${strokeLength} ${circumference}`}
+                            strokeDashoffset={-offset}
+                            className="transition-all duration-300 hover:opacity-90"
+                          />
+                        );
+                      });
+                    })()}
+                  </svg>
+
+                  {/* Center of Donut */}
+                  <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+                    <span className="text-xl sm:text-2xl font-extrabold text-white leading-none">
+                      {alumni.length}
+                    </span>
+                    <span className="text-[11px] text-slate-400 font-normal mt-0.5">
+                      Alumni
                     </span>
                   </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Panel 3: Alumni by Career Level */}
-        <div className="bg-[#070D1F]/80 border border-slate-800/80 rounded-2xl sm:rounded-3xl p-5 sm:p-6 backdrop-blur-sm flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between gap-2 mb-6">
-              <h3 className="font-bold text-white text-sm sm:text-base tracking-tight">
-                Alumni by Career Level
-              </h3>
-            </div>
-
-            {/* Horizontal comparison bars matching reference */}
-            <div className="space-y-4 pt-1">
-              {/* Entry Level */}
-              <div className="flex items-center gap-3">
-                <span className="text-xs text-slate-300 font-medium w-22 sm:w-24 flex-shrink-0">
-                  Entry Level
-                </span>
-                <div className="flex-1 bg-slate-900/80 rounded-md h-6 overflow-hidden flex items-center">
-                  <div
-                    style={{
-                      width: `${Math.round((analytics.careerLevels.entry / Math.max(alumni.length, 1)) * 100 * 2.2)}%`,
-                      maxWidth: '100%'
-                    }}
-                    className="bg-[#0066FF] h-full rounded-md transition-all shadow-sm"
-                  />
                 </div>
-                <span className="text-xs font-semibold text-slate-200 w-4 text-right flex-shrink-0">
-                  {analytics.careerLevels.entry}
-                </span>
-              </div>
 
-              {/* Mid Level */}
-              <div className="flex items-center gap-3">
-                <span className="text-xs text-slate-300 font-medium w-22 sm:w-24 flex-shrink-0">
-                  Mid Level
-                </span>
-                <div className="flex-1 bg-slate-900/80 rounded-md h-6 overflow-hidden flex items-center">
-                  <div
-                    style={{
-                      width: `${Math.round((analytics.careerLevels.mid / Math.max(alumni.length, 1)) * 100 * 2.2)}%`,
-                      maxWidth: '100%'
-                    }}
-                    className="bg-[#3B82F6] h-full rounded-md transition-all shadow-sm"
-                  />
+                {/* Legend List on Right */}
+                <div className="flex-1 w-full space-y-2 min-w-0 max-h-48 overflow-y-auto pr-1">
+                  {analytics.roleList.map((role) => (
+                    <div key={role.name} className="flex items-center justify-between text-xs gap-2">
+                      <div className="flex items-center gap-2 truncate">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                          style={{ backgroundColor: role.color }}
+                        />
+                        <span className="text-slate-300 font-medium truncate" title={role.name}>
+                          {role.name}
+                        </span>
+                      </div>
+                      <span className="text-slate-200 font-semibold font-mono text-right flex-shrink-0">
+                        {role.count}
+                      </span>
+                    </div>
+                  ))}
                 </div>
-                <span className="text-xs font-semibold text-slate-200 w-4 text-right flex-shrink-0">
-                  {analytics.careerLevels.mid}
-                </span>
               </div>
-
-              {/* Senior Level */}
-              <div className="flex items-center gap-3">
-                <span className="text-xs text-slate-300 font-medium w-22 sm:w-24 flex-shrink-0">
-                  Senior Level
-                </span>
-                <div className="flex-1 bg-slate-900/80 rounded-md h-6 overflow-hidden flex items-center">
-                  <div
-                    style={{
-                      width: `${Math.round((analytics.careerLevels.senior / Math.max(alumni.length, 1)) * 100 * 2.2)}%`,
-                      maxWidth: '100%'
-                    }}
-                    className="bg-[#93C5FD] h-full rounded-md transition-all shadow-sm"
-                  />
-                </div>
-                <span className="text-xs font-semibold text-slate-200 w-4 text-right flex-shrink-0">
-                  {analytics.careerLevels.senior}
-                </span>
-              </div>
-            </div>
+            )}
           </div>
         </div>
       </div>

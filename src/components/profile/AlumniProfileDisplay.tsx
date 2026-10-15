@@ -274,19 +274,23 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
                   <button
                     onClick={() => {
                       if (onSelectCompany) {
-                        if (profile.current_organization_id) {
-                          const org = organizationService.getOrganizationById(profile.current_organization_id);
-                          if (org) {
-                            onSelectCompany(org.slug);
-                            return;
-                          }
+                        const org = profile.current_organization_id
+                          ? organizationService.getOrganizationById(profile.current_organization_id)
+                          : organizationService.findCanonicalOrganization(profile.current_organization_name || '');
+                        if (org) {
+                          onSelectCompany(org.slug);
+                          return;
                         }
                         onSelectCompany(profile.current_organization_name!.toLowerCase().replace(/\s+/g, '-'));
                       }
                     }}
                     className="inline-flex items-center gap-1.5 hover:text-blue-400 transition-colors cursor-pointer group"
                   >
-                    <CompanyLogo companyName={profile.current_organization_name} size="sm" />
+                    <CompanyLogo
+                      companyName={profile.current_organization_name}
+                      logoUrl={profile.current_organization_id ? organizationService.getOrganizationById(profile.current_organization_id)?.logo_url : undefined}
+                      size="sm"
+                    />
                     <span className="text-slate-200 group-hover:underline">
                       {profile.current_organization_name}
                     </span>

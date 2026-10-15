@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { canSeeFullDirectory, getStudentSession } from './session';
 
-/** True only for a signed-in account that has a roster student ID. */
+/** True for all visitors to view the full directory without student ID restrictions. */
 export function useFullDirectory(): boolean {
   const [full, setFull] = useState(() => canSeeFullDirectory(getStudentSession()));
 

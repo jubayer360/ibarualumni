@@ -12,6 +12,7 @@ export function useLiveRecords(): number {
 
   useEffect(() => {
     void profileService.syncFromSupabase();
+    void organizationService.refreshFromSupabase();
     const bump = () => setTick((current) => current + 1);
     const unsubscribeProfiles = profileService.subscribe(bump);
     const unsubscribeOrganizations = organizationService.subscribe(bump);

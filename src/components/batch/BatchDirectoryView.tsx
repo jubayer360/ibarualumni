@@ -4,6 +4,8 @@ import { BatchProfilePage } from './BatchProfilePage';
 import { batchService } from '../../services/batch-service';
 import { profileService } from '../../services/profile-service';
 import { useLiveRecords } from '../../hooks/useLiveRecords';
+import { batchProgramLabel } from '../../lib/batch-label';
+import type { Batch } from '../../types/database.types';
 
 interface BatchDirectoryViewProps {
   selectedCode?: string;
@@ -25,6 +27,14 @@ export const BatchDirectoryView: React.FC<BatchDirectoryViewProps> = ({
     (total, batch) => total + profileService.getFullRecordsByBatch(batch.id).length,
     0
   );
+  // Group cohorts by academic program (BBA, MBA, …) so new programs show up without code changes.
+  const programGroups = batches.reduce<Array<{ label: string; batches: Batch[] }>>((groups, batch) => {
+    const label = batchProgramLabel(batch);
+    const group = groups.find((entry) => entry.label === label);
+    if (group) group.batches.push(batch);
+    else groups.push({ label, batches: [batch] });
+    return groups;
+  }, []);
 
   if (selectedCode) {
     return (
@@ -44,7 +54,7 @@ export const BatchDirectoryView: React.FC<BatchDirectoryViewProps> = ({
           BATCHES
         </span>
         <h1 className="text-4xl sm:text-5xl font-black text-white tracking-tight mb-2">
-          BBA Batches
+          Batches
         </h1>
         <p className="text-base sm:text-lg text-slate-200 font-medium mb-1">
           Every cohort. One IBA network.
@@ -77,16 +87,17 @@ export const BatchDirectoryView: React.FC<BatchDirectoryViewProps> = ({
         </div>
       </div>
 
-      <div className="bg-[#050A18]/70 border border-blue-500/15 rounded-2xl p-5 sm:p-6 mb-6">
+      {programGroups.map((group) => (
+      <div key={group.label} className="bg-[#050A18]/70 border border-blue-500/15 rounded-2xl p-5 sm:p-6 mb-6">
         <div className="flex items-center justify-between gap-4 mb-4">
           <div>
-            <h2 className="text-base sm:text-lg font-bold text-white">All batches</h2>
+            <h2 className="text-base sm:text-lg font-bold text-white">{group.label} batches</h2>
             <p className="text-xs text-slate-400">Open a cohort to see the people listed in it.</p>
           </div>
-          <span className="text-xs font-mono text-slate-400">{batches.length} batches</span>
+          <span className="text-xs font-mono text-slate-400">{group.batches.length} batches</span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-          {batches.map((batch) => {
+          {group.batches.map((batch) => {
             const count = profileService.getFullRecordsByBatch(batch.id).length;
             const yearLabel = batch.graduation_year
               ? `Class of ${batch.graduation_year}`
@@ -119,6 +130,7 @@ export const BatchDirectoryView: React.FC<BatchDirectoryViewProps> = ({
           })}
         </div>
       </div>
+      ))}
 
       <div className="bg-[#070D1F]/90 border border-blue-500/20 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
         <div>

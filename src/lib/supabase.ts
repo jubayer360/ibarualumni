@@ -10,7 +10,8 @@ const DEFAULT_SUPABASE_PUBLISHABLE_KEY =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhzdGpzYWt0bG12aHdpcWJpcmdoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE2MDE3MDIsImV4cCI6MjEwNzE3NzcwMn0.cfG7adVP7p_WXfxu7bbpV9-8-rbcXVwIpMYJX6rgaBk';
 
 function envValue(name: keyof ImportMetaEnv): string {
-  const value = import.meta.env[name];
+  const metaEnv = typeof import.meta !== 'undefined' ? (import.meta as any).env : undefined;
+  const value = metaEnv ? metaEnv[name] : (typeof process !== 'undefined' && process.env ? process.env[name as string] : undefined);
   return typeof value === 'string' ? value.trim() : '';
 }
 

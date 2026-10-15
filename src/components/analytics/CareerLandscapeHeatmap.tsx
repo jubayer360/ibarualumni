@@ -36,7 +36,7 @@ export const CareerLandscapeHeatmap: React.FC<CareerLandscapeHeatmapProps> = ({
               Career landscape across batches
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Industry distribution of alumni across BBA batches (graduated cohorts).
+              Industry distribution of alumni across batches (graduated cohorts).
             </p>
           </div>
         </div>

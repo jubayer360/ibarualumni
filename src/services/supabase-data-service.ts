@@ -1,5 +1,5 @@
 import { getCurrentAppRole } from '../lib/access';
-import { publicBatchName } from '../lib/batch-label';
+import { batchCode, programLabel, publicBatchName } from '../lib/batch-label';
 import { formatHeadquarters, splitHeadquarters } from '../lib/location';
 import { adminAuthService } from './admin-auth-service';
 import {
@@ -129,7 +129,7 @@ export class SupabaseDataService {
           profile_photo_path, bio, headline, division, district, upazila, union_name,
           academic_status, career_status, profile_state, publication_status,
           verification_status, source_type, published_at, created_at, updated_at,
-          batch:batches(id, batch_number, display_name, admission_year, graduation_year, is_active),
+          batch:batches(id, batch_number, display_name, admission_year, graduation_year, is_active, program:academic_programs(name, slug)),
           employment:employment_records(
             id, profile_id, company_id, custom_company_name, custom_job_title, 
             location_text, start_date, end_date, is_current, description,
@@ -190,7 +190,7 @@ export class SupabaseDataService {
           profile_photo_path, bio, headline, division, district, upazila, union_name,
           academic_status, career_status, profile_state, publication_status,
           verification_status, source_type, published_at, created_at, updated_at,
-          batch:batches(id, batch_number, display_name, admission_year, graduation_year, is_active),
+          batch:batches(id, batch_number, display_name, admission_year, graduation_year, is_active, program:academic_programs(name, slug)),
           employment:employment_records(
             id, profile_id, company_id, custom_company_name, custom_job_title, 
             location_text, start_date, end_date, is_current, description,
@@ -345,7 +345,10 @@ export class SupabaseDataService {
     if (!this.isConnected() || !client) return [];
 
     try {
-      let query = client.from('batches').select('*').order('batch_number', { ascending: true });
+      let query = client
+        .from('batches')
+        .select('*, program:academic_programs(id, name, slug)')
+        .order('batch_number', { ascending: true });
       if (!options?.includeInactive) query = query.eq('is_active', true);
       const { data, error } = await query;
 
@@ -356,22 +359,27 @@ export class SupabaseDataService {
 
       if (!data) return [];
 
-      return data.map((b: any) => ({
-        id: b.id,
-        program_id: b.program_id,
-        batch_number: b.batch_number,
-        name: publicBatchName(String(b.display_name || '')),
-        code: `BB${b.batch_number}`,
-        admission_year: b.admission_year,
-        graduation_year: b.graduation_year,
-        status: b.graduation_year ? 'graduated' : 'current',
-        description: b.graduation_year 
-          ? `Alumni cohort of BBA ${String(b.batch_number).padStart(2, '0')}.` 
-          : `Undergraduate student cohort of BBA ${String(b.batch_number).padStart(2, '0')}.`,
-        is_active: b.is_active,
-        created_at: b.created_at,
-        updated_at: b.updated_at
-      }));
+      return data.map((b: any) => {
+        const label = programLabel(b.program) || 'BBA';
+        const cohort = `${label} ${String(b.batch_number).padStart(2, '0')}`;
+        return {
+          id: b.id,
+          program_id: b.program_id,
+          program_label: label,
+          batch_number: b.batch_number,
+          name: publicBatchName(String(b.display_name || '')),
+          code: batchCode(label, b.batch_number),
+          admission_year: b.admission_year,
+          graduation_year: b.graduation_year,
+          status: b.graduation_year ? 'graduated' : 'current',
+          description: b.graduation_year
+            ? `Alumni cohort of ${cohort}.`
+            : `Student cohort of ${cohort}.`,
+          is_active: b.is_active,
+          created_at: b.created_at,
+          updated_at: b.updated_at
+        };
+      });
     } catch {
       return [];
     }
@@ -481,6 +489,7 @@ export class SupabaseDataService {
     id: string,
     studentId: string,
     batchId: string,
+    officialName?: string | null,
   ): Promise<{ ok: boolean; error?: string }> {
     const client = getSupabase();
     if (!this.isConnected() || !client) return { ok: false, error: 'Supabase is not connected.' };
@@ -490,6 +499,7 @@ export class SupabaseDataService {
       p_id: id,
       p_student_id: studentId,
       p_batch_id: batchId,
+      p_official_name: officialName ? officialName.trim() : null,
     });
     if (error) return { ok: false, error: error.message };
     return { ok: true };
@@ -511,7 +521,19 @@ export class SupabaseDataService {
     return { ok: true };
   }
 
-  public async importStudentCsv(fileName: string, batchId: string, rows: Array<Record<string, string>>): Promise<{ ok: boolean; error?: string; valid?: number; inserted?: number; errors?: unknown; duplicates?: unknown }> {
+  public async importStudentCsv(
+    fileName: string,
+    batchId: string,
+    rows: Array<Record<string, string | null | undefined>>,
+  ): Promise<{
+    ok: boolean;
+    error?: string;
+    valid?: number;
+    inserted?: number;
+    names_taken?: number;
+    errors?: unknown;
+    duplicates?: unknown;
+  }> {
     const client = getSupabase();
     if (!this.isConnected() || !client) return { ok: false, error: 'Supabase is not connected.' };
     const session = await adminAuthService.ensureSupabaseSession();
@@ -533,7 +555,8 @@ export class SupabaseDataService {
     return {
       ok: true,
       valid,
-      inserted: Number(commit.data?.inserted || valid),
+      inserted: Number(commit.data?.inserted || 0),
+      names_taken: Number(commit.data?.names_taken || 0),
       errors: report.errors,
       duplicates: report.duplicates,
     };
@@ -851,12 +874,18 @@ export class SupabaseDataService {
   private mapSupabaseRowToRecord(row: any): ComprehensiveAlumniRecord {
     const currentEmp = row.employment?.find((e: any) => e.is_current) || row.employment?.[0];
     const companyName = currentEmp?.company?.name || currentEmp?.custom_company_name;
+    const companyId = currentEmp?.company_id || currentEmp?.company?.id;
+    const profileBatchCode = row.batch?.display_name
+      ? (row.batch.display_name.match(/\(([^)]+)\)/)?.[1]
+        || (row.batch.batch_number ? batchCode(programLabel(row.batch.program) || 'BBA', row.batch.batch_number) : undefined))
+      : undefined;
 
     const profile: AlumniProfile = {
       id: row.id,
       user_id: row.user_id || null,
       batch_member_id: row.student_id_registry_id || null,
       batch_id: row.batch_id,
+      batch_code: profileBatchCode,
       slug: row.public_slug,
       official_name: row.full_name,
       display_name: row.preferred_name || row.full_name,
@@ -865,7 +894,7 @@ export class SupabaseDataService {
       avatar_url: profilePhotoPublicUrl(row.profile_photo_path),
       
       current_job_title: currentEmp?.custom_job_title || undefined,
-      current_organization_id: currentEmp?.company_id || undefined,
+      current_organization_id: companyId || undefined,
       current_organization_name: companyName || undefined,
 
       division: row.division || undefined,
@@ -874,7 +903,7 @@ export class SupabaseDataService {
       union_name: row.union_name || undefined,
 
       location_city: row.district || row.location_city || undefined,
-      location_country: (row.district || row.location_city) ? 'Bangladesh' : '',
+      location_country: (row.district || row.location_city) ? 'Bangladesh' : 'Bangladesh',
 
       is_email_public: false,
       is_phone_public: false,
@@ -893,6 +922,8 @@ export class SupabaseDataService {
       id: e.id,
       profile_id: row.id,
       organization_id: e.company_id || e.company?.id || e.custom_company_name || 'org-general',
+      company_id: e.company_id || e.company?.id || undefined,
+      custom_company_name: e.custom_company_name || e.company?.name || undefined,
       job_title: e.custom_job_title || 'Alumnus',
       employment_type: 'full_time',
       location_city: e.location_text || row.district || undefined,

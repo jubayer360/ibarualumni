@@ -14,7 +14,9 @@ export interface DirectoryFilterParams {
   hasEmployment?: boolean;
 }
 
-const STORAGE_KEY = 'iba_alumni_dynamic_records_v2';
+const STORAGE_KEY = 'iba_alumni_dynamic_records_v3';
+// Older caches could hold browser-only profiles that never existed in Supabase.
+const RETIRED_STORAGE_KEYS = ['iba_alumni_dynamic_records_v2'];
 
 class ProfileService {
   private records: ComprehensiveAlumniRecord[] = [];
@@ -26,11 +28,16 @@ class ProfileService {
   }
 
   private initRecords() {
-    // 1. Hydrate from local browser cache if available
+    // 1. Hydrate from local browser cache if available.
+    // Only rows that exist in Supabase (UUID ids) are kept; Supabase is the source of truth.
     try {
-      const cached = localStorage.getItem(STORAGE_KEY);
-      if (cached) {
-        this.records = JSON.parse(cached);
+      if (typeof localStorage !== 'undefined') {
+        RETIRED_STORAGE_KEYS.forEach((key) => localStorage.removeItem(key));
+        const cached = localStorage.getItem(STORAGE_KEY);
+        if (cached) {
+          const parsed = JSON.parse(cached) as ComprehensiveAlumniRecord[];
+          this.records = parsed.filter((record) => isValidUUID(record.profile?.id ?? ''));
+        }
       }
     } catch (e) {
       console.warn('[ProfileService] Could not parse cached records:', e);
@@ -52,7 +59,9 @@ class ProfileService {
   private notify() {
     this.listeners.forEach(fn => fn());
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.records));
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.records));
+      }
     } catch (e) {
       console.warn('[ProfileService] Local storage write failed:', e);
     }
@@ -79,11 +88,8 @@ class ProfileService {
       const remote = await supabaseDataService.fetchAllProfiles();
       if (!remote.ok) return;
 
-      const remoteSlugs = new Set(remote.data.map((record) => record.profile.slug));
-      const pendingLocal = this.records.filter(
-        (record) => !remoteSlugs.has(record.profile.slug) && !isValidUUID(record.profile.id)
-      );
-      const next = [...remote.data, ...pendingLocal];
+      // Supabase is the source of truth. Browser-only rows are never shown.
+      const next = remote.data;
       if (this.sameRecords(this.records, next)) return;
 
       this.records = next;
@@ -185,8 +191,35 @@ class ProfileService {
   }
 
   public getAlumniByOrganization(orgId: string): AlumniProfile[] {
+    const org = organizationService.getOrganizationById(orgId) || organizationService.getOrganizationBySlug(orgId);
+    const orgName = org?.name.toLowerCase();
+    const orgSlug = org?.slug.toLowerCase();
+
     return this.records
-      .filter(r => this.isPublicProfile(r.profile) && r.employment.some(e => e.organization_id === orgId))
+      .filter(r => {
+        if (!this.isPublicProfile(r.profile)) return false;
+
+        // 1. Direct profile organization pointer
+        if (r.profile.current_organization_id === orgId) return true;
+        if (org && r.profile.current_organization_id === org.id) return true;
+        if (orgName && r.profile.current_organization_name?.toLowerCase() === orgName) return true;
+
+        // 2. Employment records match
+        return r.employment.some(e => {
+          if (e.organization_id === orgId || e.company_id === orgId) return true;
+          if (org && (e.organization_id === org.id || e.company_id === org.id)) return true;
+          if (orgName) {
+            const custom = (e.custom_company_name || '').toLowerCase();
+            const orgField = (e.organization_id || '').toLowerCase();
+            if (custom === orgName || orgField === orgName) return true;
+          }
+          if (orgSlug) {
+            const orgField = (e.organization_id || '').toLowerCase();
+            if (orgField === orgSlug) return true;
+          }
+          return false;
+        });
+      })
       .map(r => this.sanitizePublicProfile(r.profile));
   }
 
@@ -217,16 +250,45 @@ class ProfileService {
 
         // Organization Filter
         if (params.organizationId) {
-          const worksAtOrg = employment.some(e => e.organization_id === params.organizationId);
+          const org = organizationService.getOrganizationById(params.organizationId) || organizationService.getOrganizationBySlug(params.organizationId);
+          const orgName = org?.name.toLowerCase();
+          const orgSlug = org?.slug.toLowerCase();
+
+          const worksAtOrg = (profile.current_organization_id === params.organizationId)
+            || (org && profile.current_organization_id === org.id)
+            || (orgName && profile.current_organization_name?.toLowerCase() === orgName)
+            || employment.some(e => {
+              if (e.organization_id === params.organizationId || e.company_id === params.organizationId) return true;
+              if (org && (e.organization_id === org.id || e.company_id === org.id)) return true;
+              if (orgName) {
+                const custom = (e.custom_company_name || '').toLowerCase();
+                const orgField = (e.organization_id || '').toLowerCase();
+                if (custom === orgName || orgField === orgName) return true;
+              }
+              if (orgSlug) {
+                const orgField = (e.organization_id || '').toLowerCase();
+                if (orgField === orgSlug) return true;
+              }
+              return false;
+            });
           if (!worksAtOrg) return false;
         }
 
         // Industry Filter
         if (params.industryId) {
           const inIndustry = employment.some(e => {
-            const org = organizationService.getOrganizationById(e.organization_id);
+            const orgIdentifier = e.company_id || e.organization_id || e.custom_company_name;
+            const org = orgIdentifier
+              ? (organizationService.getOrganizationById(orgIdentifier) || organizationService.findCanonicalOrganization(orgIdentifier))
+              : undefined;
             return org?.industry_id === params.industryId;
-          });
+          }) || (() => {
+            const orgIdentifier = profile.current_organization_id || profile.current_organization_name;
+            const org = orgIdentifier
+              ? (organizationService.getOrganizationById(orgIdentifier) || organizationService.findCanonicalOrganization(orgIdentifier))
+              : undefined;
+            return org?.industry_id === params.industryId;
+          })();
           if (!inIndustry) return false;
         }
 

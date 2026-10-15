@@ -4,6 +4,8 @@ import { AchievementDraft } from '../components/profile/AchievementFields';
 import { RoleDraft } from '../components/submission/RoleHistoryFields';
 import { ProfileInput } from './directory-account-service';
 
+import { ProfileSubmission } from '../types/database.types';
+
 export interface AdminProfileRow {
   id: string;
   full_name: string;
@@ -38,50 +40,14 @@ export const adminProfileService = {
     const client = await asAdmin();
     const { data, error } = await client.rpc('admin_list_profiles');
     if (error) throw new Error(error.message);
-    const profiles = (Array.isArray(data) ? data : []).map((row) => {
+    return (Array.isArray(data) ? data : []).map((row) => {
       const item = row as AdminProfileRow;
       return {
         ...item,
         batch_id: item.batch_id || null,
-        signed_up: item.signed_up !== false && item.publication_status !== 'not_signed_up',
+        signed_up: true,
       };
     });
-
-    // Until migration 020 is applied, merge unclaimed roster IDs client-side.
-    if (profiles.some((row) => !row.signed_up)) {
-      return profiles;
-    }
-
-    const { data: registry, error: registryError } = await client
-      .from('student_id_registry')
-      .select('id, student_id, official_name, batch_id, updated_at, batches(display_name)')
-      .eq('enabled', true)
-      .eq('claim_status', 'available')
-      .is('claimed_profile_id', null)
-      .order('updated_at', { ascending: false });
-    if (registryError) throw new Error(registryError.message);
-
-    const listedIds = new Set(profiles.map((row) => row.student_id).filter(Boolean));
-    const pending = (registry || []).flatMap((row) => {
-      const studentId = String(row.student_id || '');
-      if (!studentId || listedIds.has(studentId)) return [];
-      const batch = row.batches as { display_name?: string } | { display_name?: string }[] | null;
-      const batchName = Array.isArray(batch)
-        ? batch[0]?.display_name || null
-        : batch?.display_name || null;
-      return [{
-        id: String(row.id),
-        full_name: String(row.official_name || ''),
-        phone: null,
-        batch_id: row.batch_id ? String(row.batch_id) : null,
-        batch_name: batchName,
-        publication_status: 'not_signed_up',
-        student_id: studentId,
-        signed_up: false,
-      } satisfies AdminProfileRow];
-    });
-
-    return [...profiles, ...pending];
   },
 
   async pendingUpdates(): Promise<Array<Record<string, unknown>>> {
@@ -89,6 +55,22 @@ export const adminProfileService = {
     const { data, error } = await client.rpc('admin_pending_updates');
     if (error) throw new Error(error.message);
     return Array.isArray(data) ? data as Array<Record<string, unknown>> : [];
+  },
+
+  async listSubmissions(): Promise<ProfileSubmission[]> {
+    const client = await asAdmin();
+    const { data, error } = await client.rpc('admin_list_submissions');
+    if (error) throw new Error(error.message);
+    return Array.isArray(data) ? (data as unknown as ProfileSubmission[]) : [];
+  },
+
+  async deleteSubmission(submissionId: string, reason?: string): Promise<void> {
+    const client = await asAdmin();
+    const { error } = await client.rpc('admin_delete_submission', {
+      p_submission_id: submissionId,
+      p_reason: reason || null,
+    });
+    if (error) throw new Error(error.message);
   },
 
   async decideSubmission(submissionId: string, action: 'approved' | 'rejected' | 'returned_for_changes', note: string): Promise<void> {
@@ -147,5 +129,18 @@ export const adminProfileService = {
       })),
     });
     if (error) throw new Error(error.message);
+  },
+
+  async deleteProfileSignup(profileId: string): Promise<{ ok: boolean; error?: string }> {
+    const client = await asAdmin();
+    const { data, error } = await client.rpc('admin_delete_profile_signup', {
+      p_profile_id: profileId,
+    });
+    if (error) return { ok: false, error: error.message };
+    const row = data as { success?: boolean; error?: string } | null;
+    if (row && row.success === false) {
+      return { ok: false, error: row.error || 'Could not delete sign-up status.' };
+    }
+    return { ok: true };
   },
 };

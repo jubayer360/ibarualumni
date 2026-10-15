@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Landmark,
   LayoutDashboard,
   Users,
   Building2,
@@ -14,6 +13,7 @@ import {
   Layers,
   X
 } from 'lucide-react';
+import ruLogo from '../../rulogo.png';
 import { adminProfileService } from '../../services/admin-profile-service';
 import { getSupabase } from '../../lib/supabase';
 
@@ -40,45 +40,49 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
 }) => {
   const [submissionCount, setSubmissionCount] = useState(0);
   const [companyAlertCount, setCompanyAlertCount] = useState(0);
-  const [roleAlertCount, setRoleAlertCount] = useState(0);
+  // Custom job title requests are not tracked in the database yet.
+  const roleAlertCount = 0;
 
   useEffect(() => {
-    // Load pending submissions count
-    adminProfileService.pendingUpdates()
-      .then((rows) => setSubmissionCount(rows.length))
-      .catch(() => {/* silent */});
+    const refreshCounts = () => {
+      // Load pending submissions count
+      adminProfileService.pendingUpdates()
+        .then((rows) => setSubmissionCount(rows.length))
+        .catch(() => {/* silent */});
 
-    // Load custom company requests count
-    adminProfileService.companyRequests()
-      .then((requests) => setCompanyAlertCount(requests.length))
-      .catch(() => {/* silent */});
+      // Load custom company requests count
+      adminProfileService.companyRequests()
+        .then((requests) => setCompanyAlertCount(requests.length))
+        .catch(() => {/* silent */});
+    };
 
-    // Load custom job titles count from pending submissions
+    refreshCounts();
+
     const client = getSupabase();
-    if (!client) return;
-    void client
-      .from('staging_submissions')
-      .select('id, submission_data')
-      .eq('status', 'pending')
-      .limit(50)
-      .then(({ data }) => {
-        if (!data) return;
-        const seen = new Set<string>();
-        for (const row of data) {
-          try {
-            const parsed = typeof row.submission_data === 'string'
-              ? JSON.parse(row.submission_data)
-              : row.submission_data;
-            const roles: any[] = parsed?.roles || parsed?.employment_history || [];
-            for (const r of roles) {
-              if (r?.job_title) seen.add(String(r.job_title).toLowerCase().trim());
-            }
-          } catch {
-            // ignore
-          }
-        }
-        setRoleAlertCount(seen.size);
-      });
+    let channel: any = null;
+    if (client) {
+      channel = client
+        .channel('admin-sidebar-counts-live')
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'submissions' },
+          () => refreshCounts()
+        )
+        .subscribe();
+    }
+
+    const interval = setInterval(refreshCounts, 5000);
+
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refreshCounts();
+    };
+    window.addEventListener('visibilitychange', onVisible);
+
+    return () => {
+      if (channel && client) client.removeChannel(channel);
+      clearInterval(interval);
+      window.removeEventListener('visibilitychange', onVisible);
+    };
   }, []);
 
   const navItems: Array<{
@@ -118,10 +122,12 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   ];
 
   const asideClass = isCompact
-    ? `fixed inset-y-0 left-0 z-50 w-64 bg-[#050A18] border-r border-slate-800/80 flex flex-col justify-between p-5 min-h-screen transition-transform duration-200 ease-out ${
+    ? `fixed inset-y-0 left-0 z-50 w-64 bg-[#050A18] border-r border-slate-800/80 flex flex-col justify-between p-5 h-full transition-transform duration-200 ease-out overflow-y-auto ${
         isOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full pointer-events-none'
       }`
-    : 'relative w-64 bg-[#050A18]/95 border-r border-slate-800/80 flex flex-col justify-between p-5 min-h-screen flex-shrink-0 z-30';
+    : `relative w-64 bg-[#050A18]/95 border-r border-slate-800/80 flex flex-col justify-between p-5 h-full overflow-y-auto flex-shrink-0 z-30 transition-all duration-200 ${
+        isOpen ? 'block' : 'hidden'
+      }`;
 
   return (
     <aside className={asideClass} aria-hidden={isCompact && !isOpen}>
@@ -133,8 +139,12 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
             className="flex items-center gap-3 cursor-pointer group pl-1 select-none min-w-0"
             title="Return to Public Alumni Network"
           >
-            <div className="w-9 h-9 rounded-lg bg-blue-600/15 border border-blue-500/30 flex items-center justify-center text-white transition-transform group-hover:scale-105 flex-shrink-0">
-              <Landmark className="w-5 h-5 text-white stroke-[1.75]" />
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center transition-transform group-hover:scale-105 flex-shrink-0">
+              <img 
+                src={ruLogo} 
+                alt="RU Logo" 
+                className="w-8 h-8 object-contain" 
+              />
             </div>
             <div className="min-w-0">
               <div className="font-extrabold text-white tracking-wider text-sm leading-tight">

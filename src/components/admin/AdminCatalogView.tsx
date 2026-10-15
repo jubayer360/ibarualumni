@@ -4,6 +4,7 @@ import { supabaseDataService } from '../../services/supabase-data-service';
 import { organizationService } from '../../services/organization-service';
 import { adminAuthService } from '../../services/admin-auth-service';
 import { Industry, JobRole } from '../../types/database.types';
+import { useConfirm } from '../shared/ConfirmDialog';
 
 interface CatalogForm {
   id: string | null;
@@ -41,6 +42,7 @@ const CatalogEditor: React.FC<CatalogEditorProps> = ({ title, noun, icon, items,
   const [form, setForm] = useState<CatalogForm>(emptyForm);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
 
   const visible = items.filter((item) => {
     const q = query.trim().toLowerCase();
@@ -201,8 +203,13 @@ const CatalogEditor: React.FC<CatalogEditorProps> = ({ title, noun, icon, items,
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  if (!window.confirm(`Delete ${item.name}? This removes it from Supabase.`)) return;
+                onClick={async () => {
+                  const confirmed = await confirm({
+                    title: `Delete ${item.name}?`,
+                    message: `This removes the ${noun.toLowerCase()} from the database.`,
+                    confirmLabel: 'Delete',
+                  });
+                  if (!confirmed) return;
                   setError('');
                   void onDelete(item.id).then(() => {
                     setForm((current) => current.id === item.id ? emptyForm() : current);
@@ -222,6 +229,7 @@ const CatalogEditor: React.FC<CatalogEditorProps> = ({ title, noun, icon, items,
           <li className="py-6 text-center text-xs text-slate-500">No {title.toLowerCase()} match that search.</li>
         )}
       </ul>
+      {confirmDialog}
     </section>
   );
 };

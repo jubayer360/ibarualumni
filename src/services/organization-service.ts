@@ -16,8 +16,18 @@ class OrganizationService {
   }
 
   private loadInitialData() {
-    this.organizations = [];
-    this.industries = [];
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const cached = localStorage.getItem(this.storageKey);
+        if (cached) {
+          this.organizations = JSON.parse(cached);
+        }
+        const cachedInd = localStorage.getItem(this.industriesStorageKey);
+        if (cachedInd) {
+          this.industries = JSON.parse(cachedInd);
+        }
+      }
+    } catch {}
     this.refreshFromSupabase();
   }
 
@@ -60,13 +70,17 @@ class OrganizationService {
 
   private saveToStorage() {
     try {
-      localStorage.setItem(this.storageKey, JSON.stringify(this.organizations));
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(this.storageKey, JSON.stringify(this.organizations));
+      }
     } catch {}
   }
 
   private saveIndustriesToStorage() {
     try {
-      localStorage.setItem(this.industriesStorageKey, JSON.stringify(this.industries));
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(this.industriesStorageKey, JSON.stringify(this.industries));
+      }
     } catch {}
   }
 
@@ -147,9 +161,18 @@ class OrganizationService {
   }
 
   public findCanonicalOrganization(inputName: string): Organization | undefined {
+    if (!inputName || !inputName.trim()) return undefined;
     const query = inputName.trim().toLowerCase();
     
-    // Exact name match
+    // Direct ID match
+    const byId = this.organizations.find(o => o.id === inputName.trim());
+    if (byId) return byId;
+
+    // Direct slug match
+    const bySlug = this.organizations.find(o => o.slug.toLowerCase() === query);
+    if (bySlug) return bySlug;
+
+    // Exact name or normalized match
     const exact = this.organizations.find(o => o.normalized_name === query || o.name.toLowerCase() === query);
     if (exact) return exact;
 
@@ -159,8 +182,18 @@ class OrganizationService {
       return this.organizations.find(o => o.id === aliasMatch.organization_id);
     }
 
-    // Fuzzy contains match
-    return this.organizations.find(o => o.normalized_name.includes(query) || query.includes(o.normalized_name));
+    // Fuzzy contains match (only if query is sufficiently long, >= 3 chars)
+    if (query.length >= 3) {
+      const fuzzy = this.organizations.find(o => 
+        o.normalized_name.includes(query) || 
+        query.includes(o.normalized_name) ||
+        o.name.toLowerCase().includes(query) ||
+        query.includes(o.name.toLowerCase())
+      );
+      if (fuzzy) return fuzzy;
+    }
+
+    return undefined;
   }
 
   public createOrganization(data: Omit<Organization, 'id' | 'created_at' | 'updated_at'>): Organization {

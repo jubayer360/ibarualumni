@@ -6,6 +6,7 @@ import { Batch } from '../../types/database.types';
 interface RosterStudentEditorProps {
   registryId: string;
   studentId: string;
+  officialName?: string | null;
   batchId: string | null;
   onClose: () => void;
   onSaved: () => void;
@@ -14,12 +15,14 @@ interface RosterStudentEditorProps {
 export const RosterStudentEditor: React.FC<RosterStudentEditorProps> = ({
   registryId,
   studentId,
+  officialName,
   batchId,
   onClose,
   onSaved,
 }) => {
   const [batches, setBatches] = useState<Batch[]>([]);
   const [draftId, setDraftId] = useState(studentId.replace(/\D/g, ''));
+  const [draftName, setDraftName] = useState(officialName || '');
   const [draftBatchId, setDraftBatchId] = useState(batchId || '');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -43,7 +46,7 @@ export const RosterStudentEditor: React.FC<RosterStudentEditorProps> = ({
       return;
     }
     setSaving(true);
-    const result = await supabaseDataService.updateRegistryStudent(registryId, draftId, draftBatchId);
+    const result = await supabaseDataService.updateRegistryStudent(registryId, draftId, draftBatchId, draftName);
     setSaving(false);
     if (!result.ok) {
       setError(result.error || 'Could not save the student ID.');
@@ -57,8 +60,8 @@ export const RosterStudentEditor: React.FC<RosterStudentEditorProps> = ({
       <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-[#0A1224] shadow-xl">
         <div className="flex items-center justify-between gap-3 border-b border-slate-800 px-5 py-4">
           <div>
-            <h3 className="text-sm font-bold text-white">Edit student ID</h3>
-            <p className="text-[11px] text-slate-400 mt-0.5">Only unclaimed roster rows can be edited.</p>
+            <h3 className="text-sm font-bold text-white">Edit student record</h3>
+            <p className="text-[11px] text-slate-400 mt-0.5">Update student ID, name, or batch assignment.</p>
           </div>
           <button type="button" onClick={onClose} className="text-slate-400 hover:text-white cursor-pointer">
             <X className="w-4 h-4" />
@@ -72,6 +75,17 @@ export const RosterStudentEditor: React.FC<RosterStudentEditorProps> = ({
               autoComplete="off"
               value={draftId}
               onChange={(event) => setDraftId(event.target.value.replace(/\D/g, '').slice(0, 12))}
+              className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-[Arial,Helvetica,sans-serif]"
+            />
+          </label>
+          <label className="block text-[11px] text-slate-300 space-y-1">
+            <span>Name (optional)</span>
+            <input
+              type="text"
+              autoComplete="off"
+              placeholder="e.g. Karim"
+              value={draftName}
+              onChange={(event) => setDraftName(event.target.value)}
               className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-[Arial,Helvetica,sans-serif]"
             />
           </label>

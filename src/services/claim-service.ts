@@ -134,7 +134,7 @@ class ClaimService {
         return { success: false, message: 'Full name is required.' };
       }
       if (!input.division?.trim() || !input.district?.trim() || !input.upazila?.trim()) {
-        return { success: false, message: 'Division, jila, and upozila are required.' };
+        return { success: false, message: 'Division, district, and subdistrict are required.' };
       }
       if (!input.photo) {
         return { success: false, message: 'A formal profile photo is required before the claim can be submitted for review.' };

@@ -36,29 +36,6 @@ export const governanceService = {
     });
   },
 
-  saveAndApprove(submissionId: string, edits: Record<string, unknown>, expectedVersion = 1) {
-    void sessionClient().then(async (client) => {
-      if (!client) return;
-      const { error } = await client.rpc('save_and_approve_submission', {
-        p_submission_id: submissionId,
-        p_edits: { ...edits, expected_version: expectedVersion },
-      });
-      report('save_and_approve_submission', error);
-    });
-  },
-
-  deletePending(submissionId: string, reason: string, expectedVersion?: number) {
-    void sessionClient().then(async (client) => {
-      if (!client) return;
-      const { error } = await client.rpc('delete_pending_submission', {
-        p_submission_id: submissionId,
-        p_reason: reason,
-        p_expected_version: expectedVersion ?? null,
-      });
-      report('delete_pending_submission', error);
-    });
-  },
-
   createCompanyForSubmission(submissionId: string, name: string, industryId: string | null, city: string, website: string) {
     void sessionClient().then(async (client) => {
       if (!client) return;
@@ -133,24 +110,6 @@ export const governanceService = {
         p_reason: reason,
       });
       report('reset_student_id_claim', error);
-    });
-  },
-
-  reviewDecision(
-    submissionId: string,
-    action: 'rejected' | 'returned_for_changes',
-    note: string,
-    expectedVersion: number
-  ) {
-    void sessionClient().then(async (client) => {
-      if (!client) return;
-      const { error } = await client.rpc('review_submission_decision', {
-        p_submission_id: submissionId,
-        p_action: action,
-        p_note: note,
-        p_expected_version: expectedVersion,
-      });
-      report('review_submission_decision', error);
     });
   },
 };
