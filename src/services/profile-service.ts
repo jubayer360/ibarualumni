@@ -124,8 +124,11 @@ class ProfileService {
     };
   }
 
+  /** Find a public profile by its URL key: the student ID (/directories/<student_id>) or, failing that, the slug. */
   public getFullRecordBySlug(slug: string): ComprehensiveAlumniRecord | undefined {
-    const record = this.records.find(r => r.profile.slug === slug);
+    const key = slug.trim();
+    const record = this.records.find(r => r.profile.student_id === key)
+      ?? this.records.find(r => r.profile.slug === key);
     if (!record || !this.isPublicProfile(record.profile)) return undefined;
 
     return {

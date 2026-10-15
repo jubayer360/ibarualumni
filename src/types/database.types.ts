@@ -261,6 +261,8 @@ export interface AlumniProfile {
   user_id: string | null;
   batch_member_id: string | null;
   student_id_registry_id?: string | null;
+  /** Roster student ID, public once the profile is published. Used in /directories/<student_id>. */
+  student_id?: string | null;
   batch_id: string;
   batch_code?: string;
   program_id?: string;

@@ -7,6 +7,12 @@ import { HeroSearch } from './components/home/HeroSearch';
 import { NetworkMetrics } from './components/home/NetworkMetrics';
 import { CompanyMarquee } from './components/home/CompanyMarquee';
 import { DetectedEntityType } from './services/search-service';
+import { profileService } from './services/profile-service';
+
+/** URL key for a profile: its student ID when it has one, otherwise the slug. */
+function profileRouteKey(slugOrStudentId: string): string {
+  return profileService.getFullRecordBySlug(slugOrStudentId)?.profile.student_id || slugOrStudentId;
+}
 
 const SearchResultsView = lazy(() =>
   import('./components/search/SearchResultsView').then((module) => ({ default: module.SearchResultsView }))
@@ -62,7 +68,8 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  const goTo = useCallback((tab: AppTab, param = '', options: { scroll?: boolean } = {}) => {
+  const goTo = useCallback((tab: AppTab, rawParam = '', options: { scroll?: boolean } = {}) => {
+    const param = tab === 'alumni' && rawParam ? profileRouteKey(rawParam) : rawParam;
     const path = pathForRoute(tab, param);
     if (`${window.location.pathname}${window.location.search}` !== path) {
       window.history.pushState({}, '', path);
@@ -106,11 +113,23 @@ export default function App() {
   };
 
   // A profile URL with no slug has nothing to show; send it to the directory.
+  // A profile URL that uses the slug is rewritten to /directories/<student_id> once profiles load.
   useEffect(() => {
-    if (currentTab === 'alumni' && !activeProfileSlug) {
+    if (currentTab !== 'alumni') return;
+    if (!activeProfileSlug) {
       window.history.replaceState({}, '', pathForRoute('directory'));
       setRoute({ tab: 'directory', param: '' });
+      return;
     }
+    const upgrade = () => {
+      const key = profileRouteKey(activeProfileSlug);
+      if (key !== activeProfileSlug) {
+        window.history.replaceState({}, '', pathForRoute('alumni', key));
+        setRoute({ tab: 'alumni', param: key });
+      }
+    };
+    upgrade();
+    return profileService.subscribe(upgrade);
   }, [currentTab, activeProfileSlug]);
 
   // Dedicated Admin Area Shell & Auth Boundary — reachable at /superadmin only

@@ -29,7 +29,8 @@ export const SUPERADMIN_PATH = '/superadmin';
 const TAB_PATHS: Record<AppTab, string> = {
   home: '/',
   directory: '/directories',
-  alumni: '/alumni',
+  // Profiles live under the directory: /directories/<student_id>.
+  alumni: '/directories',
   companies: '/companies',
   batches: '/batches',
   analytics: '/analytics',
@@ -43,6 +44,7 @@ const TAB_PATHS: Record<AppTab, string> = {
 /** Old or alternative spellings that should land on a canonical path. */
 const PATH_ALIASES: Record<string, AppTab> = {
   directory: 'directory',
+  alumni: 'alumni',
   company: 'companies',
   batch: 'batches',
   claim: 'claim',
@@ -52,7 +54,7 @@ const PATH_ALIASES: Record<string, AppTab> = {
 
 const SEGMENT_TO_TAB: Record<string, AppTab> = Object.fromEntries(
   (Object.entries(TAB_PATHS) as Array<[AppTab, string]>)
-    .filter(([tab]) => tab !== 'home')
+    .filter(([tab]) => tab !== 'home' && tab !== 'alumni')
     .map(([tab, path]) => [path.slice(1), tab])
 );
 
@@ -84,6 +86,8 @@ export function parseLocation(loc: Pick<Location, 'pathname' | 'search'> = windo
   if (!tab) return { tab: 'home', param: '' };
 
   if (tab === 'directory') {
+    // /directories/<student_id or slug> is a single profile.
+    if (segments[1]) return { tab: 'alumni', param: safeDecode(segments[1]) };
     const query = new URLSearchParams(loc.search).get('q') ?? '';
     return { tab, param: query };
   }

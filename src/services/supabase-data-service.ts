@@ -125,11 +125,11 @@ export class SupabaseDataService {
       const { data, error } = await client
         .from('alumni_profiles')
         .select(`
-          id, public_slug, full_name, preferred_name, program_id, batch_id,
+          id, public_slug, student_id, full_name, preferred_name, program_id, batch_id,
           profile_photo_path, bio, headline, division, district, upazila, union_name,
           academic_status, career_status, profile_state, publication_status,
           verification_status, source_type, published_at, created_at, updated_at,
-          batch:batches(id, batch_number, display_name, admission_year, graduation_year, is_active, program:academic_programs(name, slug)),
+          batch:batches(id, code, batch_number, display_name, admission_year, graduation_year, is_active, program:academic_programs(name, slug)),
           employment:employment_records(
             id, profile_id, company_id, custom_company_name, custom_job_title, 
             location_text, start_date, end_date, is_current, description,
@@ -186,11 +186,11 @@ export class SupabaseDataService {
       const { data, error } = await client
         .from('alumni_profiles')
         .select(`
-          id, public_slug, full_name, preferred_name, program_id, batch_id,
+          id, public_slug, student_id, full_name, preferred_name, program_id, batch_id,
           profile_photo_path, bio, headline, division, district, upazila, union_name,
           academic_status, career_status, profile_state, publication_status,
           verification_status, source_type, published_at, created_at, updated_at,
-          batch:batches(id, batch_number, display_name, admission_year, graduation_year, is_active, program:academic_programs(name, slug)),
+          batch:batches(id, code, batch_number, display_name, admission_year, graduation_year, is_active, program:academic_programs(name, slug)),
           employment:employment_records(
             id, profile_id, company_id, custom_company_name, custom_job_title, 
             location_text, start_date, end_date, is_current, description,
@@ -368,7 +368,7 @@ export class SupabaseDataService {
           program_label: label,
           batch_number: b.batch_number,
           name: publicBatchName(String(b.display_name || '')),
-          code: batchCode(label, b.batch_number),
+          code: b.code || batchCode(label, b.batch_number),
           admission_year: b.admission_year,
           graduation_year: b.graduation_year,
           status: b.graduation_year ? 'graduated' : 'current',
@@ -875,8 +875,9 @@ export class SupabaseDataService {
     const currentEmp = row.employment?.find((e: any) => e.is_current) || row.employment?.[0];
     const companyName = currentEmp?.company?.name || currentEmp?.custom_company_name;
     const companyId = currentEmp?.company_id || currentEmp?.company?.id;
-    const profileBatchCode = row.batch?.display_name
-      ? (row.batch.display_name.match(/\(([^)]+)\)/)?.[1]
+    const profileBatchCode = row.batch
+      ? (row.batch.code
+        || row.batch.display_name?.match(/\(([^)]+)\)/)?.[1]
         || (row.batch.batch_number ? batchCode(programLabel(row.batch.program) || 'BBA', row.batch.batch_number) : undefined))
       : undefined;
 
@@ -886,6 +887,7 @@ export class SupabaseDataService {
       batch_member_id: row.student_id_registry_id || null,
       batch_id: row.batch_id,
       batch_code: profileBatchCode,
+      student_id: row.student_id || null,
       slug: row.public_slug,
       official_name: row.full_name,
       display_name: row.preferred_name || row.full_name,
