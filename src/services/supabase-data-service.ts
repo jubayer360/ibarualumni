@@ -160,7 +160,26 @@ export class SupabaseDataService {
   }
 
   /**
-   * Full published records for an approved member. The database checks the
+   * Full published records for anyone (public_directory_profiles RPC): photo,
+   * bio, career, education, achievements and social links. No phone or email.
+   */
+  public async fetchPublicFullProfiles(): Promise<RemoteFetch<ComprehensiveAlumniRecord[]>> {
+    const client = getSupabase();
+    if (!this.isConnected() || !client) return { ok: false, data: [] };
+
+    try {
+      const { data, error } = await client.rpc('public_directory_profiles');
+      const result = (data || null) as { success?: boolean; profiles?: unknown[] } | null;
+      if (error || !result?.success) return { ok: false, data: [] };
+      return { ok: true, data: (result.profiles || []).map((row: any) => this.mapSupabaseRowToRecord(row)) };
+    } catch (err: any) {
+      console.warn('[Supabase] Unexpected error fetching public profiles:', err);
+      return { ok: false, data: [] };
+    }
+  }
+
+  /**
+   * Full published records plus phone and email for an approved member. The database checks the
    * student ID + phone and that the caller's own profile is active and published.
    */
   public async fetchMemberProfiles(studentId: string, phone: string): Promise<RemoteFetch<ComprehensiveAlumniRecord[]>> {

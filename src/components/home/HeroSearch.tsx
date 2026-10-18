@@ -1,8 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Search, ArrowRight, Building2, Layers, User, Briefcase, Hash } from 'lucide-react';
 import { searchService, UnifiedSearchOutput, DetectedEntityType } from '../../services/search-service';
-import { useFullDirectory } from '../../lib/directory-access';
-import { linkProps } from '../../lib/router';
 
 interface HeroSearchProps {
   onSelectEntity: (type: DetectedEntityType, targetUrl: string) => void;
@@ -13,16 +11,13 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({ onSelectEntity, onNaviga
   const [query, setQuery] = useState('');
   const [searchOutput, setSearchOutput] = useState<UnifiedSearchOutput | null>(null);
   const [isFocused, setIsFocused] = useState(false);
-  const fullDirectory = useFullDirectory();
-
   useEffect(() => {
     if (query.trim().length > 0) {
-      const output = searchService.executeSearch(query, { fullDirectory });
-      setSearchOutput(output);
+      setSearchOutput(searchService.executeSearch(query));
     } else {
       setSearchOutput(null);
     }
-  }, [query, fullDirectory]);
+  }, [query]);
 
   const handleSearchSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -88,21 +83,6 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({ onSelectEntity, onNaviga
           </div>
         </form>
 
-        {/* Public visitors: anything beyond a name search needs an account */}
-        {isFocused && !fullDirectory && query.trim() && searchOutput && searchOutput.results.length === 0 && (
-          <div className="absolute top-full mt-3 w-full glass-panel rounded-2xl border border-blue-500/30 shadow-2xl backdrop-blur-xl p-4 z-50 text-center">
-            <p className="text-sm text-slate-200 font-medium">No alumni name matches "{query.trim()}".</p>
-            <p className="text-xs text-slate-400 mt-1">Join or log in to search by company, batch, role, or location.</p>
-            <div className="mt-3 flex items-center justify-center gap-2">
-              <a {...linkProps('alumni_link', onNavigate)} className="rounded-full bg-[#0066FF] hover:bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white">
-                Join
-              </a>
-              <a {...linkProps('login', onNavigate)} className="rounded-full border border-slate-700 px-4 py-1.5 text-xs font-semibold text-slate-200 hover:bg-white/[0.08]">
-                Log in
-              </a>
-            </div>
-          </div>
-        )}
 
         {/* Search Results Popover */}
         {isFocused && searchOutput && searchOutput.results.length > 0 && (
@@ -135,7 +115,7 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({ onSelectEntity, onNaviga
                         <span className="text-sm font-semibold text-slate-100 group-hover:text-blue-300">
                           {item.title}
                         </span>
-                        {fullDirectory && item.badge && (
+                        {item.badge && (
                           <span className="text-[10px] px-1.5 py-0.5 rounded font-mono border border-blue-500/30 bg-blue-500/10 text-blue-300">
                             {item.badge}
                           </span>

@@ -15,6 +15,7 @@ import { customFieldService } from '../../services/custom-field-service';
 import { useFullDirectory } from '../../lib/directory-access';
 import { AlumniProfileDisplay } from './AlumniProfileDisplay';
 import { JoinOrLoginPanel } from '../shared/MembersOnlyGate';
+import { ContactInfo } from './ContactInfo';
 import { AppTab } from '../../lib/router';
 
 interface AlumniProfileViewProps {
@@ -112,7 +113,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
   const jobFunction = customFieldService.getJobFunction(profile.id) || '';
 
   return (
-    <div className={`w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3.5 flex flex-col justify-start animate-in fade-in duration-200 ${fullDirectory ? '' : 'pb-56 sm:pb-3.5'}`}>
+    <div className={`w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3.5 flex flex-col justify-start animate-in fade-in duration-200 ${rosterOnly && !fullDirectory ? 'pb-56 sm:pb-3.5' : ''}`}>
       {/* 1. Header Navigation Bar: Back link + subtle Prev/Next controls */}
       <div className="flex items-center justify-between gap-4 mb-2.5">
         <button
@@ -148,8 +149,8 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
       </div>
 
       {/* 2. Canonical Profile Display matching Live Preview */}
-      <div className={fullDirectory ? '' : 'flex flex-col sm:flex-row sm:items-start gap-4'}>
-      <div className={fullDirectory ? '' : 'flex-1 min-w-0'}>
+      <div className={rosterOnly && !fullDirectory ? 'flex flex-col sm:flex-row sm:items-start gap-4' : ''}>
+      <div className={rosterOnly && !fullDirectory ? 'flex-1 min-w-0' : ''}>
       <AlumniProfileDisplay
         data={{
           profile,
@@ -163,23 +164,28 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
           jobFunction,
         }}
         isPreview={false}
-        limited={!fullDirectory}
+        contactSlot={
+          <ContactInfo
+            email={profile.private_email}
+            phone={profile.phone}
+            canSee={fullDirectory}
+            onNavigate={onNavigate}
+          />
+        }
         onSelectBatch={onSelectBatch}
         onSelectCompany={onSelectCompany}
         onSelectRole={onSelectRole}
-        onSuggestRole={() => {
+        onSuggestRole={fullDirectory ? () => {
           setSuggestOpen(true);
           setSuggestSent(false);
-        }}
+        } : undefined}
       />
       </div>
 
-      {!fullDirectory && (
+      {rosterOnly && !fullDirectory && (
         <JoinOrLoginPanel
           onNavigate={onNavigate}
-          message={rosterOnly
-            ? `${profile.display_name} hasn't joined yet. Join or log in to see full alumni profiles.`
-            : `Join or log in to see ${profile.display_name}'s full profile, career history, and achievements.`}
+          message={`${profile.display_name} hasn't signed up yet. Are you an IBA alumnus? Join the directory or log in.`}
         />
       )}
       </div>

@@ -212,11 +212,12 @@ export default function App() {
           />
         )}
 
-        {!fullDirectory && (currentTab === 'companies' || currentTab === 'batches' || currentTab === 'roles' || currentTab === 'analytics') && (
+        {!fullDirectory && (currentTab === 'batches' || currentTab === 'roles' || currentTab === 'analytics') && (
           <MembersOnlyPage onNavigate={handleNavigate} />
         )}
 
-        {fullDirectory && currentTab === 'companies' && (
+        {/* Companies are public; who works there and how many is for members (inside the views). */}
+        {currentTab === 'companies' && (
           activeCompanySlug ? (
             <CompanyProfileView
               selectedSlug={activeCompanySlug}
@@ -224,6 +225,7 @@ export default function App() {
               onSelectCompany={(slug) => goTo('companies', slug)}
               onSelectProfile={(slug) => goTo('alumni', slug)}
               onSelectBatch={(code) => goTo('batches', code)}
+              onNavigate={handleNavigate}
             />
           ) : (
             <CompanyOverviewView

@@ -30,7 +30,7 @@ const GateContent: React.FC<MembersOnlyProps> = ({ onNavigate, message }) => {
       <>
         <h2 className="text-base font-bold text-white">Awaiting approval</h2>
         <p className="mt-1.5 text-xs text-slate-400 leading-relaxed">
-          Your profile is under review. Full profiles, companies, batches, and analytics open once an admin approves it.
+          Your profile is under review. Contact details, batches, analytics, and company alumni open once an admin approves it.
         </p>
       </>
     );
@@ -40,7 +40,7 @@ const GateContent: React.FC<MembersOnlyProps> = ({ onNavigate, message }) => {
     <>
       <h2 className="text-base font-bold text-white">Members only</h2>
       <p className="mt-1.5 text-xs text-slate-400 leading-relaxed">
-        {message || 'Join or log in to see full alumni profiles, companies, batches, and analytics.'}
+        {message || 'Join or log in to see contact details, batches, analytics, and who works where.'}
       </p>
       <div className="mt-4 flex flex-col gap-2">
         <a
@@ -77,6 +77,18 @@ export const MembersOnlyPage: React.FC<MembersOnlyProps> = (props) => (
       <div className="w-10 h-10 mx-auto mb-3 rounded-xl bg-blue-500/10 border border-blue-500/25 flex items-center justify-center text-blue-400">
         <Lock className="w-5 h-5" />
       </div>
+      <GateContent {...props} />
+    </div>
+  </div>
+);
+
+/** Members-only box inside a page, in the normal flow. */
+export const MembersOnlyCard: React.FC<MembersOnlyProps & { className?: string }> = ({ className = '', ...props }) => (
+  <div className={`rounded-2xl border border-blue-500/30 bg-[#070D1F]/95 p-5 sm:p-6 text-center shadow-xl shadow-black/40 ${className}`}>
+    <div className="w-10 h-10 mx-auto mb-3 rounded-xl bg-blue-500/10 border border-blue-500/25 flex items-center justify-center text-blue-400">
+      <Lock className="w-5 h-5" />
+    </div>
+    <div className="mx-auto max-w-sm">
       <GateContent {...props} />
     </div>
   </div>

@@ -1,13 +1,11 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useLiveRecords } from '../../hooks/useLiveRecords';
-import { ArrowLeft, ArrowRight, MapPin, ChevronDown } from 'lucide-react';
+import { ArrowLeft, ArrowRight, MapPin, ChevronDown, Search, X } from 'lucide-react';
 import { profileService } from '../../services/profile-service';
 import { batchService } from '../../services/batch-service';
 import { CompanyLogo } from '../shared/CompanyLogo';
 import { AlumniProfile } from '../../types/database.types';
-import { useFullDirectory } from '../../lib/directory-access';
-import { AppTab } from '../../lib/router';
-import { MembersOnlyPage } from '../shared/MembersOnlyGate';
+import { AppTab, pathForRoute } from '../../lib/router';
 import { VerifiedBadge } from '../shared/VerifiedBadge';
 
 interface SearchResultsViewProps {
@@ -26,7 +24,13 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
   const [sortBy, setSortBy] = useState<'relevance' | 'batch_desc' | 'batch_asc' | 'name'>('relevance');
   const [activeProfileId, setActiveProfileId] = useState<string>('');
   const liveTick = useLiveRecords();
-  const fullDirectory = useFullDirectory();
+  // The search box filters as you type; the URL (?q=) follows without adding history entries.
+  const [searchText, setSearchText] = useState(searchQuery);
+  useEffect(() => setSearchText(searchQuery), [searchQuery]);
+  const updateSearch = (value: string) => {
+    setSearchText(value);
+    window.history.replaceState({}, '', pathForRoute('directory', value));
+  };
 
   useEffect(() => {
     void profileService.syncFromSupabase();
@@ -35,18 +39,11 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
   const batches = batchService.getAllBatches();
 
   // Query profiles using profileService filter
-  const query = searchQuery.trim();
+  const query = searchText.trim();
 
   const results: AlumniProfile[] = useMemo(() => {
-    // Public visitors can only search by name. Roster names (not joined yet) are searchable by name only.
-    const needle = query.toLowerCase();
-    const verified = !query
-      ? profileService.getAllProfiles()
-      : fullDirectory
-        ? profileService.filterDirectory({ query })
-        : profileService.getAllProfiles().filter(p =>
-            p.official_name.toLowerCase().includes(needle) || p.display_name.toLowerCase().includes(needle)
-          );
+    // Profiles match on name, company, role and place; names not signed up yet match on name only.
+    const verified = !query ? profileService.getAllProfiles() : profileService.filterDirectory({ query });
     const list = [...verified, ...profileService.searchRosterByName(query)];
 
     // Sorting. Relevance keeps verified members first.
@@ -62,7 +59,7 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
     }
 
     return sorted;
-  }, [query, sortBy, liveTick, fullDirectory]);
+  }, [query, sortBy, liveTick]);
 
   return (
     <div className="w-full max-w-4xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-10 animate-in fade-in duration-200">
@@ -113,6 +110,33 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
         </div>
       </div>
 
+      {/* Search box */}
+      <form
+        role="search"
+        onSubmit={(event) => event.preventDefault()}
+        className="relative mb-5"
+      >
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+        <input
+          type="search"
+          value={searchText}
+          onChange={(event) => updateSearch(event.target.value)}
+          placeholder="Search by name, company, role, or place"
+          aria-label="Search the directory"
+          className="w-full rounded-xl border border-slate-700/80 bg-[#090F1E] py-2.5 pl-10 pr-10 text-sm text-white placeholder-slate-500 shadow-sm transition-colors focus:border-blue-500 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+        />
+        {searchText && (
+          <button
+            type="button"
+            onClick={() => updateSearch('')}
+            aria-label="Clear search"
+            className="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </form>
+
       {/* 3. Single Full-Width Results Column */}
       <div className="space-y-3.5 sm:space-y-4 w-full min-w-0">
         {results.map((alumnus, idx) => {
@@ -133,8 +157,8 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
                   : 'bg-[#070D1F]/75 border border-slate-800/80 hover:border-blue-500/40 hover:bg-[#0B1530]/80 shadow-md shadow-black/25'
               }`}
             >
-              {!fullDirectory || !verified ? (
-                /* Public view, and roster names that have not joined yet: the name only. */
+              {!verified ? (
+                /* Names that have not signed up yet: the name only. */
                 <h2 className={`min-w-0 flex-1 break-words text-base sm:text-lg font-bold leading-snug tracking-tight transition-colors group-hover:text-blue-300 ${verified ? 'text-white' : 'text-slate-300'}`}>
                   {alumnus.official_name || alumnus.display_name}
                   {verified && <VerifiedBadge className="ml-1.5 w-4 h-4 sm:w-[18px] sm:h-[18px] align-[-2px]" />}
@@ -216,14 +240,7 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
           );
         })}
 
-        {results.length === 0 && query && !fullDirectory && (
-          <MembersOnlyPage
-            onNavigate={onNavigate}
-            message={`No alumni name matches "${query}". Join or log in to search by company, batch, role, or location.`}
-          />
-        )}
-
-        {results.length === 0 && (!query || fullDirectory) && (
+        {results.length === 0 && (
           <div className="glass-panel p-12 rounded-2xl text-center border border-slate-800">
             <p className="text-base text-slate-300 font-medium">
               {query ? `No alumni found matching "${query}"` : 'No alumni in the directory yet'}
@@ -235,10 +252,10 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
             </p>
             {query && (
               <button
-                onClick={onBackToSearch}
-                className="mt-4 px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold"
+                onClick={() => updateSearch('')}
+                className="mt-4 px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold cursor-pointer"
               >
-                Back to Search
+                Clear search
               </button>
             )}
           </div>

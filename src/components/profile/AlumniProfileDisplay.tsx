@@ -63,6 +63,8 @@ interface AlumniProfileDisplayProps {
   onSelectCompany?: (slug: string) => void;
   onSelectRole?: (slug: string) => void;
   onSuggestRole?: () => void;
+  /** Shown under the social links: phone and email, or a sign-in prompt. */
+  contactSlot?: React.ReactNode;
 }
 
 /** Current roles first, then the most recent start year. */
@@ -107,7 +109,8 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
   onSelectBatch,
   onSelectCompany,
   onSelectRole,
-  onSuggestRole
+  onSuggestRole,
+  contactSlot
 }) => {
   const {
     profile,
@@ -211,12 +214,14 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
             )}
 
             {rosterOnly && (
-              <p className="text-[11px] text-slate-500">Hasn&apos;t joined the directory yet.</p>
+              <p className="text-[11px] text-slate-500">Not signed up</p>
             )}
 
             {!limited && !rosterOnly && (
               <SocialLinks linkedinUrl={linkedinUrl} facebookUrl={facebookUrl} className="mt-2" />
             )}
+
+            {!limited && !rosterOnly && contactSlot}
           </div>
         </div>
 

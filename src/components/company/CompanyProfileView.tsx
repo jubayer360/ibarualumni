@@ -19,6 +19,8 @@ import { CompanyLogo } from '../shared/CompanyLogo';
 import { VerifiedBadge } from '../shared/VerifiedBadge';
 import { useLiveRecords } from '../../hooks/useLiveRecords';
 import { useFullDirectory } from '../../lib/directory-access';
+import { AppTab } from '../../lib/router';
+import { MembersOnlyCard } from '../shared/MembersOnlyGate';
 import { EMPLOYMENT_TYPE_LABELS } from '../../types/database.types';
 
 interface CompanyProfileViewProps {
@@ -27,6 +29,7 @@ interface CompanyProfileViewProps {
   onSelectProfile: (slug: string) => void;
   onSelectBatch: (code: string) => void;
   onBackToDirectory: () => void;
+  onNavigate: (tab: AppTab, param?: string) => void;
 }
 
 export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
@@ -34,7 +37,8 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
   onSelectCompany,
   onSelectProfile,
   onSelectBatch,
-  onBackToDirectory
+  onBackToDirectory,
+  onNavigate
 }) => {
   const [sortBy, setSortBy] = useState<'batch_desc' | 'batch_asc' | 'name' | 'role'>('batch_desc');
   const [showAllAlumni, setShowAllAlumni] = useState(false);
@@ -203,9 +207,11 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
                     }`}
                   >
                     <span className="truncate">{o.name}</span>
-                    <span className="text-[10px] font-mono text-slate-500">
-                      {profileService.getAlumniByOrganization(o.id).length}
-                    </span>
+                    {fullDirectory && (
+                      <span className="text-[10px] font-mono text-slate-500">
+                        {profileService.getAlumniByOrganization(o.id).length}
+                      </span>
+                    )}
                   </button>
                 ))}
               </div>
@@ -271,6 +277,14 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
         </div>
       </div>
 
+      {/* Visitors see the company itself; its IBA alumni and counts are for members. */}
+      {!fullDirectory ? (
+        <MembersOnlyCard
+          onNavigate={onNavigate}
+          message={`Join or log in to see how many IBA alumni work at ${org.name}, who they are, and their roles.`}
+        />
+      ) : (
+      <>
       {/* 3. Statistics Cards Row */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4 mb-6 sm:mb-8">
         <div className="bg-[#070D1F]/80 border border-slate-800/80 rounded-2xl p-4 flex items-center gap-3.5 backdrop-blur-sm shadow-sm">
@@ -568,6 +582,8 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
           </div>
         )}
       </div>
+      </>
+      )}
 
     </div>
   );

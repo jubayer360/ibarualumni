@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { 
   Building2, 
+  Lock,
   MapPin, 
   Search, 
   Users, 
@@ -17,6 +18,7 @@ import { sortByLabel } from '../../lib/sort-alpha';
 import { organizationService } from '../../services/organization-service';
 import { profileService } from '../../services/profile-service';
 import { CompanyLogo } from '../shared/CompanyLogo';
+import { useFullDirectory } from '../../lib/directory-access';
 
 interface CompanyOverviewViewProps {
   onSelectCompany: (slug: string) => void;
@@ -38,6 +40,8 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
   onSelectCompany
 }) => {
   const [, setTick] = useState(0);
+  // Visitors see the companies; how many alumni work at each is for members.
+  const fullDirectory = useFullDirectory();
 
   // Subscribe to changes in organizations and profiles
   useEffect(() => {
@@ -55,6 +59,7 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
   const [selectedLocation, setSelectedLocation] = useState('all');
   const [sortBy, setSortBy] = useState<'alumni_desc' | 'name_asc' | 'name_desc'>('alumni_desc');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const effectiveSort = !fullDirectory && sortBy === 'alumni_desc' ? 'name_asc' : sortBy;
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 12;
 
@@ -149,15 +154,15 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
 
       return true;
     }).sort((a, b) => {
-      if (sortBy === 'name_asc') {
+      if (effectiveSort === 'name_asc') {
         return a.name.localeCompare(b.name);
-      } else if (sortBy === 'name_desc') {
+      } else if (effectiveSort === 'name_desc') {
         return b.name.localeCompare(a.name);
       }
       // default: alumni_desc
       return b.alumniCount - a.alumniCount;
     });
-  }, [directoryEntries, searchQuery, selectedIndustry, selectedLocation, sortBy]);
+  }, [directoryEntries, searchQuery, selectedIndustry, selectedLocation, effectiveSort]);
 
   // Pagination calculation
   const totalPages = Math.max(1, Math.ceil(filteredCompanies.length / pageSize));
@@ -223,7 +228,7 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
 
       {/* 2. Network Summary Strip (4 Metrics in unified horizontal glass card) */}
       <div className="bg-[#070D1F]/80 border border-blue-500/20 rounded-2xl p-4 sm:p-5 mb-8 backdrop-blur-md shadow-[0_8px_32px_-10px_rgba(0,0,0,0.6)]">
-        <div className="grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-slate-800/80 gap-3 md:gap-0">
+        <div className={`grid grid-cols-2 ${fullDirectory ? 'md:grid-cols-4' : 'md:grid-cols-3'} divide-y md:divide-y-0 md:divide-x divide-slate-800/80 gap-3 md:gap-0`}>
           {/* Metric 1: Organizations */}
           <div className="flex items-center gap-3.5 px-2 sm:px-4 py-1.5 md:py-0">
             <div className="w-11 h-11 rounded-full bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-[#38BDF8] flex-shrink-0 shadow-inner">
@@ -239,7 +244,8 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
             </div>
           </div>
 
-          {/* Metric 2: Alumni across organizations */}
+          {/* Metric 2: Alumni across organizations (members only) */}
+          {fullDirectory && (
           <div className="flex items-center gap-3.5 px-2 sm:px-4 py-1.5 md:py-0">
             <div className="w-11 h-11 rounded-full bg-teal-600/20 border border-teal-500/30 flex items-center justify-center text-teal-400 flex-shrink-0 shadow-inner">
               <Users className="w-5 h-5 stroke-[2]" />
@@ -253,6 +259,7 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
               </div>
             </div>
           </div>
+          )}
 
           {/* Metric 3: Industries */}
           <div className="flex items-center gap-3.5 px-2 sm:px-4 py-1.5 md:py-0">
@@ -345,13 +352,13 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
                 Sort by
               </span>
               <select
-                value={sortBy}
+                value={effectiveSort}
                 onChange={(e) => setSortBy(e.target.value as any)}
                 className="w-full appearance-none bg-[#0A1224] border border-slate-800 hover:border-slate-700 text-slate-200 text-xs rounded-xl pl-3 pr-8 pt-4 pb-1.5 focus:outline-none focus:border-blue-500 cursor-pointer font-medium"
               >
                 <option value="name_asc">Company name (A–Z)</option>
                 <option value="name_desc">Company name (Z–A)</option>
-                <option value="alumni_desc">Most IBA alumni</option>
+                {fullDirectory && <option value="alumni_desc">Most IBA alumni</option>}
               </select>
               <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
@@ -457,12 +464,19 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
 
               {/* Bottom Row: Alumni Count + Circular Arrow */}
               <div className="pt-3.5 mt-5 border-t border-slate-800/80 flex items-center justify-between">
-                <div className="flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5 text-blue-400 flex-shrink-0" />
-                  <span className="text-xs font-mono font-medium text-blue-400">
-                    {company.alumniCount} IBA alumni
-                  </span>
-                </div>
+                {fullDirectory ? (
+                  <div className="flex items-center gap-1.5">
+                    <Users className="w-3.5 h-3.5 text-blue-400 flex-shrink-0" />
+                    <span className="text-xs font-mono font-medium text-blue-400">
+                      {company.alumniCount} IBA alumni
+                    </span>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-1.5 text-xs text-slate-400">
+                    <Lock className="w-3.5 h-3.5 text-slate-500 flex-shrink-0" />
+                    <span>Log in to see IBA alumni</span>
+                  </div>
+                )}
 
                 <div className="w-7 h-7 rounded-full bg-slate-800/80 border border-slate-700/80 group-hover:bg-[#0066FF] group-hover:border-transparent text-slate-400 group-hover:text-white flex items-center justify-center transition-all shadow-xs flex-shrink-0">
                   <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
@@ -504,10 +518,12 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
               </div>
 
               <div className="flex items-center gap-5 flex-shrink-0">
-                <div className="flex items-center gap-1.5 text-xs font-mono font-semibold text-blue-400">
-                  <Users className="w-3.5 h-3.5" />
-                  <span>{company.alumniCount} IBA alumni</span>
-                </div>
+                {fullDirectory && (
+                  <div className="flex items-center gap-1.5 text-xs font-mono font-semibold text-blue-400">
+                    <Users className="w-3.5 h-3.5" />
+                    <span>{company.alumniCount} IBA alumni</span>
+                  </div>
+                )}
                 <div className="w-8 h-8 rounded-full bg-slate-800/80 border border-slate-700/80 group-hover:bg-[#0066FF] group-hover:border-transparent text-slate-400 group-hover:text-white flex items-center justify-center transition-all shadow-xs">
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
                 </div>

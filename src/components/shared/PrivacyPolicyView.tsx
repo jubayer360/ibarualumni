@@ -1,7 +1,7 @@
 import React from 'react';
 
 const CONTACT_EMAIL = 'jubayer.iba@gmail.com';
-const LAST_UPDATED = '16 October 2026';
+const LAST_UPDATED = '19 October 2026';
 
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
   <section className="pt-8 first:pt-0">
@@ -54,17 +54,18 @@ export const PrivacyPolicyView: React.FC = () => (
         </p>
         <ul className="list-disc pl-5 space-y-1.5">
           <li>
-            <span className="text-white font-medium">Anyone visiting the site</span> can see the name, batch, and
-            home area of approved profiles.
+            <span className="text-white font-medium">Anyone visiting the site</span> can see an approved profile: name,
+            batch, home area, photo, bio, career and education details, achievements, and any LinkedIn or Facebook
+            links. Names an admin adds to the directory are listed before the person signs up.
           </li>
           <li>
             <span className="text-white font-medium">Logged-in members</span> whose own profile has been approved can
-            also see the rest of an approved profile: photo, career and education details, achievements, bio, and
-            any LinkedIn or Facebook links.
+            also see your phone number and email address, so alumni can reach each other.
           </li>
           <li>
-            <span className="text-white font-medium">Your phone number and email address are never shown</span> to
-            visitors or other members. Only directory admins can see them, for verifying and managing profiles.
+            <span className="text-white font-medium">Your student ID is never shown</span> on the site. Profile links
+            use a random code instead. Directory admins can see everything you enter, for verifying and managing
+            profiles.
           </li>
         </ul>
         <p>Your student ID and phone number are used to log in to your own profile.</p>

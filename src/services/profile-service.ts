@@ -15,7 +15,7 @@ export interface DirectoryFilterParams {
   hasEmployment?: boolean;
 }
 
-// Only the public view (name, batch, address) is cached. Full member records stay in memory.
+// Only public records (no phone or email) are cached. Member records stay in memory.
 const STORAGE_KEY = 'iba_alumni_public_records_v5';
 // Older caches held full records (career, bio, socials) or student-ID URL keys.
 const RETIRED_STORAGE_KEYS = ['iba_alumni_dynamic_records_v2', 'iba_alumni_dynamic_records_v3', 'iba_alumni_public_records_v4'];
@@ -153,14 +153,17 @@ class ProfileService {
         if (remote.ok) mode = 'admin';
       }
       if (!remote.ok) {
-        const [publicRemote, publicStats] = await Promise.all([
+        // Public visitors: full profiles without phone or email, plus the roster names.
+        const [fullRemote, publicRemote, publicStats] = await Promise.all([
+          supabaseDataService.fetchPublicFullProfiles(),
           supabaseDataService.fetchPublicProfiles(),
           supabaseDataService.fetchPublicStats(),
         ]);
-        remote = publicRemote;
         stats = publicStats.data;
-        roster = remote.data.filter((record) => record.profile.is_verified === false);
-        remote = { ok: remote.ok, data: remote.data.filter((record) => record.profile.is_verified !== false) };
+        roster = publicRemote.data.filter((record) => record.profile.is_verified === false);
+        remote = fullRemote.ok
+          ? fullRemote
+          : { ok: publicRemote.ok, data: publicRemote.data.filter((record) => record.profile.is_verified !== false) };
       } else if (remote.ok) {
         // Members and admins get full records; roster-only names come from the public view.
         const publicRemote = await supabaseDataService.fetchPublicProfiles();
@@ -240,12 +243,13 @@ class ProfileService {
     );
   }
 
-  // Strict Privacy Masking
+  // Phone and email are for approved members and admins only.
   private sanitizePublicProfile(profile: AlumniProfile): AlumniProfile {
+    const canSeeContact = this.mode !== 'public';
     return {
       ...profile,
-      private_email: profile.is_email_public ? profile.private_email : undefined,
-      phone: profile.is_phone_public ? profile.phone : undefined
+      private_email: canSeeContact ? profile.private_email : undefined,
+      phone: canSeeContact ? profile.phone : undefined
     };
   }
 
