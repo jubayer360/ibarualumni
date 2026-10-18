@@ -201,6 +201,9 @@ export interface EmploymentHistory {
   company_id?: string;
   custom_company_name?: string;
   job_role_id?: string;
+  /** Slug of the linked catalog role; the title links to /roles/<slug> when set. */
+  job_role_slug?: string;
+  job_role_name?: string;
   job_title: string;
   department?: string;
   employment_type: EmploymentType;
@@ -261,8 +264,10 @@ export interface AlumniProfile {
   user_id: string | null;
   batch_member_id: string | null;
   student_id_registry_id?: string | null;
-  /** Roster student ID, public once the profile is published. Used in /directories/<student_id>. */
-  student_id?: string | null;
+  /** Random 4-character public ID (a-z, 0-9). Profiles are shown at /profile/<public_uid>. */
+  public_uid?: string;
+  /** False for a roster name with no approved profile yet (name and batch only). */
+  is_verified?: boolean;
   batch_id: string;
   batch_code?: string;
   program_id?: string;

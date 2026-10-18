@@ -1,5 +1,5 @@
 import { ComprehensiveAlumniRecord } from '../data/mock-dataset';
-import { AlumniProfile} from '../types/database.types';
+import { AlumniProfile, EmploymentHistory } from '../types/database.types';
 import { isValidUUID } from '../lib/uuid';
 import { organizationService } from './organization-service';
 import { PublicDirectoryStats, supabaseDataService } from './supabase-data-service';
@@ -16,15 +16,37 @@ export interface DirectoryFilterParams {
 }
 
 // Only the public view (name, batch, address) is cached. Full member records stay in memory.
-const STORAGE_KEY = 'iba_alumni_public_records_v4';
-// Older caches held full records (career, bio, socials) for every published profile.
-const RETIRED_STORAGE_KEYS = ['iba_alumni_dynamic_records_v2', 'iba_alumni_dynamic_records_v3'];
+const STORAGE_KEY = 'iba_alumni_public_records_v5';
+// Older caches held full records (career, bio, socials) or student-ID URL keys.
+const RETIRED_STORAGE_KEYS = ['iba_alumni_dynamic_records_v2', 'iba_alumni_dynamic_records_v3', 'iba_alumni_public_records_v4'];
+
+/** In the role now: marked current, or no end date. */
+export function isCurrentRole(employment: EmploymentHistory): boolean {
+  return employment.is_current || !employment.end_date;
+}
+
+export interface RoleHolder {
+  profile: AlumniProfile;
+  /** This person's employment records linked to the role. */
+  roles: EmploymentHistory[];
+  isCurrent: boolean;
+}
+
+export interface RoleSummary {
+  slug: string;
+  name: string;
+  total: number;
+  current: number;
+}
 
 /** Where the loaded records came from: the public view, the members RPC, or an admin's table read. */
 export type DirectoryAccessMode = 'public' | 'member' | 'admin';
 
 class ProfileService {
+  /** Approved (verified) profiles. Everything career-related reads only these. */
   private records: ComprehensiveAlumniRecord[] = [];
+  /** Roster names with no approved profile yet: name and batch only. */
+  private roster: ComprehensiveAlumniRecord[] = [];
   private mode: DirectoryAccessMode = 'public';
   private memberProfileId: string | null = null;
   private publicStats: PublicDirectoryStats | null = null;
@@ -42,8 +64,10 @@ class ProfileService {
         RETIRED_STORAGE_KEYS.forEach((key) => localStorage.removeItem(key));
         const cached = localStorage.getItem(STORAGE_KEY);
         if (cached) {
-          const parsed = JSON.parse(cached) as ComprehensiveAlumniRecord[];
-          this.records = parsed.filter((record) => isValidUUID(record.profile?.id ?? ''));
+          const parsed = (JSON.parse(cached) as ComprehensiveAlumniRecord[])
+            .filter((record) => isValidUUID(record.profile?.id ?? ''));
+          this.records = parsed.filter((record) => record.profile.is_verified !== false);
+          this.roster = parsed.filter((record) => record.profile.is_verified === false);
         }
       }
     } catch (e) {
@@ -76,7 +100,7 @@ class ProfileService {
     if (this.mode !== 'public') return;
     try {
       if (typeof localStorage !== 'undefined') {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.records));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify([...this.records, ...this.roster]));
       }
     } catch (e) {
       console.warn('[ProfileService] Local storage write failed:', e);
@@ -113,6 +137,7 @@ class ProfileService {
       let mode: DirectoryAccessMode = 'public';
       let memberProfileId: string | null = null;
       let remote: { ok: boolean; data: ComprehensiveAlumniRecord[] } = { ok: false, data: [] };
+      let roster: ComprehensiveAlumniRecord[] = [];
       let stats: PublicDirectoryStats | null = null;
 
       const session = getStudentSession();
@@ -134,6 +159,14 @@ class ProfileService {
         ]);
         remote = publicRemote;
         stats = publicStats.data;
+        roster = remote.data.filter((record) => record.profile.is_verified === false);
+        remote = { ok: remote.ok, data: remote.data.filter((record) => record.profile.is_verified !== false) };
+      } else if (remote.ok) {
+        // Members and admins get full records; roster-only names come from the public view.
+        const publicRemote = await supabaseDataService.fetchPublicProfiles();
+        roster = publicRemote.ok
+          ? publicRemote.data.filter((record) => record.profile.is_verified === false)
+          : this.roster;
       }
       if (seq !== this.syncSeq || !remote.ok) return;
 
@@ -144,9 +177,10 @@ class ProfileService {
       this.mode = mode;
       this.memberProfileId = memberProfileId;
       this.publicStats = stats;
-      if (!modeChanged && !statsChanged && this.sameRecords(this.records, next)) return;
+      if (!modeChanged && !statsChanged && this.sameRecords(this.records, next) && this.sameRecords(this.roster, roster)) return;
 
       this.records = next;
+      this.roster = roster;
       this.notify();
     } catch (err) {
       console.warn('[ProfileService] Supabase sync error:', err);
@@ -180,10 +214,30 @@ class ProfileService {
     return profile.is_directory_visible && profile.profile_status === 'published';
   }
 
+  /** Approved profiles only. Counts, analytics and company pages use this. */
   public getAllProfiles(): AlumniProfile[] {
     return this.records
       .map(r => this.sanitizePublicProfile(r.profile))
       .filter(p => this.isPublicProfile(p));
+  }
+
+  /** Roster names that have no approved profile yet (name and batch only). */
+  public getRosterProfiles(): AlumniProfile[] {
+    return this.roster.map(r => r.profile);
+  }
+
+  /** Everyone the directory lists: approved profiles first, then roster-only names. */
+  public getDirectoryProfiles(): AlumniProfile[] {
+    return [...this.getAllProfiles(), ...this.getRosterProfiles()];
+  }
+
+  /** Roster-only names matching a name search. */
+  public searchRosterByName(query: string): AlumniProfile[] {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return this.getRosterProfiles();
+    return this.getRosterProfiles().filter(p =>
+      p.official_name.toLowerCase().includes(needle) || p.display_name.toLowerCase().includes(needle)
+    );
   }
 
   // Strict Privacy Masking
@@ -192,15 +246,15 @@ class ProfileService {
       ...profile,
       private_email: profile.is_email_public ? profile.private_email : undefined,
       phone: profile.is_phone_public ? profile.phone : undefined
-      // student_id is stored in batch_members and never on alumni_profiles
     };
   }
 
-  /** Find a public profile by its URL key: the student ID (/directories/<student_id>) or, failing that, the slug. */
+  /** Find a profile, or a roster-only name, by its public ID (/profile/<public_uid>). */
   public getFullRecordBySlug(slug: string): ComprehensiveAlumniRecord | undefined {
-    const key = slug.trim();
-    const record = this.records.find(r => r.profile.student_id === key)
-      ?? this.records.find(r => r.profile.slug === key);
+    const key = slug.trim().toLowerCase();
+    if (!key) return undefined;
+    const record = this.records.find(r => r.profile.slug === key)
+      ?? this.roster.find(r => r.profile.slug === key);
     if (!record || !this.isPublicProfile(record.profile)) return undefined;
 
     return {
@@ -244,6 +298,43 @@ class ProfileService {
         });
       })
       .map(r => this.sanitizePublicProfile(r.profile));
+  }
+
+  /**
+   * Everyone who holds or held a catalog role (/roles/<slug>), with their
+   * matching employment records. Current holders come first.
+   */
+  public getRoleHolders(roleSlug: string): RoleHolder[] {
+    const slug = roleSlug.trim().toLowerCase();
+    if (!slug) return [];
+    return this.records
+      .filter(r => this.isPublicProfile(r.profile))
+      .map(r => {
+        const roles = r.employment.filter(e => e.job_role_slug?.toLowerCase() === slug);
+        return { profile: this.sanitizePublicProfile(r.profile), roles, isCurrent: roles.some(isCurrentRole) };
+      })
+      .filter(holder => holder.roles.length > 0)
+      .sort((a, b) => Number(b.isCurrent) - Number(a.isCurrent) || a.profile.display_name.localeCompare(b.profile.display_name));
+  }
+
+  /** Catalog roles that appear on at least one profile, with holder counts. */
+  public getRoleSummaries(): RoleSummary[] {
+    const summaries = new Map<string, RoleSummary>();
+    this.records
+      .filter(r => this.isPublicProfile(r.profile))
+      .forEach(r => {
+        const seen = new Set<string>();
+        r.employment.forEach(e => {
+          if (!e.job_role_slug || seen.has(e.job_role_slug)) return;
+          seen.add(e.job_role_slug);
+          const holdsNow = r.employment.some(other => other.job_role_slug === e.job_role_slug && isCurrentRole(other));
+          const summary = summaries.get(e.job_role_slug) ?? { slug: e.job_role_slug, name: e.job_role_name || e.job_title, total: 0, current: 0 };
+          summary.total += 1;
+          if (holdsNow) summary.current += 1;
+          summaries.set(e.job_role_slug, summary);
+        });
+      });
+    return [...summaries.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
   }
 
   public getFullRecordsByBatch(batchId: string): ComprehensiveAlumniRecord[] {

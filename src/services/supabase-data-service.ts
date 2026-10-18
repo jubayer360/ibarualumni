@@ -121,7 +121,10 @@ export class SupabaseDataService {
   // 1. ALUMNI PROFILES & RELATIONAL RECORDS
   // =========================================================================
 
-  /** Public directory: name, batch and address of published profiles only (public_alumni_profiles view). */
+  /**
+   * Public directory (public_alumni_profiles view): every roster name, plus the
+   * address of approved profiles (is_verified). No career data.
+   */
   public async fetchPublicProfiles(): Promise<RemoteFetch<ComprehensiveAlumniRecord[]>> {
     const client = getSupabase();
     if (!this.isConnected() || !client) return { ok: false, data: [] };
@@ -228,15 +231,16 @@ export class SupabaseDataService {
       const { data, error } = await client
         .from('alumni_profiles')
         .select(`
-          id, public_slug, student_id, full_name, preferred_name, program_id, batch_id,
+          id, public_slug, public_uid, full_name, preferred_name, program_id, batch_id,
           profile_photo_path, bio, headline, division, district, upazila, union_name,
           academic_status, career_status, profile_state, publication_status,
           verification_status, source_type, published_at, created_at, updated_at,
           batch:batches(id, code, batch_number, display_name, admission_year, graduation_year, is_active, program:academic_programs(name, slug)),
           employment:employment_records(
-            id, profile_id, company_id, custom_company_name, custom_job_title, 
+            id, profile_id, company_id, job_role_id, custom_company_name, custom_job_title,
             location_text, start_date, end_date, is_current, description,
-            company:companies(id, name, slug, website_url, logo_path)
+            company:companies(id, name, slug, website_url, logo_path),
+            job_role:job_roles(id, name, slug, is_active)
           ),
           education:education_history(
             id, profile_id, custom_institution_name, degree, field_of_study, 
@@ -358,7 +362,7 @@ export class SupabaseDataService {
     return { ok: true, batchId: data?.batch_id };
   }
 
-  public async fetchBatchStudents(batchId: string): Promise<{ ok: boolean; error?: string; students: Array<{ id: string; student_id: string; official_name: string | null; seed_email: string | null; claim_status: string }> }> {
+  public async fetchBatchStudents(batchId: string): Promise<{ ok: boolean; error?: string; students: Array<{ id: string; student_id: string; official_name: string | null; seed_email: string | null; claim_status: string; public_uid: string | null }> }> {
     const client = getSupabase();
     if (!this.isConnected() || !client) return { ok: false, error: 'Supabase is not connected.', students: [] };
     const session = await adminAuthService.ensureSupabaseSession();
@@ -366,7 +370,7 @@ export class SupabaseDataService {
 
     const { data, error } = await client
       .from('student_id_registry')
-      .select('id, student_id, official_name, seed_email, claim_status')
+      .select('id, student_id, official_name, seed_email, claim_status, public_uid')
       .eq('batch_id', batchId)
       .order('student_id', { ascending: true });
     if (error) return { ok: false, error: error.message, students: [] };
@@ -832,8 +836,10 @@ export class SupabaseDataService {
       batch_member_id: row.student_id_registry_id || null,
       batch_id: row.batch_id,
       batch_code: profileBatchCode,
-      student_id: row.student_id || null,
-      slug: row.public_slug,
+      public_uid: row.public_uid || undefined,
+      // The URL key is the public ID, never the student ID.
+      slug: row.public_uid || row.public_slug,
+      is_verified: row.is_verified !== false,
       official_name: row.full_name,
       display_name: row.preferred_name || row.full_name,
       headline: row.headline || row.career_status || row.academic_status || '',
@@ -854,11 +860,11 @@ export class SupabaseDataService {
 
       is_email_public: false,
       is_phone_public: false,
-      is_directory_visible: row.profile_state === 'active' && row.publication_status === 'published',
+      is_directory_visible: row.is_verified === false || (row.profile_state === 'active' && row.publication_status === 'published'),
       private_email: row.contact_email || undefined,
       phone: row.phone_local || undefined,
 
-      profile_status: row.publication_status === 'published' ? 'published' : 'pending_review',
+      profile_status: row.is_verified === false || row.publication_status === 'published' ? 'published' : 'pending_review',
       verification_status: (row.verification_status as any) || 'unverified',
       
       created_at: row.created_at,
@@ -871,6 +877,9 @@ export class SupabaseDataService {
       organization_id: e.company_id || e.company?.id || e.custom_company_name || 'org-general',
       company_id: e.company_id || e.company?.id || undefined,
       custom_company_name: e.custom_company_name || e.company?.name || undefined,
+      job_role_id: e.job_role_id || undefined,
+      job_role_slug: e.job_role && e.job_role.is_active !== false ? e.job_role.slug || undefined : undefined,
+      job_role_name: e.job_role && e.job_role.is_active !== false ? e.job_role.name || undefined : undefined,
       job_title: e.custom_job_title || 'Alumnus',
       employment_type: 'full_time',
       location_city: e.location_text || row.district || undefined,

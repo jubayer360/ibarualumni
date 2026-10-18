@@ -10,6 +10,7 @@ export type AppTab =
   | 'alumni'
   | 'companies'
   | 'batches'
+  | 'roles'
   | 'analytics'
   | 'login'
   | 'alumni_link'
@@ -20,7 +21,7 @@ export type AppTab =
 
 export interface AppRoute {
   tab: AppTab;
-  /** Slug, batch code, or directory search text, depending on the tab. */
+  /** Public profile ID, slug, batch code, or directory search text, depending on the tab. */
   param: string;
 }
 
@@ -30,10 +31,11 @@ export const SUPERADMIN_PATH = '/superadmin';
 const TAB_PATHS: Record<AppTab, string> = {
   home: '/',
   directory: '/directories',
-  // Profiles live under the directory: /directories/<student_id>.
-  alumni: '/directories',
+  // A profile is /profile/<public_uid>; /profile alone is the signed-in member's editor.
+  alumni: '/profile',
   companies: '/companies',
   batches: '/batches',
+  roles: '/roles',
   analytics: '/analytics',
   login: '/login',
   alumni_link: '/join',
@@ -46,9 +48,9 @@ const TAB_PATHS: Record<AppTab, string> = {
 /** Old or alternative spellings that should land on a canonical path. */
 const PATH_ALIASES: Record<string, AppTab> = {
   directory: 'directory',
-  alumni: 'alumni',
   company: 'companies',
   batch: 'batches',
+  role: 'roles',
   claim: 'claim',
   'sign-in': 'login',
   signin: 'login',
@@ -66,10 +68,15 @@ export function pathForRoute(tab: AppTab, param = ''): string {
   const value = param.trim();
   if (!value) return base;
   if (tab === 'directory') return `${base}?q=${encodeURIComponent(value)}`;
-  if (tab === 'alumni' || tab === 'companies' || tab === 'batches') {
+  if (tab === 'alumni' || tab === 'companies' || tab === 'batches' || tab === 'roles') {
     return `${base}/${encodeURIComponent(value)}`;
   }
   return base;
+}
+
+/** Tabs that keep their param in the route state. */
+export function tabHasParam(tab: AppTab): boolean {
+  return tab === 'directory' || tab === 'alumni' || tab === 'companies' || tab === 'batches' || tab === 'roles';
 }
 
 function safeDecode(value: string): string {
@@ -89,12 +96,16 @@ export function parseLocation(loc: Pick<Location, 'pathname' | 'search'> = windo
   if (!tab) return { tab: 'home', param: '' };
 
   if (tab === 'directory') {
-    // /directories/<student_id or slug> is a single profile.
-    if (segments[1]) return { tab: 'alumni', param: safeDecode(segments[1]) };
+    // Old /directories/<student_id> profile links are retired and fall back to the list.
+    if (segments[1]) return { tab, param: '' };
     const query = new URLSearchParams(loc.search).get('q') ?? '';
     return { tab, param: query };
   }
-  if (tab === 'alumni' || tab === 'companies' || tab === 'batches') {
+  if (tab === 'update_profile') {
+    // /profile/<public_uid> is a public profile; /profile is the member's own editor.
+    return segments[1] ? { tab: 'alumni', param: safeDecode(segments[1]).toLowerCase() } : { tab, param: '' };
+  }
+  if (tab === 'companies' || tab === 'batches' || tab === 'roles') {
     return { tab, param: segments[1] ? safeDecode(segments[1]) : '' };
   }
   return { tab, param: '' };

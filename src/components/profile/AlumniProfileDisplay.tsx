@@ -4,12 +4,13 @@ import {
   Calendar,
   GraduationCap,
   Trophy,
-  ShieldCheck,
   Briefcase,
   User,
   Tag
 } from 'lucide-react';
 import { CompanyLogo } from '../shared/CompanyLogo';
+import { VerifiedBadge } from '../shared/VerifiedBadge';
+import { SocialLinks } from '../shared/SocialLinks';
 import { organizationService } from '../../services/organization-service';
 import { 
   AlumniProfile, 
@@ -60,8 +61,43 @@ interface AlumniProfileDisplayProps {
   limited?: boolean;
   onSelectBatch?: (code: string) => void;
   onSelectCompany?: (slug: string) => void;
+  onSelectRole?: (slug: string) => void;
   onSuggestRole?: () => void;
 }
+
+/** Current roles first, then the most recent start year. */
+function sortByRecency(employment: EmploymentHistory[]): EmploymentHistory[] {
+  const year = (value?: string | null) => Number.parseInt(String(value || '').slice(0, 4), 10) || 0;
+  return [...employment].sort((a, b) =>
+    Number(b.is_current) - Number(a.is_current)
+    || year(b.end_date || (b.is_current ? '9999' : '')) - year(a.end_date || (a.is_current ? '9999' : ''))
+    || year(b.start_date) - year(a.start_date)
+  );
+}
+
+/** A role title that opens /roles/<slug> when it is linked to a catalog role. */
+const RoleTitle: React.FC<{ title: string; slug?: string; onSelectRole?: (slug: string) => void; className: string }> = ({
+  title,
+  slug,
+  onSelectRole,
+  className,
+}) => {
+  if (!slug || !onSelectRole) return <span className={className}>{title}</span>;
+  return (
+    <a
+      href={`/roles/${encodeURIComponent(slug)}`}
+      onClick={(event) => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        onSelectRole(slug);
+      }}
+      className={`${className} hover:text-blue-300 hover:underline underline-offset-2 cursor-pointer`}
+      title={`See everyone who is or was ${title}`}
+    >
+      {title}
+    </a>
+  );
+};
 
 export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
   data,
@@ -70,12 +106,13 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
   limited = false,
   onSelectBatch,
   onSelectCompany,
+  onSelectRole,
   onSuggestRole
 }) => {
   const {
     profile,
     batch,
-    employment = [],
+    employment: rawEmployment = [],
     education = [],
     activities = [],
     skills = [],
@@ -84,9 +121,14 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
     socials = []
   } = data;
 
-  const linkedinSocial = socials.find(s => s.platform === 'linkedin');
-  const linkedinUrl = linkedinSocial?.url || '';
-  const facebookSocial = socials.find(s => s.platform === 'facebook');
+  const employment = sortByRecency(rawEmployment);
+  const linkedinUrl = socials.find(s => s.platform === 'linkedin')?.url || '';
+  const facebookUrl = socials.find(s => s.platform === 'facebook')?.url || '';
+  // Roster names with no approved profile yet show the name and batch only.
+  const rosterOnly = profile.is_verified === false;
+  const showBadge = !isPreview && !rosterOnly;
+  const currentRoleSlug = (rawEmployment.find(e => e.is_current && e.job_title === profile.current_job_title)
+    ?? rawEmployment.find(e => e.job_title === profile.current_job_title))?.job_role_slug;
 
   const address = profile.district
     ? [profile.union_name, profile.upazila, profile.district].filter(Boolean).join(', ')
@@ -112,7 +154,7 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
         {/* Identity: name, batch, address */}
         <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
           <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden flex-shrink-0 bg-slate-800 border-2 border-blue-500/35 ring-2 ring-blue-500/15 shadow-md shadow-blue-950/40 relative">
-            {profile.avatar_url && !limited ? (
+            {profile.avatar_url && !limited && !rosterOnly ? (
               <img
                 src={profile.avatar_url}
                 alt={profile.display_name || 'Alumnus'}
@@ -128,40 +170,10 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
 
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2 mb-0.5">
-              <h1 className="text-lg sm:text-2xl font-bold text-white tracking-tight leading-snug">
+              <h1 className="min-w-0 break-words text-lg sm:text-2xl font-bold text-white tracking-tight leading-snug">
                 {profile.official_name || profile.display_name || (isPreview ? 'Your name' : 'Alumni')}
+                {showBadge && <VerifiedBadge className="w-[18px] h-[18px] sm:w-[22px] sm:h-[22px] ml-1.5 align-[-3px] sm:align-[-4px]" />}
               </h1>
-
-              {!limited && linkedinUrl && (
-                <a
-                  href={linkedinUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-4 h-4 rounded-xs bg-[#0A66C2] text-white flex items-center justify-center font-bold text-[9px] hover:brightness-110 hover:scale-105 transition-all flex-shrink-0"
-                  title="View LinkedIn Profile"
-                >
-                  in
-                </a>
-              )}
-
-              {!limited && facebookSocial?.url && (
-                <a
-                  href={facebookSocial.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-4 h-4 rounded-xs bg-[#1877F2] text-white flex items-center justify-center font-bold text-[9px] hover:brightness-110 hover:scale-105 transition-all flex-shrink-0"
-                  title="View Facebook Profile"
-                >
-                  f
-                </a>
-              )}
-
-              {!limited && (profile.verification_status === 'verified' || profile.verification_status === 'student_id_verified' || profile.verification_status === 'admin_verified') && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono bg-blue-500/15 text-blue-400 border border-blue-500/30">
-                  <ShieldCheck className="w-3 h-3 text-blue-400" />
-                  Verified
-                </span>
-              )}
 
               {isPreview && (
                 <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-mono bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
@@ -170,13 +182,13 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
               )}
             </div>
 
-            {!limited && profile.headline && (
+            {!limited && !rosterOnly && profile.headline && (
               <p className="text-xs text-slate-300 mb-1">{profile.headline}</p>
             )}
 
             <div className="flex items-center gap-2 text-xs font-mono text-purple-300 mb-1">
               {batch ? (
-                limited ? (
+                limited || rosterOnly ? (
                   <span className="font-semibold">{batch.name}</span>
                 ) : (
                   <button
@@ -191,20 +203,33 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
               )}
             </div>
 
-            {address && (
+            {address && !rosterOnly && (
               <span className="inline-flex items-center gap-1 text-xs text-slate-400">
                 <MapPin className="w-3 h-3 text-slate-500" />
                 <span>{address}</span>
               </span>
             )}
+
+            {rosterOnly && (
+              <p className="text-[11px] text-slate-500">Hasn&apos;t joined the directory yet.</p>
+            )}
+
+            {!limited && !rosterOnly && (
+              <SocialLinks linkedinUrl={linkedinUrl} facebookUrl={facebookUrl} className="mt-2" />
+            )}
           </div>
         </div>
 
         {/* Right side: current role and company only */}
-        {!limited && (profile.current_job_title || profile.current_organization_name || isPreview) && (
+        {!limited && !rosterOnly && (profile.current_job_title || profile.current_organization_name || isPreview) && (
           <div className="flex flex-col items-start md:items-end gap-1 pt-3 md:pt-0 border-t md:border-t-0 border-slate-800/60 md:text-right flex-shrink-0 md:max-w-[45%]">
             {profile.current_job_title && (
-              <span className="text-sm font-semibold text-slate-100">{profile.current_job_title}</span>
+              <RoleTitle
+                title={profile.current_job_title}
+                slug={currentRoleSlug}
+                onSelectRole={onSelectRole}
+                className="text-sm font-semibold text-slate-100"
+              />
             )}
             {profile.current_organization_name && (
               <button
@@ -228,7 +253,7 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
     </div>
   );
 
-  if (limited) {
+  if (limited || rosterOnly) {
     return <div className="w-full max-w-3xl">{heroCard}</div>;
   }
 
@@ -291,35 +316,48 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
                 </div>
               </div>
 
-              {/* Compact Timeline */}
-              <div className="space-y-3 relative pl-5 before:absolute before:inset-y-1.5 before:left-2 before:w-0.5 before:bg-gradient-to-b before:from-blue-500 before:via-blue-500/30 before:to-transparent">
-                {employment.map(emp => {
+              {/* Compact Timeline: the line runs through the centre of every node (x = 9px). */}
+              <div className="space-y-3 relative pl-6 before:absolute before:top-[22px] before:bottom-10 before:left-[8px] before:w-0.5 before:rounded-full before:bg-gradient-to-b before:from-blue-500 before:via-blue-500/40 before:to-slate-700/40">
+                {employment.map((emp, index) => {
                   const org = organizationService.getOrganizationById(emp.organization_id);
                   const orgName = org?.name || emp.organization_id || profile.current_organization_name || 'Organization';
+                  const isLatest = index === 0;
 
                   return (
                     <div key={emp.id} className="relative group">
-                      {/* Timeline node */}
-                      <div className={`absolute -left-5 top-1.5 w-2.5 h-2.5 rounded-full border ${
-                        emp.is_current 
-                          ? 'bg-blue-500 border-blue-300 ring-2 ring-blue-500/25' 
-                          : 'bg-slate-800 border-slate-600'
-                      }`} />
+                      {/* Timeline node, centred on the line; the latest role pulses. */}
+                      <span className="absolute -left-6 top-[22px] flex w-[18px] -translate-y-1/2 justify-center" aria-hidden="true">
+                        <span className="relative flex h-3 w-3">
+                          {isLatest && (
+                            <span className={`absolute inset-0 rounded-full animate-ping ${emp.is_current ? 'bg-emerald-400/70' : 'bg-blue-400/70'}`} />
+                          )}
+                          <span className={`relative h-3 w-3 rounded-full border-2 ${
+                            isLatest
+                              ? (emp.is_current ? 'bg-emerald-400 border-emerald-200' : 'bg-blue-500 border-blue-300')
+                              : 'bg-slate-800 border-slate-500'
+                          }`} />
+                        </span>
+                      </span>
 
                       {/* Card Content */}
                       <div className="bg-slate-900/60 p-3 rounded-lg border border-slate-800/90 group-hover:border-blue-500/40 transition-colors">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-1">
-                          <div className="flex items-center gap-2 min-w-0">
+                          <div className="flex items-start gap-2 min-w-0">
                             <CompanyLogo companyName={orgName} size="sm" />
                             <div className="min-w-0">
-                              <h3 className="font-bold text-slate-100 text-xs sm:text-sm truncate">
-                                {emp.job_title}
+                              <h3 className="font-bold text-slate-100 text-xs sm:text-sm leading-5 break-words">
+                                <RoleTitle
+                                  title={emp.job_title}
+                                  slug={emp.job_role_slug}
+                                  onSelectRole={onSelectRole}
+                                  className=""
+                                />
                               </h3>
                               <button
                                 onClick={() => {
                                   if (org && onSelectCompany) onSelectCompany(org.slug);
                                 }}
-                                className="text-[11px] text-blue-400 hover:underline font-medium text-left truncate block"
+                                className="text-[11px] text-blue-400 hover:underline font-medium text-left break-words block"
                               >
                                 {orgName}
                               </button>

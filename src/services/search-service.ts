@@ -33,7 +33,7 @@ class SearchService {
 
     // Public visitors can only search people by name, and only see the name.
     if (!fullDirectory) {
-      profileService.getAllProfiles()
+      profileService.getDirectoryProfiles()
         .filter(p => p.official_name.toLowerCase().includes(query) || p.display_name.toLowerCase().includes(query))
         .slice(0, 5)
         .forEach(p => results.push({
@@ -87,7 +87,8 @@ class SearchService {
 
     // 4. Check Person Matches (Profiles)
     const allProfiles = profileService.getAllProfiles();
-    const matchingProfiles = allProfiles.filter(p => 
+    // Roster names that have not joined yet are searchable by name too.
+    const matchingProfiles = profileService.getDirectoryProfiles().filter(p => 
       p.official_name.toLowerCase().includes(query) || 
       p.display_name.toLowerCase().includes(query)
     );
@@ -98,7 +99,9 @@ class SearchService {
         id: p.id,
         type: 'person',
         title: p.display_name,
-        subtitle: fullDirectory
+        subtitle: p.is_verified === false
+          ? (batch?.name || '')
+          : fullDirectory
           ? `${p.headline || 'Alumnus'} • ${batch?.name || ''}`
           : (p.current_organization_name || ''),
         badge: 'Alumni Profile',

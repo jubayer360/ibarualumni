@@ -16,6 +16,7 @@ import { organizationService } from '../../services/organization-service';
 import { profileService } from '../../services/profile-service';
 import { batchService } from '../../services/batch-service';
 import { CompanyLogo } from '../shared/CompanyLogo';
+import { VerifiedBadge } from '../shared/VerifiedBadge';
 import { useLiveRecords } from '../../hooks/useLiveRecords';
 import { useFullDirectory } from '../../lib/directory-access';
 import { EMPLOYMENT_TYPE_LABELS } from '../../types/database.types';
@@ -491,7 +492,6 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
             const fullRecord = profileService.getFullRecordById(alumnus.id);
             const emp = fullRecord?.employment.find(e => e.organization_id === org.id);
             const dept = emp?.department || 'Operations';
-            const hasLinkedIn = fullRecord?.socials.some(s => s.platform === 'linkedin') ?? true;
 
             return (
               <div
@@ -516,19 +516,10 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
                   </div>
 
                   <div className="min-w-0 flex-1 space-y-0.5">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <h3 className="font-bold text-white text-sm sm:text-base group-hover:text-blue-300 transition-colors tracking-tight truncate min-w-0 flex-1">
-                        {alumnus.official_name || alumnus.display_name}
-                      </h3>
-                      {fullDirectory && hasLinkedIn && (
-                        <span 
-                          title="LinkedIn Profile"
-                          className="w-4 h-4 rounded-xs bg-[#0A66C2] text-white flex items-center justify-center font-bold text-[9px] font-sans flex-shrink-0"
-                        >
-                          in
-                        </span>
-                      )}
-                    </div>
+                    <h3 className="break-words font-bold leading-snug text-white text-sm sm:text-base group-hover:text-blue-300 transition-colors tracking-tight">
+                      {alumnus.official_name || alumnus.display_name}
+                      <VerifiedBadge className="ml-1.5 w-4 h-4 align-[-2px]" />
+                    </h3>
                     {fullDirectory && (
                     <div className="text-xs text-slate-400 font-medium">
                       {batch ? batch.name : 'IBA Alumnus'}

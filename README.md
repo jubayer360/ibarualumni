@@ -36,7 +36,15 @@ Bangladesh mobile number, and logs in with both. All writes go through
 policies. New signups stay `pending_review` until an admin approves them at
 `/superadmin`.
 
+Profile URLs: every roster student gets a random 4-character public ID
+(`public_uid`, a-z and 0-9) when an admin adds them, and their profile is at
+`/profile/<public_uid>`. Student IDs are part of the member login and never
+appear in a URL. Roster names are listed in the directory right away; a name
+gets the verified badge and the member's details once their profile is approved.
+
 ## Deploy
 
-Vercel builds with `npm run build` and serves `dist/`. `vercel.json` rewrites
-every path to `index.html` so deep links work.
+Vercel builds with `npm run build` and serves `dist/`. `vercel.json` sends
+`/profile/<public_uid>` to `api/profile.js`, which returns `index.html` with
+that person's Open Graph tags (name, short bio, photo) for link previews, and
+rewrites every other path to `index.html` so deep links work.

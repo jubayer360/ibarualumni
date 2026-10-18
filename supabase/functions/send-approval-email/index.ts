@@ -214,7 +214,7 @@ Deno.serve(async (req) => {
 
   const { data: profile, error: profileError } = await db
     .from('alumni_profiles')
-    .select('id, full_name, preferred_name, contact_email, student_id, public_slug, publication_status, published_at, approval_email_sent_at, batches(display_name)')
+    .select('id, full_name, preferred_name, contact_email, student_id_registry_id, public_uid, publication_status, published_at, approval_email_sent_at, batches(display_name)')
     .eq('id', submission.profile_id)
     .maybeSingle();
   if (profileError) return json({ error: profileError.message }, 500);
@@ -233,16 +233,20 @@ Deno.serve(async (req) => {
   if (claimError) return json({ error: claimError.message }, 500);
   if (!claimed?.length) return json({ status: 'already_sent' });
 
+  // The student ID goes only into this private email; the profile link uses the public ID.
+  const { data: roster } = profile.student_id_registry_id
+    ? await db.from('student_id_registry').select('student_id').eq('id', profile.student_id_registry_id).maybeSingle()
+    : { data: null };
+
   const name = (profile.preferred_name || profile.full_name || '').trim();
   const batch = Array.isArray(profile.batches) ? profile.batches[0] : profile.batches;
-  const urlKey = profile.student_id || profile.public_slug;
   const values: Record<string, string> = {
     first_name: firstName(name),
     full_name: name,
-    student_id: profile.student_id || '—',
+    student_id: roster?.student_id || '—',
     batch_name: publicBatchName(batch?.display_name || '') || '—',
     approved_date: formatDate(profile.published_at),
-    profile_url: `${SITE_URL}/directories/${encodeURIComponent(urlKey)}`,
+    profile_url: `${SITE_URL}/profile/${encodeURIComponent(profile.public_uid)}`,
     site_url: SITE_URL,
     year: String(new Date().getFullYear()),
   };

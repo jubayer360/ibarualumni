@@ -8,6 +8,7 @@ import { AlumniProfile } from '../../types/database.types';
 import { useFullDirectory } from '../../lib/directory-access';
 import { AppTab } from '../../lib/router';
 import { MembersOnlyPage } from '../shared/MembersOnlyGate';
+import { VerifiedBadge } from '../shared/VerifiedBadge';
 
 interface SearchResultsViewProps {
   searchQuery?: string;
@@ -37,24 +38,27 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
   const query = searchQuery.trim();
 
   const results: AlumniProfile[] = useMemo(() => {
-    // Public visitors can only search by name.
+    // Public visitors can only search by name. Roster names (not joined yet) are searchable by name only.
     const needle = query.toLowerCase();
-    const list = !query
+    const verified = !query
       ? profileService.getAllProfiles()
       : fullDirectory
         ? profileService.filterDirectory({ query })
         : profileService.getAllProfiles().filter(p =>
             p.official_name.toLowerCase().includes(needle) || p.display_name.toLowerCase().includes(needle)
           );
+    const list = [...verified, ...profileService.searchRosterByName(query)];
 
-    // Sorting
+    // Sorting. Relevance keeps verified members first.
+    const batchNumber = (profile: AlumniProfile) => batches.find(b => b.id === profile.batch_id)?.batch_number ?? Number.MAX_SAFE_INTEGER;
+    const byName = (a: AlumniProfile, b: AlumniProfile) => a.display_name.localeCompare(b.display_name);
     const sorted = [...list];
     if (sortBy === 'name') {
-      sorted.sort((a, b) => a.display_name.localeCompare(b.display_name));
+      sorted.sort(byName);
     } else if (sortBy === 'batch_asc') {
-      sorted.sort((a, b) => a.batch_id.localeCompare(b.batch_id));
+      sorted.sort((a, b) => batchNumber(a) - batchNumber(b) || byName(a, b));
     } else if (sortBy === 'batch_desc') {
-      sorted.sort((a, b) => b.batch_id.localeCompare(a.batch_id));
+      sorted.sort((a, b) => batchNumber(b) - batchNumber(a) || byName(a, b));
     }
 
     return sorted;
@@ -113,8 +117,7 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
       <div className="space-y-3.5 sm:space-y-4 w-full min-w-0">
         {results.map((alumnus, idx) => {
           const batch = batches.find(b => b.id === alumnus.batch_id);
-          const fullRecord = profileService.getFullRecordById(alumnus.id);
-          const hasLinkedIn = fullRecord?.socials.some(s => s.platform === 'linkedin') ?? true;
+          const verified = alumnus.is_verified !== false;
           const isSelected = alumnus.id === activeProfileId || (idx === 0 && !activeProfileId);
 
           return (
@@ -130,15 +133,17 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
                   : 'bg-[#070D1F]/75 border border-slate-800/80 hover:border-blue-500/40 hover:bg-[#0B1530]/80 shadow-md shadow-black/25'
               }`}
             >
-              {!fullDirectory ? (
-                <h2 className="min-w-0 flex-1 text-base sm:text-lg font-bold text-white group-hover:text-blue-300 transition-colors tracking-tight truncate">
+              {!fullDirectory || !verified ? (
+                /* Public view, and roster names that have not joined yet: the name only. */
+                <h2 className={`min-w-0 flex-1 break-words text-base sm:text-lg font-bold leading-snug tracking-tight transition-colors group-hover:text-blue-300 ${verified ? 'text-white' : 'text-slate-300'}`}>
                   {alumnus.official_name || alumnus.display_name}
+                  {verified && <VerifiedBadge className="ml-1.5 w-4 h-4 sm:w-[18px] sm:h-[18px] align-[-2px]" />}
                 </h2>
               ) : (
               /* Left Content Area: Profile Image + Structured Info */
               <div className="flex items-center gap-3 sm:gap-5 min-w-0 flex-1">
                 {/* Profile Photo */}
-                <div className="w-16 h-16 sm:w-22 sm:h-22 rounded-xl overflow-hidden flex-shrink-0 bg-slate-800 border border-slate-700/60 relative">
+                <div className="w-14 h-14 sm:w-22 sm:h-22 rounded-xl overflow-hidden flex-shrink-0 bg-slate-800 border border-slate-700/60 relative">
                   {alumnus.avatar_url ? (
                     <img
                       src={alumnus.avatar_url}
@@ -156,37 +161,28 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
 
                 {/* Structured Information Block */}
                 <div className="min-w-0 flex-1 space-y-0.5 sm:space-y-1">
-                  {/* Full official name + LinkedIn badge */}
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <h2 className="text-[15px] sm:text-lg font-bold text-white group-hover:text-blue-300 transition-colors tracking-tight truncate min-w-0 flex-1">
-                      {alumnus.official_name || alumnus.display_name}
-                    </h2>
-                    {hasLinkedIn && (
-                      <span 
-                        title="LinkedIn Profile"
-                        className="w-4 h-4 rounded-xs bg-[#0A66C2] text-white flex items-center justify-center font-bold text-[9px] font-sans flex-shrink-0"
-                      >
-                        in
-                      </span>
-                    )}
-                  </div>
+                  {/* Full official name + verified badge */}
+                  <h2 className="break-words text-[15px] sm:text-lg font-bold leading-snug text-white group-hover:text-blue-300 transition-colors tracking-tight">
+                    {alumnus.official_name || alumnus.display_name}
+                    <VerifiedBadge className="ml-1.5 w-4 h-4 sm:w-[18px] sm:h-[18px] align-[-2px]" />
+                  </h2>
 
                   {/* Batch */}
-                  <div className="text-xs text-slate-400 font-medium truncate">
+                  <div className="text-xs text-slate-400 font-medium">
                     {batch ? batch.name : 'IBA Alumnus'}
                   </div>
 
                   {alumnus.current_job_title && (
-                    <div className="text-xs sm:text-sm text-slate-300 font-normal truncate">
+                    <div className="text-xs sm:text-sm text-slate-300 font-normal leading-snug break-words">
                       {alumnus.current_job_title}
                     </div>
                   )}
 
                   {/* Company with logo (omitted cleanly if missing) */}
                   {alumnus.current_organization_name && (
-                    <div className="flex items-center gap-1.5 text-xs text-slate-300 font-normal pt-0.5 min-w-0">
+                    <div className="flex items-start gap-1.5 text-xs text-slate-300 font-normal pt-0.5 min-w-0">
                       <CompanyLogo companyName={alumnus.current_organization_name} size="sm" />
-                      <span className="truncate">{alumnus.current_organization_name}</span>
+                      <span className="min-w-0 break-words leading-5">{alumnus.current_organization_name}</span>
                     </div>
                   )}
 
@@ -194,7 +190,7 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
                   {alumnus.location_city && (
                     <div className="flex items-center gap-1.5 text-xs text-slate-400 font-normal pt-0.5 min-w-0">
                       <MapPin className="w-3.5 h-3.5 text-slate-500 stroke-[2] flex-shrink-0" />
-                      <span className="truncate">
+                      <span className="min-w-0 break-words">
                         {alumnus.location_city}
                         {alumnus.location_country && alumnus.location_country !== 'Bangladesh' ? `, ${alumnus.location_country}` : ''}
                       </span>
@@ -207,7 +203,7 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
               {/* Far Right Action Button: Circular Arrow */}
               <div className="flex-shrink-0">
                 <div
-                  className={`w-9 h-9 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition-all ${
+                  className={`w-8 h-8 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition-all ${
                     isSelected
                       ? 'bg-[#0066FF] text-white shadow-lg shadow-blue-600/35'
                       : 'bg-[#0E172C] border border-slate-700/70 text-slate-400 group-hover:bg-[#0066FF] group-hover:text-white group-hover:border-transparent'

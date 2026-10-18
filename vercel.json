@@ -1,6 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/profile.js": { "includeFiles": "dist/index.html" }
+  },
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/profile/:uid", "destination": "/api/profile?uid=:uid" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }

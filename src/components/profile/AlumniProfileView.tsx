@@ -23,6 +23,7 @@ interface AlumniProfileViewProps {
   onSelectBatch: (code: string) => void;
   onSelectCompany: (slug: string) => void;
   onSelectProfile?: (slug: string) => void;
+  onSelectRole?: (slug: string) => void;
   onNavigate: (tab: AppTab, param?: string) => void;
 }
 
@@ -32,6 +33,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
   onSelectBatch,
   onSelectCompany,
   onSelectProfile,
+  onSelectRole,
   onNavigate
 }) => {
   useLiveRecords();
@@ -48,7 +50,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
   const record = profileService.getFullRecordBySlug(slug);
 
   // Previous and next alumni list for quick header pagination
-  const allProfiles = profileService.getAllProfiles();
+  const allProfiles = profileService.getDirectoryProfiles();
   const currentIndex = allProfiles.findIndex(
     p => p.slug === slug || p.id === record?.profile.id
   );
@@ -61,7 +63,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
         <div className="bg-[#070D1F]/90 border border-slate-800 rounded-2xl p-8 max-w-md mx-auto">
           <h2 className="text-lg font-bold text-white mb-2">Profile Not Found</h2>
           <p className="text-xs text-slate-400 mb-6">
-            The requested alumni profile slug does not exist or has been made private.
+            This profile link does not exist or the profile has been made private.
           </p>
           <button
             onClick={onBack}
@@ -75,6 +77,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
   }
 
   const { profile, employment, education, socials } = record;
+  const rosterOnly = profile.is_verified === false;
   const batch = batchService.getBatchById(profile.batch_id);
   const organizations = organizationService.getAllOrganizations();
 
@@ -163,6 +166,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
         limited={!fullDirectory}
         onSelectBatch={onSelectBatch}
         onSelectCompany={onSelectCompany}
+        onSelectRole={onSelectRole}
         onSuggestRole={() => {
           setSuggestOpen(true);
           setSuggestSent(false);
@@ -173,7 +177,9 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
       {!fullDirectory && (
         <JoinOrLoginPanel
           onNavigate={onNavigate}
-          message={`Join or log in to see ${profile.display_name}'s full profile, career history, and achievements.`}
+          message={rosterOnly
+            ? `${profile.display_name} hasn't joined yet. Join or log in to see full alumni profiles.`
+            : `Join or log in to see ${profile.display_name}'s full profile, career history, and achievements.`}
         />
       )}
       </div>

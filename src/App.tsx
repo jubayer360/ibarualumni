@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { clearStudentSession, getStudentSession, setStudentSession, StudentSession } from './lib/session';
-import { AppRoute, AppTab, canonicalPath, linkProps, parseLocation, pathForRoute } from './lib/router';
+import { AppRoute, AppTab, canonicalPath, linkProps, parseLocation, pathForRoute, tabHasParam } from './lib/router';
 import { Navbar } from './components/shared/Navbar';
 import { Footer } from './components/shared/Footer';
 import { MembersOnlyPage } from './components/shared/MembersOnlyGate';
@@ -9,12 +9,6 @@ import { HeroSearch } from './components/home/HeroSearch';
 import { NetworkMetrics } from './components/home/NetworkMetrics';
 import { CompanyMarquee } from './components/home/CompanyMarquee';
 import { DetectedEntityType } from './services/search-service';
-import { profileService } from './services/profile-service';
-
-/** URL key for a profile: its student ID when it has one, otherwise the slug. */
-function profileRouteKey(slugOrStudentId: string): string {
-  return profileService.getFullRecordBySlug(slugOrStudentId)?.profile.student_id || slugOrStudentId;
-}
 
 const SearchResultsView = lazy(() =>
   import('./components/search/SearchResultsView').then((module) => ({ default: module.SearchResultsView }))
@@ -27,6 +21,9 @@ const CompanyOverviewView = lazy(() =>
 );
 const CompanyProfileView = lazy(() =>
   import('./components/company/CompanyProfileView').then((module) => ({ default: module.CompanyProfileView }))
+);
+const RoleProfileView = lazy(() =>
+  import('./components/role/RoleProfileView').then((module) => ({ default: module.RoleProfileView }))
 );
 const BatchDirectoryView = lazy(() =>
   import('./components/batch/BatchDirectoryView').then((module) => ({ default: module.BatchDirectoryView }))
@@ -63,6 +60,7 @@ export default function App() {
   const activeProfileSlug = currentTab === 'alumni' ? route.param : '';
   const activeCompanySlug = currentTab === 'companies' ? route.param : '';
   const activeBatchCode = currentTab === 'batches' ? route.param : '';
+  const activeRoleSlug = currentTab === 'roles' ? route.param : '';
   const directorySearchQuery = currentTab === 'directory' ? route.param : '';
 
   // Normalize aliases and trailing slashes (e.g. /directory → /directories) and keep state in sync with back/forward.
@@ -74,13 +72,12 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  const goTo = useCallback((tab: AppTab, rawParam = '', options: { scroll?: boolean } = {}) => {
-    const param = tab === 'alumni' && rawParam ? profileRouteKey(rawParam) : rawParam;
+  const goTo = useCallback((tab: AppTab, param = '', options: { scroll?: boolean } = {}) => {
     const path = pathForRoute(tab, param);
     if (`${window.location.pathname}${window.location.search}` !== path) {
       window.history.pushState({}, '', path);
     }
-    setRoute({ tab, param: tab === 'directory' || tab === 'alumni' || tab === 'companies' || tab === 'batches' ? param : '' });
+    setRoute({ tab, param: tabHasParam(tab) ? param : '' });
     if (options.scroll !== false) window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
@@ -118,24 +115,11 @@ export default function App() {
     goTo(tab as AppTab, param || '');
   };
 
-  // A profile URL with no slug has nothing to show; send it to the directory.
-  // A profile URL that uses the slug is rewritten to /directories/<student_id> once profiles load.
+  // A profile route with no public ID has nothing to show; send it to the directory.
   useEffect(() => {
-    if (currentTab !== 'alumni') return;
-    if (!activeProfileSlug) {
-      window.history.replaceState({}, '', pathForRoute('directory'));
-      setRoute({ tab: 'directory', param: '' });
-      return;
-    }
-    const upgrade = () => {
-      const key = profileRouteKey(activeProfileSlug);
-      if (key !== activeProfileSlug) {
-        window.history.replaceState({}, '', pathForRoute('alumni', key));
-        setRoute({ tab: 'alumni', param: key });
-      }
-    };
-    upgrade();
-    return profileService.subscribe(upgrade);
+    if (currentTab !== 'alumni' || activeProfileSlug) return;
+    window.history.replaceState({}, '', pathForRoute('directory'));
+    setRoute({ tab: 'directory', param: '' });
   }, [currentTab, activeProfileSlug]);
 
   // Dedicated Admin Area Shell & Auth Boundary — reachable at /superadmin only
@@ -224,10 +208,11 @@ export default function App() {
             onSelectBatch={(code) => goTo('batches', code)}
             onSelectCompany={(slug) => goTo('companies', slug)}
             onSelectProfile={(slug) => goTo('alumni', slug)}
+            onSelectRole={(slug) => goTo('roles', slug)}
           />
         )}
 
-        {!fullDirectory && (currentTab === 'companies' || currentTab === 'batches' || currentTab === 'analytics') && (
+        {!fullDirectory && (currentTab === 'companies' || currentTab === 'batches' || currentTab === 'roles' || currentTab === 'analytics') && (
           <MembersOnlyPage onNavigate={handleNavigate} />
         )}
 
@@ -254,6 +239,14 @@ export default function App() {
             onSelectProfile={(slug) => goTo('alumni', slug)}
             onSelectCompany={(slug) => goTo('companies', slug)}
             onNavigateToClaim={() => goTo('claim')}
+          />
+        )}
+
+        {fullDirectory && currentTab === 'roles' && (
+          <RoleProfileView
+            selectedSlug={activeRoleSlug}
+            onSelectRole={(slug) => goTo('roles', slug)}
+            onSelectProfile={(slug) => goTo('alumni', slug)}
           />
         )}
 

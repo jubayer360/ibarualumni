@@ -13,6 +13,7 @@ interface RosterStudent {
   official_name: string | null;
   seed_email: string | null;
   claim_status: string;
+  public_uid: string | null;
 }
 
 function batchNumberFromCode(code: string): number | null {
@@ -317,7 +318,17 @@ export const AdminBatchesView: React.FC = () => {
                     <div key={student.id} className="flex items-center justify-between gap-2 text-xs">
                       <div className="min-w-0">
                         <p className="text-white font-mono">{student.student_id}</p>
-                        <p className="text-slate-400">{claimLabel(student.claim_status)}</p>
+                        <p className="text-slate-400">
+                          {claimLabel(student.claim_status)}
+                          {student.public_uid && (
+                            <>
+                              {' · '}
+                              <a href={`/profile/${student.public_uid}`} target="_blank" rel="noopener noreferrer" className="font-mono text-blue-300 hover:underline">
+                                /profile/{student.public_uid}
+                              </a>
+                            </>
+                          )}
+                        </p>
                       </div>
                       {isSuperAdmin && (
                         <button
