@@ -61,7 +61,7 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
   }, [query, sortBy, liveTick, fullDirectory]);
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 animate-in fade-in duration-200">
+    <div className="w-full max-w-4xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-10 animate-in fade-in duration-200">
       {/* 1. Back to search */}
       <div className="mb-6">
         <button
@@ -110,7 +110,7 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
       </div>
 
       {/* 3. Single Full-Width Results Column */}
-      <div className="space-y-4">
+      <div className="space-y-3.5 sm:space-y-4 w-full min-w-0">
         {results.map((alumnus, idx) => {
           const batch = batches.find(b => b.id === alumnus.batch_id);
           const fullRecord = profileService.getFullRecordById(alumnus.id);
@@ -124,21 +124,21 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
                 setActiveProfileId(alumnus.id);
                 onSelectProfile(alumnus.slug);
               }}
-              className={`rounded-2xl p-4 sm:p-5 transition-all duration-200 cursor-pointer flex items-center justify-between gap-4 sm:gap-6 group select-none ${
+              className={`w-full min-w-0 rounded-2xl p-3.5 sm:p-5 transition-all duration-200 cursor-pointer flex items-center justify-between gap-3 sm:gap-6 group select-none ${
                 isSelected
                   ? 'bg-[#08122A]/90 border border-blue-500/60 shadow-[0_0_25px_-5px_rgba(59,130,246,0.32)]'
                   : 'bg-[#070D1F]/75 border border-slate-800/80 hover:border-blue-500/40 hover:bg-[#0B1530]/80 shadow-md shadow-black/25'
               }`}
             >
               {!fullDirectory ? (
-                <h2 className="min-w-0 text-base sm:text-lg font-bold text-white group-hover:text-blue-300 transition-colors tracking-tight truncate">
+                <h2 className="min-w-0 flex-1 text-base sm:text-lg font-bold text-white group-hover:text-blue-300 transition-colors tracking-tight truncate">
                   {alumnus.official_name || alumnus.display_name}
                 </h2>
               ) : (
               /* Left Content Area: Profile Image + Structured Info */
-              <div className="flex items-start sm:items-center gap-4 sm:gap-5 min-w-0">
+              <div className="flex items-center gap-3 sm:gap-5 min-w-0 flex-1">
                 {/* Profile Photo */}
-                <div className="w-20 h-20 sm:w-22 sm:h-22 rounded-xl overflow-hidden flex-shrink-0 bg-slate-800 border border-slate-700/60 relative">
+                <div className="w-16 h-16 sm:w-22 sm:h-22 rounded-xl overflow-hidden flex-shrink-0 bg-slate-800 border border-slate-700/60 relative">
                   {alumnus.avatar_url ? (
                     <img
                       src={alumnus.avatar_url}
@@ -148,17 +148,17 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
                       decoding="async"
                     />
                   ) : (
-                    <div className="w-full h-full bg-gradient-to-tr from-blue-900 to-indigo-900 flex items-center justify-center font-bold text-white text-2xl font-mono">
+                    <div className="w-full h-full bg-gradient-to-tr from-blue-900 to-indigo-900 flex items-center justify-center font-bold text-white text-xl sm:text-2xl font-mono">
                       {alumnus.display_name.charAt(0)}
                     </div>
                   )}
                 </div>
 
                 {/* Structured Information Block */}
-                <div className="min-w-0 space-y-1">
+                <div className="min-w-0 flex-1 space-y-0.5 sm:space-y-1">
                   {/* Full official name + LinkedIn badge */}
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="text-base sm:text-lg font-bold text-white group-hover:text-blue-300 transition-colors tracking-tight truncate">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <h2 className="text-[15px] sm:text-lg font-bold text-white group-hover:text-blue-300 transition-colors tracking-tight truncate min-w-0 flex-1">
                       {alumnus.official_name || alumnus.display_name}
                     </h2>
                     {hasLinkedIn && (
@@ -172,19 +172,19 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
                   </div>
 
                   {/* Batch */}
-                  <div className="text-xs text-slate-400 font-medium">
+                  <div className="text-xs text-slate-400 font-medium truncate">
                     {batch ? batch.name : 'IBA Alumnus'}
                   </div>
 
                   {alumnus.current_job_title && (
-                    <div className="text-xs sm:text-sm text-slate-300 font-normal">
+                    <div className="text-xs sm:text-sm text-slate-300 font-normal truncate">
                       {alumnus.current_job_title}
                     </div>
                   )}
 
                   {/* Company with logo (omitted cleanly if missing) */}
                   {alumnus.current_organization_name && (
-                    <div className="flex items-center gap-1.5 text-xs text-slate-300 font-normal pt-0.5">
+                    <div className="flex items-center gap-1.5 text-xs text-slate-300 font-normal pt-0.5 min-w-0">
                       <CompanyLogo companyName={alumnus.current_organization_name} size="sm" />
                       <span className="truncate">{alumnus.current_organization_name}</span>
                     </div>
@@ -192,7 +192,7 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
 
                   {/* Location (omitted cleanly if missing) */}
                   {alumnus.location_city && (
-                    <div className="flex items-center gap-1.5 text-xs text-slate-400 font-normal pt-0.5">
+                    <div className="flex items-center gap-1.5 text-xs text-slate-400 font-normal pt-0.5 min-w-0">
                       <MapPin className="w-3.5 h-3.5 text-slate-500 stroke-[2] flex-shrink-0" />
                       <span className="truncate">
                         {alumnus.location_city}
@@ -205,15 +205,15 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
               )}
 
               {/* Far Right Action Button: Circular Arrow */}
-              <div className="flex-shrink-0 pl-2">
+              <div className="flex-shrink-0">
                 <div
-                  className={`w-11 h-11 rounded-full flex items-center justify-center transition-all ${
+                  className={`w-9 h-9 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition-all ${
                     isSelected
                       ? 'bg-[#0066FF] text-white shadow-lg shadow-blue-600/35'
                       : 'bg-[#0E172C] border border-slate-700/70 text-slate-400 group-hover:bg-[#0066FF] group-hover:text-white group-hover:border-transparent'
                   }`}
                 >
-                  <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+                  <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.5]" />
                 </div>
               </div>
             </div>

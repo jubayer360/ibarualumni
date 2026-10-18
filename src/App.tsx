@@ -157,7 +157,7 @@ export default function App() {
       <Navbar currentTab={currentTab} onNavigate={handleNavigate} onSignOut={handleSignOut} />
 
       {/* Main Content Area — stacks above the footer so its pop-ups and modals are never covered */}
-      <main className="flex-1 relative z-20 flex flex-col justify-between">
+      <main className="flex-1 relative z-20 flex flex-col justify-between w-full min-w-0">
         {currentTab === 'home' && (
           <div className="w-full flex-1 flex flex-col justify-between animate-in fade-in duration-300">
             {/* Central Hero, search, then network metrics */}

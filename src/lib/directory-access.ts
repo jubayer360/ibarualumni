@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { getStudentSession } from './session';
 import { profileService } from '../services/profile-service';
 
-/** Logged in, and the database confirmed the viewer's own profile is approved (members RPC accepted them). */
+/** Logged in, and the database confirmed the viewer's own profile is approved (members RPC accepted them) or user is admin. */
 export function canSeeFullDirectory(): boolean {
+  if (profileService.getAccessMode() === 'admin') return true;
   const session = getStudentSession();
   return Boolean(session?.profileId && profileService.hasMemberAccess(session.profileId));
 }

@@ -497,9 +497,9 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
               <div
                 key={alumnus.id}
                 onClick={() => onSelectProfile(alumnus.slug)}
-                className="rounded-xl p-3.5 sm:p-4 bg-[#091124]/75 border border-slate-800/80 hover:border-blue-500/40 hover:bg-[#0E1A38]/75 transition-all flex items-center justify-between gap-4 cursor-pointer group select-none shadow-sm"
+                className="w-full min-w-0 rounded-xl p-3.5 sm:p-4 bg-[#091124]/75 border border-slate-800/80 hover:border-blue-500/40 hover:bg-[#0E1A38]/75 transition-all flex items-center justify-between gap-4 cursor-pointer group select-none shadow-sm"
               >
-                <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                <div className="flex items-center gap-3.5 sm:gap-4 min-w-0 flex-1">
                   <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl overflow-hidden bg-slate-800 border border-slate-700/60 flex-shrink-0 relative">
                     {alumnus.avatar_url ? (
                       <img
@@ -515,9 +515,9 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
                     )}
                   </div>
 
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex items-center gap-2">
-                      <h3 className="font-bold text-white text-sm sm:text-base group-hover:text-blue-300 transition-colors tracking-tight truncate">
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <h3 className="font-bold text-white text-sm sm:text-base group-hover:text-blue-300 transition-colors tracking-tight truncate min-w-0 flex-1">
                         {alumnus.official_name || alumnus.display_name}
                       </h3>
                       {fullDirectory && hasLinkedIn && (

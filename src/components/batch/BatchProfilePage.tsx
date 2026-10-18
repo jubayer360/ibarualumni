@@ -136,9 +136,9 @@ export const BatchProfilePage: React.FC<BatchProfilePageProps> = ({
                 <div
                   key={record.profile.id}
                   onClick={() => onSelectProfile(record.profile.slug)}
-                  className="bg-[#091124]/70 border border-slate-800/80 hover:border-blue-500/40 rounded-xl p-3.5 flex items-center justify-between gap-3 group cursor-pointer transition-all hover:bg-[#0B152E]"
+                  className="w-full min-w-0 bg-[#091124]/70 border border-slate-800/80 hover:border-blue-500/40 rounded-xl p-3.5 flex items-center justify-between gap-3 group cursor-pointer transition-all hover:bg-[#0B152E]"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
                     {record.profile.avatar_url ? (
                     <img
                       src={record.profile.avatar_url}
@@ -152,7 +152,7 @@ export const BatchProfilePage: React.FC<BatchProfilePageProps> = ({
                       {record.profile.display_name.charAt(0)}
                     </div>
                     )}
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="text-xs font-semibold text-white group-hover:text-blue-300 transition-colors truncate">
                         {record.profile.display_name}
                       </div>

@@ -153,6 +153,10 @@ class ProfileService {
     }
   }
 
+  public getAccessMode(): DirectoryAccessMode {
+    return this.mode;
+  }
+
   /** True once the members RPC has accepted this logged-in student (their own profile is approved). */
   public hasMemberAccess(profileId: string): boolean {
     return this.mode === 'member' && this.memberProfileId === profileId;
