@@ -4,6 +4,11 @@ import { isValidUUID } from '../lib/uuid';
 import { organizationService } from './organization-service';
 import { PublicDirectoryStats, supabaseDataService } from './supabase-data-service';
 import { getStudentSession, SESSION_STORAGE_KEY } from '../lib/session';
+import { SUPERADMIN_PATH } from '../lib/router';
+
+function isAdminArea(): boolean {
+  return typeof window !== 'undefined' && window.location.pathname.startsWith(SUPERADMIN_PATH);
+}
 
 export interface DirectoryFilterParams {
   query?: string;
@@ -148,7 +153,9 @@ class ProfileService {
           memberProfileId = session.profileId;
         }
       }
-      if (!remote.ok && await supabaseDataService.hasAuthSession()) {
+      // An admin login only counts inside the admin area. On the main site an admin
+      // is a visitor unless they also log in as an alumnus.
+      if (!remote.ok && isAdminArea() && await supabaseDataService.hasAuthSession()) {
         remote = await supabaseDataService.fetchAllProfiles();
         if (remote.ok) mode = 'admin';
       }
