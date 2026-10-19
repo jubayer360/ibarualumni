@@ -137,6 +137,8 @@ export default function App() {
       <div className="celestial-orbit-left" />
       <div className="celestial-orbit-right" />
 
+      {/* Navbar and page fill at least one screen, so the footer always sits below the fold, never over the page */}
+      <div className="min-h-svh flex flex-col">
       {/* Main Navbar */}
       <Navbar currentTab={currentTab} onNavigate={handleNavigate} onSignOut={handleSignOut} />
 
@@ -300,6 +302,7 @@ export default function App() {
         </Suspense>
         )}
       </main>
+      </div>
 
       <Footer onNavigate={handleNavigate} />
     </div>

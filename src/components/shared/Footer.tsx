@@ -9,7 +9,7 @@ interface FooterProps {
 export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
   const signedIn = Boolean(getStudentSession());
   return (
-    <footer className="w-full border-t border-slate-800/80 bg-slate-950/70 text-slate-400 py-10 mt-20 relative z-0">
+    <footer className="w-full flex-shrink-0 border-t border-slate-800/80 bg-[#030610] text-slate-400 py-10 mt-20 relative z-10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col md:flex-row items-center justify-between gap-6">
           {/* Institutional Info */}

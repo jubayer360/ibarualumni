@@ -60,16 +60,6 @@ const GateContent: React.FC<MembersOnlyProps> = ({ onNavigate, message }) => {
   );
 };
 
-/** Card for the right-hand column of a page (sticks while scrolling); a bottom sheet on small screens. */
-export const JoinOrLoginPanel: React.FC<MembersOnlyProps> = (props) => (
-  <aside className="fixed z-30 inset-x-3 bottom-3 sm:sticky sm:inset-x-auto sm:bottom-auto sm:top-6 sm:self-start sm:w-72 sm:flex-shrink-0 rounded-2xl border border-blue-500/30 bg-[#070D1F]/95 p-5 shadow-2xl shadow-black/60 backdrop-blur-md">
-    <div className="w-8 h-8 mb-3 rounded-lg bg-blue-500/10 border border-blue-500/25 flex items-center justify-center text-blue-400">
-      <Lock className="w-4 h-4" />
-    </div>
-    <GateContent {...props} />
-  </aside>
-);
-
 /** Replaces a whole members-only page. */
 export const MembersOnlyPage: React.FC<MembersOnlyProps> = (props) => (
   <div className="flex-1 flex items-center justify-center px-4 py-16">
