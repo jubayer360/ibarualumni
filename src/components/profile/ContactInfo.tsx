@@ -2,6 +2,7 @@ import React from 'react';
 import { Contact, Lock, Mail, Phone } from 'lucide-react';
 import { AppTab, linkProps } from '../../lib/router';
 import { getStudentSession } from '../../lib/session';
+import { profileService } from '../../services/profile-service';
 
 interface ContactInfoProps {
   name: string;
@@ -49,8 +50,16 @@ export const ContactInfo: React.FC<ContactInfoProps> = ({ name, email, phone, ca
       </>
     );
   } else if (canSee) {
+    // An admin logged in to /superadmin sees contact details on the public site too; say so.
+    const asAdmin = profileService.getAccessMode() === 'admin';
     body = email || phone ? (
       <div className="flex flex-col gap-1.5 text-sm">
+        {asAdmin && (
+          <p className="mb-1 inline-flex items-center gap-1.5 text-[11px] text-amber-300">
+            <Lock className="h-3 w-3 flex-shrink-0" />
+            Visible to you because you're logged in as an admin. Visitors see this blurred.
+          </p>
+        )}
         {email && (
           <a href={`mailto:${email}`} className="inline-flex min-w-0 items-center gap-2 text-slate-100 hover:text-blue-300">
             <Mail className="h-4 w-4 flex-shrink-0 text-slate-500" />
