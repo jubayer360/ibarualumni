@@ -63,7 +63,7 @@ interface AlumniProfileDisplayProps {
   onSelectCompany?: (slug: string) => void;
   onSelectRole?: (slug: string) => void;
   onSuggestRole?: () => void;
-  /** Shown under the social links: phone and email, or a sign-in prompt. */
+  /** Shown right under the header card: phone and email, or a sign-in prompt. */
   contactSlot?: React.ReactNode;
 }
 
@@ -220,8 +220,6 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
             {!limited && !rosterOnly && (
               <SocialLinks linkedinUrl={linkedinUrl} facebookUrl={facebookUrl} className="mt-2" />
             )}
-
-            {!limited && !rosterOnly && contactSlot}
           </div>
         </div>
 
@@ -259,13 +257,14 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
   );
 
   if (limited || rosterOnly) {
-    return <div className="w-full max-w-3xl">{heroCard}</div>;
+    return <div className="w-full max-w-3xl">{heroCard}{contactSlot}</div>;
   }
 
   return (
     <div className={`w-full ${isMobilePreview ? 'max-w-[420px] mx-auto text-xs' : 'text-sm'} transition-all`}>
       {/* 1. Profile Hero Card */}
       {heroCard}
+      {contactSlot}
 
       {/* 2. Main Body Grid */}
       <div className={`grid grid-cols-1 ${isMobilePreview ? 'gap-2.5' : 'lg:grid-cols-12 gap-3 sm:gap-3.5'} items-start`}>

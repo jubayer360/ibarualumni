@@ -14,7 +14,6 @@ import { batchService } from '../../services/batch-service';
 import { customFieldService } from '../../services/custom-field-service';
 import { useFullDirectory } from '../../lib/directory-access';
 import { AlumniProfileDisplay } from './AlumniProfileDisplay';
-import { JoinOrLoginPanel } from '../shared/MembersOnlyGate';
 import { ContactInfo } from './ContactInfo';
 import { AppTab } from '../../lib/router';
 
@@ -113,7 +112,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
   const jobFunction = customFieldService.getJobFunction(profile.id) || '';
 
   return (
-    <div className={`w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3.5 flex flex-col justify-start animate-in fade-in duration-200 ${rosterOnly && !fullDirectory ? 'pb-56 sm:pb-3.5' : ''}`}>
+    <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3.5 flex flex-col justify-start animate-in fade-in duration-200">
       {/* 1. Header Navigation Bar: Back link + subtle Prev/Next controls */}
       <div className="flex items-center justify-between gap-4 mb-2.5">
         <button
@@ -149,8 +148,6 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
       </div>
 
       {/* 2. Canonical Profile Display matching Live Preview */}
-      <div className={rosterOnly && !fullDirectory ? 'flex flex-col sm:flex-row sm:items-start gap-4' : ''}>
-      <div className={rosterOnly && !fullDirectory ? 'flex-1 min-w-0' : ''}>
       <AlumniProfileDisplay
         data={{
           profile,
@@ -166,6 +163,8 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
         isPreview={false}
         contactSlot={
           <ContactInfo
+            name={profile.display_name}
+            notSignedUp={rosterOnly}
             email={profile.private_email}
             phone={profile.phone}
             canSee={fullDirectory}
@@ -180,15 +179,6 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
           setSuggestSent(false);
         } : undefined}
       />
-      </div>
-
-      {rosterOnly && !fullDirectory && (
-        <JoinOrLoginPanel
-          onNavigate={onNavigate}
-          message={`${profile.display_name} hasn't signed up yet. Are you an IBA alumnus? Join the directory or log in.`}
-        />
-      )}
-      </div>
 
       {fullDirectory && suggestOpen && (
         <form onSubmit={submitSuggestion} className="mt-4 max-w-xl rounded-2xl border border-blue-500/30 bg-[#070D1F] p-5 space-y-3">
