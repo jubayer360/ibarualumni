@@ -251,6 +251,7 @@ export class SupabaseDataService {
         .from('alumni_profiles')
         .select(`
           id, public_slug, public_uid, full_name, preferred_name, program_id, batch_id,
+          contact_email, phone_local,
           profile_photo_path, bio, headline, division, district, upazila, union_name,
           academic_status, career_status, profile_state, publication_status,
           verification_status, source_type, published_at, created_at, updated_at,
