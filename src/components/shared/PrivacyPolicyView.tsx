@@ -1,6 +1,6 @@
 import React from 'react';
 
-const CONTACT_EMAIL = 'jubayer.iba@gmail.com';
+const CONTACT_EMAIL = 'alumni.iba.ru@gmail.com';
 const LAST_UPDATED = '19 October 2026';
 
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (

@@ -14,7 +14,7 @@ import { randomBytes } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import pg from 'pg';
 
-const SENDER = 'jubayer.iba@gmail.com';
+const SENDER = 'alumni.iba.ru@gmail.com';
 const PORT = 53682;
 const REDIRECT_URI = `http://localhost:${PORT}/oauth2callback`;
 const SCOPES = ['openid', 'email', 'https://www.googleapis.com/auth/gmail.send'];
