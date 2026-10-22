@@ -28,9 +28,11 @@
   font-family: Poppins, Arial, sans-serif !important;
 }
 
-/* Atmospheric Cosmic Background with Planetary Orbitals (as in reference image) */
+/* Atmospheric Cosmic Background with Planetary Orbitals (as in reference image).
+   Fixed to the viewport, so long pages like the directory show them on screen
+   instead of pushing them far down the page. */
 .celestial-orbit-left {
-  position: absolute;
+  position: fixed;
   top: 5%;
   left: -22vw;
   width: 55vw;
@@ -50,7 +52,7 @@
 }
 
 .celestial-orbit-right {
-  position: absolute;
+  position: fixed;
   top: 15%;
   right: -25vw;
   width: 55vw;
