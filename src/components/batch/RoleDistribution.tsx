@@ -1,49 +1,49 @@
 import React from 'react';
 import { DistributionBar } from './DistributionBar';
-import { BatchLocationStat } from '../../services/batch-analytics-service';
+import { BatchRoleStat } from '../../services/batch-analytics-service';
 
-interface LocationDistributionProps {
+interface RoleDistributionProps {
   batchName: string;
-  locations: BatchLocationStat[];
+  roles: BatchRoleStat[];
 }
 
-export const LocationDistribution: React.FC<LocationDistributionProps> = ({
+export const RoleDistribution: React.FC<RoleDistributionProps> = ({
   batchName,
-  locations
+  roles
 }) => {
   return (
     <div className="bg-[#070D1F]/90 border border-blue-500/20 rounded-2xl p-6 sm:p-8 backdrop-blur-md shadow-[0_8px_32px_-10px_rgba(0,0,0,0.6)]">
       {/* Section Title & Subtitle */}
       <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-        Locations
+        Roles
       </h2>
       <p className="text-xs sm:text-sm text-slate-400 mt-1 mb-6 sm:mb-8">
-        Where {batchName} alumni are based
+        What {batchName} alumni do
       </p>
 
-      {/* Location Rows */}
+      {/* Role Rows */}
       <div className="space-y-5 sm:space-y-6">
-        {locations.map((loc) => (
+        {roles.map((role) => (
           <div
-            key={loc.country}
+            key={role.name}
             className="flex items-center justify-between group"
           >
-            {/* Country / Geographic Entity Name */}
+            {/* Role Name */}
             <div className="w-48 sm:w-60 md:w-64 text-xs sm:text-sm font-medium text-slate-200 truncate flex-shrink-0">
-              {loc.country}
+              {role.name}
             </div>
 
             {/* Horizontal Proportional Bar */}
             <div className="flex-1 mx-4 sm:mx-8">
               <DistributionBar
-                percentage={loc.percentage}
+                percentage={role.percentage}
                 barColor="bg-[#3B82F6] group-hover:bg-[#60A5FA]"
               />
             </div>
 
             {/* Alumni Count */}
             <div className="w-8 text-right font-medium text-xs sm:text-sm text-slate-300 font-mono">
-              {loc.count}
+              {role.count}
             </div>
           </div>
         ))}

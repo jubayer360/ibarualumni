@@ -6,7 +6,7 @@ import { profileService } from '../../services/profile-service';
 import { BatchHeader } from './BatchHeader';
 import { BatchStats } from './BatchStats';
 import { OrganizationDistribution } from './OrganizationDistribution';
-import { LocationDistribution } from './LocationDistribution';
+import { RoleDistribution } from './RoleDistribution';
 import { DirectoryPersonCard } from '../shared/DirectoryPersonCard';
 
 interface BatchProfilePageProps {
@@ -88,12 +88,12 @@ export const BatchProfilePage: React.FC<BatchProfilePageProps> = ({
         />
       )}
 
-      {/* 4. Section 2 — Locations */}
-      {analytics.locations.length > 0 && (
+      {/* 4. Section 2 — Roles */}
+      {analytics.roles.length > 0 && (
         <div className="mb-6 sm:mb-8">
-          <LocationDistribution
+          <RoleDistribution
             batchName={analytics.batchName}
-            locations={analytics.locations}
+            roles={analytics.roles}
           />
         </div>
       )}

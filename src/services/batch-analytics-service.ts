@@ -10,8 +10,8 @@ export interface BatchOrganizationStat {
   percentage: number;
 }
 
-export interface BatchLocationStat {
-  country: string;
+export interface BatchRoleStat {
+  name: string;
   count: number;
   percentage: number;
 }
@@ -20,7 +20,7 @@ export interface BatchAnalytics {
   batchId: string;
   batchName: string;
   batchCode: string;
-  /** Approved profiles (signed up). Organizations and locations come from these. */
+  /** Approved profiles (signed up). Organizations and roles come from these. */
   totalAlumni: number;
   /** Everyone the batch lists: signed up plus roster names added by admins. */
   totalListed: number;
@@ -29,7 +29,7 @@ export interface BatchAnalytics {
   totalRoles: number;
   description: string;
   topOrganizations: BatchOrganizationStat[];
-  locations: BatchLocationStat[];
+  roles: BatchRoleStat[];
 }
 
 class BatchAnalyticsService {
@@ -99,41 +99,25 @@ class BatchAnalyticsService {
       percentage: Math.max(12, Math.round((o.count / topOrgMax) * 72))
     }));
 
-    // Distinct roles: each person's current or primary job title
-    const roleSet = new Set<string>();
+    // Roles: each person's current or primary job title, like the analytics Top Job Roles list
+    const roleMap = new Map<string, { name: string; count: number }>();
     for (const r of records) {
       const currentEmp = r.employment.find(e => e.is_current) || r.employment[0];
-      const role = (currentEmp?.job_title || r.profile.current_job_title || '').trim().toLowerCase();
-      if (role && role !== 'alumnus') roleSet.add(role);
+      const name = (currentEmp?.job_title || r.profile.current_job_title || '').trim();
+      if (!name || name.toLowerCase() === 'alumnus') continue;
+      const existing = roleMap.get(name.toLowerCase());
+      if (existing) existing.count += 1;
+      else roleMap.set(name.toLowerCase(), { name, count: 1 });
     }
-    const totalRoles = roleSet.size;
+    const totalRoles = roleMap.size;
 
-    // Derive locations
-    const countryMap = new Map<string, number>();
-    for (const r of records) {
-      const country = r.profile.location_country || 'Bangladesh';
-      countryMap.set(country, (countryMap.get(country) || 0) + 1);
-    }
-
-    const sortedCountries = Array.from(countryMap.entries()).sort((a, b) => b[1] - a[1]);
-    const topCountriesList = sortedCountries.slice(0, 4);
-    const otherCountriesCount = sortedCountries.slice(4).reduce((sum, item) => sum + item[1], 0);
-
-    const locMax = sortedCountries.length > 0 ? sortedCountries[0][1] : 1;
-
-    const locations: BatchLocationStat[] = topCountriesList.map(([country, count]) => ({
-      country,
-      count,
-      percentage: Math.max(4, Math.round((count / locMax) * 94))
+    const sortedRoles = Array.from(roleMap.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+    const topRoleMax = sortedRoles.length > 0 ? sortedRoles[0].count : 1;
+    const roles: BatchRoleStat[] = sortedRoles.slice(0, 5).map(role => ({
+      name: role.name,
+      count: role.count,
+      percentage: Math.max(12, Math.round((role.count / topRoleMax) * 72))
     }));
-
-    if (otherCountriesCount > 0 || sortedCountries.length > 4) {
-      locations.push({
-        country: 'Others',
-        count: otherCountriesCount || 1,
-        percentage: Math.max(3, Math.round(((otherCountriesCount || 1) / locMax) * 94))
-      });
-    }
 
     const description = `A cohort of ${totalListed} ${totalListed === 1 ? 'person' : 'people'} listed in the IBA alumni directory.`;
 
@@ -147,7 +131,7 @@ class BatchAnalyticsService {
       totalRoles,
       description,
       topOrganizations,
-      locations
+      roles
     };
   }
 }
