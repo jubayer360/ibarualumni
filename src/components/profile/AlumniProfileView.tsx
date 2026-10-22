@@ -163,6 +163,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
           jobFunction,
         }}
         isPreview={false}
+        enlargePhoto
         contactSlot={
           <ContactInfo
             name={profile.display_name}

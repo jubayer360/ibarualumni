@@ -9,6 +9,7 @@ import { AchievementDraft, AchievementFields, emptyAchievement } from './Achieve
 import { StudentSession } from '../../lib/session';
 import { BangladeshGeoDropdown } from '../shared/BangladeshGeoDropdown';
 import { ProfilePhotoField } from './ProfilePhotoField';
+import { SavedDialog } from '../shared/SavedDialog';
 import { normalizePhoneNumber } from '../../lib/phone-utils';
 import { normalizeEmail, validateEmail } from '../../lib/email-utils';
 
@@ -66,6 +67,7 @@ export const DirectoryProfileForm: React.FC<DirectoryProfileFormProps> = ({
   const [errorMessage, setErrorMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [alumniDone, setAlumniDone] = useState(false);
+  const [savedOpen, setSavedOpen] = useState(false);
   const organizations = organizationService.getAllOrganizations();
 
   useEffect(() => {
@@ -153,6 +155,11 @@ export const DirectoryProfileForm: React.FC<DirectoryProfileFormProps> = ({
       return;
     }
     onSignedIn(result.session);
+    // An edit stays on this page: confirm the save here instead of jumping to the top.
+    if (mode === 'edit') {
+      setPhoto(null);
+      setSavedOpen(true);
+    }
   };
 
   if (alumniDone) {
@@ -324,6 +331,7 @@ export const DirectoryProfileForm: React.FC<DirectoryProfileFormProps> = ({
           {loading ? 'Saving...' : mode === 'signup' ? 'Create account' : mode === 'edit' ? 'Save profile' : 'Submit profile'}
         </button>
       </form>
+      {savedOpen && <SavedDialog onClose={() => setSavedOpen(false)} />}
     </div>
   );
 };

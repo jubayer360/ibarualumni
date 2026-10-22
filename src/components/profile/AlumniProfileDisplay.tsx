@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   MapPin,
   Calendar,
@@ -12,6 +12,7 @@ import { CompanyLogo } from '../shared/CompanyLogo';
 import { VerifiedBadge } from '../shared/VerifiedBadge';
 import { SocialLinks } from '../shared/SocialLinks';
 import { organizationService } from '../../services/organization-service';
+import { PhotoLightbox } from './PhotoLightbox';
 import { 
   AlumniProfile, 
   EMPLOYMENT_TYPE_LABELS,
@@ -65,6 +66,8 @@ interface AlumniProfileDisplayProps {
   onSuggestRole?: () => void;
   /** Shown right under the header card: phone and email, or a sign-in prompt. */
   contactSlot?: React.ReactNode;
+  /** Let a click on the photo open it larger. Only the public full profile turns this on. */
+  enlargePhoto?: boolean;
 }
 
 /** Current roles first, then the most recent start year. */
@@ -110,8 +113,10 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
   onSelectCompany,
   onSelectRole,
   onSuggestRole,
-  contactSlot
+  contactSlot,
+  enlargePhoto = false
 }) => {
+  const [photoOpen, setPhotoOpen] = useState(false);
   const {
     profile,
     batch,
@@ -158,12 +163,28 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
         <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
           <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden flex-shrink-0 bg-slate-800 border-2 border-blue-500/35 ring-2 ring-blue-500/15 shadow-md shadow-blue-950/40 relative">
             {profile.avatar_url && !limited && !rosterOnly ? (
-              <img
-                src={profile.avatar_url}
-                alt={profile.display_name || 'Alumnus'}
-                className="w-full h-full object-cover object-top"
-                loading="lazy"
-              />
+              enlargePhoto ? (
+                <button
+                  type="button"
+                  onClick={() => setPhotoOpen(true)}
+                  aria-label={`View ${profile.display_name || 'profile'} photo larger`}
+                  className="block w-full h-full cursor-zoom-in"
+                >
+                  <img
+                    src={profile.avatar_url}
+                    alt={profile.display_name || 'Alumnus'}
+                    className="w-full h-full object-cover object-top"
+                    loading="lazy"
+                  />
+                </button>
+              ) : (
+                <img
+                  src={profile.avatar_url}
+                  alt={profile.display_name || 'Alumnus'}
+                  className="w-full h-full object-cover object-top"
+                  loading="lazy"
+                />
+              )
             ) : (
               <div className="w-full h-full bg-gradient-to-tr from-blue-700 via-indigo-600 to-sky-500 flex items-center justify-center font-extrabold text-white text-2xl font-mono">
                 {profile.display_name ? profile.display_name.charAt(0).toUpperCase() : ''}
@@ -253,6 +274,14 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
           </div>
         )}
       </div>
+
+      {photoOpen && profile.avatar_url && (
+        <PhotoLightbox
+          src={profile.avatar_url}
+          alt={profile.official_name || profile.display_name || 'Profile photo'}
+          onClose={() => setPhotoOpen(false)}
+        />
+      )}
     </div>
   );
 

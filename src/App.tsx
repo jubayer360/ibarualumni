@@ -105,6 +105,12 @@ export default function App() {
     goTo('update_profile');
   };
 
+  // A saved edit keeps the page where it is; the form shows its own confirmation.
+  const refreshSession = (session: StudentSession) => {
+    setStudentSession(session);
+    setStudentSessionState(session);
+  };
+
   const handleSignOut = () => {
     clearStudentSession();
     setStudentSessionState(null);
@@ -268,7 +274,7 @@ export default function App() {
               key={studentSession.profileId}
               mode="edit"
               session={studentSession}
-              onSignedIn={openSession}
+              onSignedIn={refreshSession}
             />
           ) : (
             <LoginView
