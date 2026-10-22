@@ -206,7 +206,8 @@ export interface EmploymentHistory {
   job_role_name?: string;
   job_title: string;
   department?: string;
-  employment_type: EmploymentType;
+  /** Unset when the role was saved without a type. */
+  employment_type?: EmploymentType;
   industry_id?: string | null;
   location_city?: string;
   location_country?: string;

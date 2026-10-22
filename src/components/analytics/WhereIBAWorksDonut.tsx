@@ -60,7 +60,7 @@ export const WhereIBAWorksDonut: React.FC<WhereIBAWorksDonutProps> = ({
           </div>
           <div>
             <h2 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">
-              Top Organizations
+              Organizations
             </h2>
             <p className="text-xs sm:text-sm text-slate-400 mt-0.5 font-normal">
               Organizations with the most IBA alumni.

@@ -10,6 +10,7 @@ export interface SearchResultItem {
   title: string;
   subtitle: string;
   badge?: string;
+  imageUrl?: string;
   targetUrl: string;
   score: number;
 }
@@ -41,6 +42,7 @@ class SearchService {
           type: 'person',
           title: p.official_name || p.display_name,
           subtitle: '',
+          imageUrl: p.avatar_url,
           targetUrl: `/alumni/${p.slug}`,
           score: 80
         }));
@@ -105,6 +107,7 @@ class SearchService {
           ? `${p.headline || 'Alumnus'} • ${batch?.name || ''}`
           : (p.current_organization_name || ''),
         badge: 'Alumni Profile',
+        imageUrl: p.avatar_url,
         targetUrl: `/alumni/${p.slug}`,
         score: 80
       });
@@ -128,6 +131,7 @@ class SearchService {
               ? `${p.current_organization_name || 'Organization'}${p.location_city ? ` • ${p.location_city}` : ''}`
               : (p.current_organization_name || ''),
             badge: 'Career Role',
+            imageUrl: p.avatar_url,
             targetUrl: `/alumni/${p.slug}`,
             score: 75
           });

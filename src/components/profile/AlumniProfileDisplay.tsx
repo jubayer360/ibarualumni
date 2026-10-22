@@ -371,9 +371,11 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
                           <div className="flex items-center gap-1.5 text-[11px] font-mono text-slate-400 self-start sm:self-auto flex-shrink-0">
                             <Calendar className="w-3 h-3 text-slate-500" />
                             <span>{emp.start_date} – {emp.is_current ? 'Present' : emp.end_date || 'Past'}</span>
-                            <span className="px-1.5 py-0.2 rounded text-[9px] uppercase bg-slate-800 text-slate-300 border border-slate-700 ml-1">
-                              {EMPLOYMENT_TYPE_LABELS[emp.employment_type] || 'Role'}
-                            </span>
+                            {emp.employment_type && EMPLOYMENT_TYPE_LABELS[emp.employment_type] && (
+                              <span className="px-1.5 py-0.2 rounded text-[9px] uppercase bg-slate-800 text-slate-300 border border-slate-700 ml-1">
+                                {EMPLOYMENT_TYPE_LABELS[emp.employment_type]}
+                              </span>
+                            )}
                             {emp.is_current && (
                               <span className="px-1.5 py-0.2 rounded text-[9px] uppercase bg-blue-500/15 text-blue-400 border border-blue-500/30 ml-1">
                                 Present

@@ -21,9 +21,17 @@ import {
   Batch,
   Organization,
   Industry,
-  JobRole} from '../types/database.types';
+  JobRole,
+  EmploymentType,
+  EMPLOYMENT_TYPE_LABELS} from '../types/database.types';
 import { ComprehensiveAlumniRecord } from '../data/mock-dataset';
 import { isValidUUID } from '../lib/uuid';
+
+/** employment_types.slug ('full-time', 'founder', …) to the app's EmploymentType. */
+function employmentTypeFromSlug(slug?: string | null): EmploymentType | undefined {
+  const key = String(slug || '').trim().toLowerCase().replace(/-/g, '_');
+  return key in EMPLOYMENT_TYPE_LABELS ? key as EmploymentType : undefined;
+}
 
 export interface RemoteFetch<T> {
   ok: boolean;
@@ -259,6 +267,7 @@ export class SupabaseDataService {
           employment:employment_records(
             id, profile_id, company_id, job_role_id, custom_company_name, custom_job_title,
             location_text, start_date, end_date, is_current, description,
+            employment_type:employment_types(slug),
             company:companies(id, name, slug, website_url, logo_path),
             job_role:job_roles(id, name, slug, is_active)
           ),
@@ -901,9 +910,10 @@ export class SupabaseDataService {
       job_role_slug: e.job_role && e.job_role.is_active !== false ? e.job_role.slug || undefined : undefined,
       job_role_name: e.job_role && e.job_role.is_active !== false ? e.job_role.name || undefined : undefined,
       job_title: e.custom_job_title || 'Alumnus',
-      employment_type: 'full_time',
-      location_city: e.location_text || row.district || undefined,
-      location_country: e.location_text || row.district ? 'Bangladesh' : undefined,
+      employment_type: employmentTypeFromSlug(typeof e.employment_type === 'string' ? e.employment_type : e.employment_type?.slug),
+      // Only the role's own location; the profile district is the home address.
+      location_city: e.location_text || undefined,
+      location_country: e.location_text ? 'Bangladesh' : undefined,
       start_date: e.start_date ? String(e.start_date).slice(0, 4) : '',
       end_date: e.end_date ? String(e.end_date).slice(0, 4) : null,
       is_current: Boolean(e.is_current),

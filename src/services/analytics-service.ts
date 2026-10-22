@@ -86,7 +86,7 @@ class AnalyticsService {
   }
 
   // 1. KPI Summary Metrics: the homepage counts (everyone listed, not only signed-up profiles),
-  // plus the number of roles in the Top Job Roles list.
+  // plus the number of roles in the Job Roles list.
   public getKPIs(): AnalyticsKPIs {
     const summary = this.getNetworkSummaryMetrics();
     return {

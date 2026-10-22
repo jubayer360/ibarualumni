@@ -25,7 +25,7 @@ export interface BatchAnalytics {
   /** Everyone the batch lists: signed up plus roster names added by admins. */
   totalListed: number;
   totalOrganizations: number;
-  /** Distinct current or primary roles, counted like the analytics Top Job Roles list. */
+  /** Distinct current or primary roles, counted like the analytics Job Roles list. */
   totalRoles: number;
   description: string;
   topOrganizations: BatchOrganizationStat[];
@@ -99,7 +99,7 @@ class BatchAnalyticsService {
       percentage: Math.max(12, Math.round((o.count / topOrgMax) * 72))
     }));
 
-    // Roles: each person's current or primary job title, like the analytics Top Job Roles list
+    // Roles: each person's current or primary job title, like the analytics Job Roles list
     const roleMap = new Map<string, { name: string; count: number }>();
     for (const r of records) {
       const currentEmp = r.employment.find(e => e.is_current) || r.employment[0];

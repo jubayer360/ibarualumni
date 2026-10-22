@@ -548,7 +548,7 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
                     {emp?.job_title || alumnus.current_job_title}
                   </div>
                   <div className="text-xs text-slate-400 font-normal truncate">
-                    {emp ? EMPLOYMENT_TYPE_LABELS[emp.employment_type] : dept}
+                    {(emp?.employment_type && EMPLOYMENT_TYPE_LABELS[emp.employment_type]) || dept}
                   </div>
                 </div>
                 )}

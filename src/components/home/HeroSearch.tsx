@@ -101,16 +101,26 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({ onSelectEntity, onNaviga
                   onClick={() => onSelectEntity(item.type, item.targetUrl)}
                   className="px-4 py-3 flex items-center justify-between hover:bg-blue-600/10 cursor-pointer transition-colors group"
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-slate-800/70 text-blue-400">
-                      {item.type === 'organization' && <Building2 className="w-4 h-4 text-emerald-400" />}
-                      {item.type === 'batch' && <Layers className="w-4 h-4 text-purple-400" />}
-                      {item.type === 'person' && <User className="w-4 h-4 text-blue-400" />}
-                      {item.type === 'career_role' && <Briefcase className="w-4 h-4 text-amber-400" />}
-                      {item.type === 'student_id' && <Hash className="w-4 h-4 text-cyan-400" />}
-                      {item.type === 'general' && <Search className="w-4 h-4 text-slate-400" />}
-                    </div>
-                    <div>
+                  <div className="flex items-center gap-3 min-w-0">
+                    {item.imageUrl ? (
+                      <img
+                        src={item.imageUrl}
+                        alt={item.title}
+                        className="w-8 h-8 rounded-lg object-cover object-top flex-shrink-0 bg-slate-800"
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    ) : (
+                      <div className="p-2 rounded-lg bg-slate-800/70 text-blue-400 flex-shrink-0">
+                        {item.type === 'organization' && <Building2 className="w-4 h-4 text-emerald-400" />}
+                        {item.type === 'batch' && <Layers className="w-4 h-4 text-purple-400" />}
+                        {item.type === 'person' && <User className="w-4 h-4 text-blue-400" />}
+                        {item.type === 'career_role' && <Briefcase className="w-4 h-4 text-amber-400" />}
+                        {item.type === 'student_id' && <Hash className="w-4 h-4 text-cyan-400" />}
+                        {item.type === 'general' && <Search className="w-4 h-4 text-slate-400" />}
+                      </div>
+                    )}
+                    <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-semibold text-slate-100 group-hover:text-blue-300">
                           {item.title}

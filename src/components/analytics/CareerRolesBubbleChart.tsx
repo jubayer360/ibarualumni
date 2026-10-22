@@ -46,7 +46,7 @@ export const CareerRolesBubbleChart: React.FC<CareerRolesBubbleChartProps> = ({
           </div>
           <div>
             <h2 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">
-              Top Job Roles
+              Job Roles
             </h2>
             <p className="text-xs sm:text-sm text-slate-400 mt-0.5 font-normal">
               Most common job roles among IBA alumni.
