@@ -76,7 +76,7 @@ export const BatchProfilePage: React.FC<BatchProfilePageProps> = ({
         totalListed={analytics.totalListed}
         signedUp={signedUp}
         totalOrganizations={analytics.totalOrganizations}
-        totalCountries={analytics.totalCountries}
+        totalRoles={analytics.totalRoles}
       />
 
       {/* 3. Section 1 — Where the batch works (signed-up profiles only) */}

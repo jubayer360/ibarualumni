@@ -25,7 +25,8 @@ export interface BatchAnalytics {
   /** Everyone the batch lists: signed up plus roster names added by admins. */
   totalListed: number;
   totalOrganizations: number;
-  totalCountries: number;
+  /** Distinct current or primary roles, counted like the analytics Top Job Roles list. */
+  totalRoles: number;
   description: string;
   topOrganizations: BatchOrganizationStat[];
   locations: BatchLocationStat[];
@@ -98,22 +99,21 @@ class BatchAnalyticsService {
       percentage: Math.max(12, Math.round((o.count / topOrgMax) * 72))
     }));
 
-    // Derive locations & countries
-    const countryMap = new Map<string, number>();
-    const uniqueCountriesSet = new Set<string>();
+    // Distinct roles: each person's current or primary job title
+    const roleSet = new Set<string>();
+    for (const r of records) {
+      const currentEmp = r.employment.find(e => e.is_current) || r.employment[0];
+      const role = (currentEmp?.job_title || r.profile.current_job_title || '').trim().toLowerCase();
+      if (role && role !== 'alumnus') roleSet.add(role);
+    }
+    const totalRoles = roleSet.size;
 
+    // Derive locations
+    const countryMap = new Map<string, number>();
     for (const r of records) {
       const country = r.profile.location_country || 'Bangladesh';
-      uniqueCountriesSet.add(country);
       countryMap.set(country, (countryMap.get(country) || 0) + 1);
-
-      // Track foreign placements/locations in career records
-      for (const emp of r.employment) {
-        if (emp.location_country) uniqueCountriesSet.add(emp.location_country);
-      }
     }
-
-    const totalCountries = Math.max(uniqueCountriesSet.size, countryMap.size);
 
     const sortedCountries = Array.from(countryMap.entries()).sort((a, b) => b[1] - a[1]);
     const topCountriesList = sortedCountries.slice(0, 4);
@@ -144,7 +144,7 @@ class BatchAnalyticsService {
       totalAlumni,
       totalListed,
       totalOrganizations,
-      totalCountries,
+      totalRoles,
       description,
       topOrganizations,
       locations
