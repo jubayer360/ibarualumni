@@ -39,16 +39,17 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
   const results: AlumniProfile[] = useMemo(() => {
     // Profiles match on name, company, role and place; names not signed up yet match on name only.
     const verified = !query ? profileService.getAllProfiles() : profileService.filterDirectory({ query });
-    const list = [...verified, ...profileService.searchRosterByName(query)];
 
-    // Sorting. Relevance keeps verified members first.
+    // Sorting. Relevance keeps verified members first, ranked by batch then name.
     const batchNumber = (profile: AlumniProfile) => batches.find(b => b.id === profile.batch_id)?.batch_number ?? Number.MAX_SAFE_INTEGER;
     const byName = (a: AlumniProfile, b: AlumniProfile) => a.display_name.localeCompare(b.display_name);
+    const byBatchThenName = (a: AlumniProfile, b: AlumniProfile) => batchNumber(a) - batchNumber(b) || byName(a, b);
+    const list = [...[...verified].sort(byBatchThenName), ...profileService.searchRosterByName(query)];
     const sorted = [...list];
     if (sortBy === 'name') {
       sorted.sort(byName);
     } else if (sortBy === 'batch_asc') {
-      sorted.sort((a, b) => batchNumber(a) - batchNumber(b) || byName(a, b));
+      sorted.sort(byBatchThenName);
     } else if (sortBy === 'batch_desc') {
       sorted.sort((a, b) => batchNumber(b) - batchNumber(a) || byName(a, b));
     }
