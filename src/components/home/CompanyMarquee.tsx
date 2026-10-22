@@ -1,28 +1,33 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { organizationService } from '../../services/organization-service';
-import { profileService } from '../../services/profile-service';
 import { useLiveRecords } from '../../hooks/useLiveRecords';
 import { CompanyLogo } from '../shared/CompanyLogo';
+import type { Organization } from '../../types/database.types';
 
 interface CompanyMarqueeProps {
   onSelectCompany: (slug: string) => void;
 }
 
+// Companies shown on the home page, in display order (company slugs).
+const MARQUEE_COMPANY_SLUGS = [
+  'ubl', // Unilever
+  'gp', // Grameenphone
+  'bl', // Banglalink
+  'bkash',
+  'robi',
+  'bat',
+  'marico',
+  'programming-hero',
+  'chorcha',
+];
+
 export const CompanyMarquee: React.FC<CompanyMarqueeProps> = ({ onSelectCompany }) => {
   const tick = useLiveRecords();
 
   const orgs = useMemo(() => {
-    return organizationService.getAllOrganizations()
-      .map((org) => ({
-        org,
-        alumniCount: profileService.getAlumniCountByOrganization(org.id),
-      }))
-      .sort((left, right) => {
-        if (right.alumniCount !== left.alumniCount) return right.alumniCount - left.alumniCount;
-        return left.org.name.localeCompare(right.org.name);
-      })
-      .slice(0, 15)
-      .map((entry) => entry.org);
+    return MARQUEE_COMPANY_SLUGS
+      .map((slug) => organizationService.getOrganizationBySlug(slug))
+      .filter((org): org is Organization => Boolean(org));
   }, [tick]);
 
   const containerRef = useRef<HTMLDivElement>(null);
