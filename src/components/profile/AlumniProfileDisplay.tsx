@@ -390,7 +390,7 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
                                 onClick={() => {
                                   if (org && onSelectCompany) onSelectCompany(org.slug);
                                 }}
-                                className="text-[11px] text-blue-400 hover:underline font-medium text-left break-words block"
+                                className="text-[13px] sm:text-sm leading-5 text-blue-400 hover:underline font-medium text-left break-words block"
                               >
                                 {orgName}
                               </button>
