@@ -134,7 +134,7 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({ onSelectEntity, onNaviga
                       {item.subtitle && <p className="text-xs text-slate-400 mt-0.5">{item.subtitle}</p>}
                     </div>
                   </div>
-                  <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-blue-400 transition-transform group-hover:translate-x-0.5" />
+                  <ArrowRight className="w-4 h-4 flex-shrink-0 text-slate-500 group-hover:text-blue-400 transition-transform group-hover:translate-x-0.5" />
                 </div>
               ))}
             </div>

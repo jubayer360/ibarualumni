@@ -106,7 +106,6 @@ class SearchService {
           : fullDirectory
           ? `${p.headline || 'Alumnus'} • ${batch?.name || ''}`
           : (p.current_organization_name || ''),
-        badge: 'Alumni Profile',
         imageUrl: p.avatar_url,
         targetUrl: `/alumni/${p.slug}`,
         score: 80
