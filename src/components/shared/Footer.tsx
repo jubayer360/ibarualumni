@@ -9,26 +9,26 @@ interface FooterProps {
 export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
   const signedIn = Boolean(getStudentSession());
   return (
-    <footer className="w-full flex-shrink-0 border-t border-slate-800/80 bg-[#030610] text-slate-400 py-10 mt-20 relative z-10">
+    // Transparent, fading into the page colour, so the background orbits carry on behind it instead of ending at a black band
+    <footer className="w-full flex-shrink-0 bg-gradient-to-b from-transparent to-[#040711]/80 text-slate-400 py-5 mt-8 relative z-10">
+      {/* Hairline that fades out at both ends instead of a hard full-width border */}
+      <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-slate-700/40 to-transparent" />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+        <div className="flex flex-col md:flex-row items-center justify-between gap-3 md:gap-6">
           {/* Institutional Info */}
           <div className="text-center md:text-left">
-            <div className="flex items-center justify-center md:justify-start gap-2 mb-1">
-              <span className="font-semibold text-slate-200 text-sm tracking-tight">
-                IBA RU Alumni Directory
-              </span>
-            </div>
-            <p className="text-xs text-slate-500">
-              Institute of Business Administration (IBA) • University of Rajshahi, Rajshahi-6205, Bangladesh.
-            </p>
-            <p className="text-[11px] text-slate-600 mt-1">
-              A career intelligence network connecting graduates, organizations, and institutional leadership.
+            <span className="font-semibold text-slate-200 text-sm tracking-tight">
+              IBA RU Alumni Directory
+            </span>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Institute of Business Administration (IBA)
+              <br />
+              University of Rajshahi, Rajshahi-6205, Bangladesh.
             </p>
           </div>
 
           {/* Quick Navigation Links */}
-          <div className="flex flex-wrap items-center justify-center gap-5 text-xs text-slate-400">
+          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-slate-400">
             <a {...linkProps('directory', onNavigate)} className="hover:text-blue-400 transition-colors">
               Directory
             </a>
@@ -58,8 +58,11 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
           </div>
         </div>
 
-        <div className="mt-8 pt-6 border-t border-slate-900 flex flex-wrap items-center justify-between gap-3 text-[11px] text-slate-600">
-          <span>© {new Date().getFullYear()} IBA RU Alumni Directory.</span>
+        <div className="mt-3 flex flex-wrap items-center justify-center md:justify-between gap-x-4 gap-y-1 text-[11px] text-slate-600">
+          <span className="text-center md:text-left">
+            © {new Date().getFullYear()} IBA RU Alumni Directory.
+            <span className="hidden sm:inline"> A career intelligence network connecting graduates, organizations, and institutional leadership.</span>
+          </span>
           <a {...linkProps('privacy', onNavigate)} className="hover:text-blue-400 transition-colors">
             Privacy
           </a>
