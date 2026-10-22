@@ -112,7 +112,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
   const jobFunction = customFieldService.getJobFunction(profile.id) || '';
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3.5 flex flex-col justify-start animate-in fade-in duration-200">
+    <div className="w-full max-w-4xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3.5 flex flex-col justify-start animate-in fade-in duration-200">
       {/* 1. Header Navigation Bar: Back link + subtle Prev/Next controls */}
       <div className="flex items-center justify-between gap-4 mb-2.5">
         <button
@@ -181,7 +181,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
       />
 
       {fullDirectory && suggestOpen && (
-        <form onSubmit={submitSuggestion} className="mt-4 max-w-xl rounded-2xl border border-blue-500/30 bg-[#070D1F] p-5 space-y-3">
+        <form onSubmit={submitSuggestion} className="mt-3 rounded-2xl border border-blue-500/30 bg-[#070D1F] p-5 space-y-3">
           <h2 className="text-sm font-bold text-white">Suggest a role update</h2>
           <p className="text-[11px] text-slate-400">
             This does not change {profile.display_name}&apos;s profile until an admin approves it. Approved roles appear in their history and on that company profile.

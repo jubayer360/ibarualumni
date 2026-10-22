@@ -257,7 +257,7 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
   );
 
   if (limited || rosterOnly) {
-    return <div className="w-full max-w-3xl">{heroCard}{contactSlot}</div>;
+    return <div className="w-full">{heroCard}{contactSlot}</div>;
   }
 
   return (
@@ -266,10 +266,10 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
       {heroCard}
       {contactSlot}
 
-      {/* 2. Main Body Grid */}
-      <div className={`grid grid-cols-1 ${isMobilePreview ? 'gap-2.5' : 'lg:grid-cols-12 gap-3 sm:gap-3.5'} items-start`}>
-        {/* ================= LEFT COLUMN: Career Experience, Education & Bio ================= */}
-        <div className={`${isMobilePreview ? 'space-y-2.5' : 'lg:col-span-7 space-y-3'}`}>
+      {/* 2. Main Body: one column, so every card shares the hero's width */}
+      <div className={`flex flex-col ${isMobilePreview ? 'gap-2.5' : 'gap-3'}`}>
+        {/* ================= Bio, Career Experience & Education ================= */}
+        <div className="contents">
           {/* About / Bio */}
           {profile.bio ? (
             <div className="bg-[#070D1F]/80 border border-slate-800/80 rounded-xl p-3.5 sm:p-4 backdrop-blur-sm shadow-xs">
@@ -474,8 +474,8 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
           ) : null}
         </div>
 
-        {/* ================= RIGHT COLUMN: Journey, Activities & Skills ================= */}
-        <div className={`${isMobilePreview ? 'space-y-2.5' : 'lg:col-span-5 space-y-3'}`}>
+        {/* ================= Journey, Activities & Skills ================= */}
+        <div className="contents">
           {/* IBA Journey & Campus Activities */}
           {activities.length > 0 ? (
             <div className="bg-[#070D1F]/80 border border-blue-500/20 rounded-xl p-3.5 sm:p-4 backdrop-blur-sm shadow-xs">
