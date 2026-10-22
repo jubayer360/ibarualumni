@@ -13,10 +13,11 @@ import {
   RefreshCw,
   Mail,
   Phone,
-  Inbox
+  Inbox,
+  MapPin
 } from 'lucide-react';
 import { ProfileSubmission } from '../../types/database.types';
-import { SubmissionDetailsModal } from './SubmissionDetailsModal';
+import { SubmissionReviewModal } from './SubmissionReviewModal';
 
 function formatRelativeTime(dateStr?: string): string {
   if (!dateStr) return '';
@@ -40,7 +41,6 @@ export const SubmissionsQueue: React.FC = () => {
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [selectedSubmission, setSelectedSubmission] = useState<ProfileSubmission | null>(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
   const [filter, setFilter] = useState<'pending' | 'all' | 'approved' | 'rejected'>('pending');
   const [lastSynced, setLastSynced] = useState<Date>(new Date());
 
@@ -105,7 +105,6 @@ export const SubmissionsQueue: React.FC = () => {
 
   const handleOpenDetails = (sub: ProfileSubmission) => {
     setSelectedSubmission(sub);
-    setIsModalOpen(true);
   };
 
   const handleAction = async (id: string, action: 'approved' | 'rejected' | 'changes_requested') => {
@@ -360,18 +359,45 @@ export const SubmissionsQueue: React.FC = () => {
                   </div>
 
                   <div className="space-y-1">
-                    <span className="text-slate-400 block text-[11px] font-medium">Career & Placement</span>
-                    <div className="text-slate-100 font-semibold flex items-center gap-1.5">
-                      <Building2 className="w-3.5 h-3.5 text-blue-400 flex-shrink-0" />
+                    <span className="text-slate-400 block text-[11px] font-medium">Location</span>
+                    <div className="flex items-center gap-2 text-slate-200">
+                      <MapPin className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
                       <span>
-                        {sub.submission_data?.current_role || sub.submission_data?.employment?.[0]?.job_title || 'No role title specified'}
+                        {[sub.submission_data?.upazila, sub.submission_data?.district, sub.submission_data?.division]
+                          .filter(Boolean).join(', ') || 'Not provided'}
                       </span>
                     </div>
-                    <span className="text-slate-400 block pl-5">
-                      {sub.submission_data?.current_company || sub.submission_data?.employment?.[0]?.organization_name || 'No company listed'}
-                      {sub.submission_data?.city ? ` • ${sub.submission_data.city}` : ''}
-                    </span>
                   </div>
+                </div>
+
+                {sub.submission_data?.headline && (
+                  <p className="text-xs text-slate-200">{sub.submission_data.headline}</p>
+                )}
+
+                <div className="space-y-1.5 text-xs">
+                  <span className="text-slate-400 block text-[11px] font-medium">
+                    Career history ({sub.submission_data?.employment?.length || 0})
+                  </span>
+                  {(sub.submission_data?.employment?.length || 0) === 0 ? (
+                    <p className="text-slate-500 italic">No roles added.</p>
+                  ) : (
+                    <ul className="space-y-1">
+                      {sub.submission_data.employment!.map((role, index) => (
+                        <li key={index} className="flex items-start gap-1.5">
+                          <Building2 className="w-3.5 h-3.5 text-blue-400 flex-shrink-0 mt-0.5" />
+                          <span className="min-w-0">
+                            <span className="text-slate-100 font-semibold">{role.job_title || 'Untitled role'}</span>
+                            <span className="text-slate-400"> at {role.organization_name || 'no company'}</span>
+                            {(role.start_year || role.is_current) && (
+                              <span className="text-slate-500">
+                                {' '}· {role.start_year || '?'}–{role.is_current ? 'Present' : role.end_year || '?'}
+                              </span>
+                            )}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
 
                 {sub.submission_data?.bio && (
@@ -423,15 +449,16 @@ export const SubmissionsQueue: React.FC = () => {
         </div>
       )}
 
-      {/* Submission Details Modal */}
-      <SubmissionDetailsModal
-        submission={selectedSubmission}
-        isOpen={isModalOpen}
-        onClose={() => {
-          setIsModalOpen(false);
-          setSelectedSubmission(null);
-        }}
-        onActionComplete={(msg) => {
+      <SubmissionReviewModal
+        target={selectedSubmission ? {
+          submissionId: selectedSubmission.id,
+          profileId: selectedSubmission.profile_id || null,
+          status: selectedSubmission.status,
+          personName: selectedSubmission.submitter_name,
+          submittedAt: selectedSubmission.created_at || (selectedSubmission as any).submitted_at,
+        } : null}
+        onClose={() => setSelectedSubmission(null)}
+        onDone={(msg) => {
           setFeedback(msg);
           void profileService.syncFromSupabase({ force: true });
           void loadLiveSubmissions();

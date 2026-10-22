@@ -1,4 +1,4 @@
-import { getSupabase } from '../lib/supabase';
+import { getSupabase, profilePhotoPublicUrl, STORAGE_BUCKETS } from '../lib/supabase';
 import { adminAuthService } from './admin-auth-service';
 import { AchievementDraft } from '../components/profile/AchievementFields';
 import { RoleDraft } from '../components/submission/RoleHistoryFields';
@@ -156,8 +156,32 @@ export const adminProfileService = {
         organizer: item.organizer.trim(),
         details: item.details.trim(),
       })),
+      p_division: input.division ?? null,
+      p_district: input.district ?? null,
+      p_upazila: input.upazila ?? null,
+      p_linkedin: input.linkedinUrl ?? null,
+      p_facebook: input.facebookUrl ?? null,
     });
     if (error) throw new Error(error.message);
+  },
+
+  /** Uploads a new photo for the profile, or removes it when photo is null. Returns the new public URL. */
+  async setPhoto(profileId: string, photo: Blob | null): Promise<string> {
+    const client = await asAdmin();
+    let path = '';
+    if (photo) {
+      // A fresh object per upload: the bucket does not allow overwriting an existing photo.
+      path = `${profileId}/${crypto.randomUUID()}.jpg`;
+      const upload = await client.storage.from(STORAGE_BUCKETS.PROFILE_PHOTOS).upload(path, photo, {
+        upsert: false,
+        contentType: 'image/jpeg',
+        cacheControl: '31536000',
+      });
+      if (upload.error) throw new Error(`The photo could not be uploaded: ${upload.error.message}`);
+    }
+    const { error } = await client.rpc('admin_set_profile_photo', { p_profile_id: profileId, p_path: path });
+    if (error) throw new Error(error.message);
+    return profilePhotoPublicUrl(path);
   },
 
   async deleteProfileSignup(profileId: string): Promise<{ ok: boolean; error?: string }> {

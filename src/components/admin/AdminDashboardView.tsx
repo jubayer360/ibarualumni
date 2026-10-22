@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { AdminStats } from './AdminStats';
 import { PendingUpdatesTable } from './PendingUpdatesTable';
 import { CompanyRequestsPanel } from './CompanyRequestsPanel';
-import { ReviewUpdatePanel } from './ReviewUpdatePanel';
+import { SubmissionReviewModal } from './SubmissionReviewModal';
 import { ProfileUpdateRecord } from '../../services/profile-update-service';
 import { adminProfileService } from '../../services/admin-profile-service';
 import { profileService } from '../../services/profile-service';
@@ -164,28 +164,11 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     };
   }, [updates.length, liveTick]);
 
-  const decide = async (id: string, action: 'approved' | 'rejected' | 'returned_for_changes', notes: string) => {
-    try {
-      const emailNote = await adminProfileService.decideSubmission(id, action, notes);
-      setNotification({
-        type: 'success',
-        message: action === 'approved'
-          ? `Submission approved and the profile is published. ${emailNote}`
-          : action === 'rejected'
-            ? 'Submission rejected.'
-            : 'Changes requested. The submission stays in review.',
-      });
-      setSelectedUpdate(null);
-      loadPending();
-    } catch (err) {
-      setNotification({ type: 'error', message: err instanceof Error ? err.message : 'Could not update this submission.' });
-    }
+  const handleReviewDone = (message: string) => {
+    setNotification({ type: 'success', message });
+    loadPending();
     window.setTimeout(() => setNotification(null), 4000);
   };
-
-  const handleApprove = (id: string, notes: string) => { void decide(id, 'approved', notes); };
-  const handleRequestChanges = (id: string, notes: string) => { void decide(id, 'returned_for_changes', notes); };
-  const handleReject = (id: string, notes: string) => { void decide(id, 'rejected', notes); };
 
   return (
     <div className="space-y-7 animate-in fade-in duration-200">
@@ -254,18 +237,17 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         onViewAll={onViewAllUpdates}
       />
 
-      {/* 3. Review Update Workflow Panel */}
-      {selectedUpdate && (
-        <div id="review-panel" className="scroll-mt-6">
-          <ReviewUpdatePanel
-            update={selectedUpdate}
-            onClose={() => setSelectedUpdate(null)}
-            onApprove={handleApprove}
-            onRequestChanges={handleRequestChanges}
-            onReject={handleReject}
-          />
-        </div>
-      )}
+      <SubmissionReviewModal
+        target={selectedUpdate ? {
+          submissionId: selectedUpdate.id,
+          profileId: selectedUpdate.person_id || null,
+          status: selectedUpdate.status,
+          personName: selectedUpdate.person_name,
+          submittedAt: selectedUpdate.submitted_at || undefined,
+        } : null}
+        onClose={() => setSelectedUpdate(null)}
+        onDone={handleReviewDone}
+      />
     </div>
   );
 };

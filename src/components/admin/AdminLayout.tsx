@@ -179,7 +179,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPublic }) => {
           <main className="flex-1">
             {activeTab === 'dashboard' && (
               <AdminDashboardView
-                onViewAllUpdates={() => handleSelectTab('activities')}
+                onViewAllUpdates={() => handleSelectTab('submissions')}
                 onNavigateToDatabase={() => handleSelectTab('database')}
                 onNavigateToCompanies={() => handleSelectTab('companies')}
                 onNavigateToRoles={() => handleSelectTab('catalog')}

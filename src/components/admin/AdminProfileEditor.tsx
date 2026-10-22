@@ -6,6 +6,9 @@ import { publicBatchName } from '../../lib/batch-label';
 import { organizationService } from '../../services/organization-service';
 import { emptyRole, RoleDraft, RoleHistoryFields } from '../submission/RoleHistoryFields';
 import { AchievementDraft, AchievementFields, emptyAchievement } from '../profile/AchievementFields';
+import { ProfilePhotoField } from '../profile/ProfilePhotoField';
+import { BangladeshGeoDropdown } from '../shared/BangladeshGeoDropdown';
+import { profilePhotoPublicUrl } from '../../lib/supabase';
 
 export const AdminProfileEditor: React.FC<{
   profileId: string;
@@ -20,6 +23,14 @@ export const AdminProfileEditor: React.FC<{
   const [graduationYear, setGraduationYear] = useState('');
   const [headline, setHeadline] = useState('');
   const [bio, setBio] = useState('');
+  const [linkedinUrl, setLinkedinUrl] = useState('');
+  const [facebookUrl, setFacebookUrl] = useState('');
+  const [division, setDivision] = useState('');
+  const [district, setDistrict] = useState('');
+  const [upazila, setUpazila] = useState('');
+  const [photoPreview, setPhotoPreview] = useState('');
+  const [newPhoto, setNewPhoto] = useState<Blob | null>(null);
+  const [removePhoto, setRemovePhoto] = useState(false);
   const [roles, setRoles] = useState<RoleDraft[]>([]);
   const [achievements, setAchievements] = useState<AchievementDraft[]>([]);
   const [error, setError] = useState('');
@@ -39,6 +50,14 @@ export const AdminProfileEditor: React.FC<{
       setGraduationYear(data.graduation_year ? String(data.graduation_year) : '');
       setHeadline(String(data.headline || ''));
       setBio(String(data.bio || ''));
+      setLinkedinUrl(String(data.linkedin_url || ''));
+      setFacebookUrl(String(data.facebook_url || ''));
+      setDivision(String(data.division || ''));
+      setDistrict(String(data.district || ''));
+      setUpazila(String(data.upazila || ''));
+      setPhotoPreview(profilePhotoPublicUrl(String(data.profile_photo_path || '')));
+      setNewPhoto(null);
+      setRemovePhoto(false);
       const employment = Array.isArray(data.employment) ? data.employment : [];
       setRoles(employment.map((role) => {
         const row = role as Record<string, unknown>;
@@ -91,9 +110,19 @@ export const AdminProfileEditor: React.FC<{
         email,
         headline,
         bio,
+        linkedinUrl,
+        facebookUrl,
+        division,
+        district,
+        upazila,
         employment: roles,
         achievements,
       });
+      if (newPhoto) {
+        await adminProfileService.setPhoto(profileId, newPhoto);
+      } else if (removePhoto) {
+        await adminProfileService.setPhoto(profileId, null);
+      }
       onSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save this profile.');
@@ -110,6 +139,27 @@ export const AdminProfileEditor: React.FC<{
         <h3 className="text-sm font-bold text-white">Edit profile</h3>
         <button type="button" onClick={onClose} className="text-xs text-slate-400 hover:text-white">Close</button>
       </div>
+      <ProfilePhotoField
+        preview={photoPreview}
+        onChange={(photo, previewUrl) => {
+          setNewPhoto(photo);
+          setPhotoPreview(previewUrl);
+          setRemovePhoto(false);
+        }}
+      />
+      {photoPreview && (
+        <button
+          type="button"
+          onClick={() => {
+            setNewPhoto(null);
+            setPhotoPreview('');
+            setRemovePhoto(true);
+          }}
+          className="-mt-2 text-[11px] text-slate-400 hover:text-rose-300"
+        >
+          Remove photo
+        </button>
+      )}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <label className="text-[11px] text-slate-400">Full name
           <input required value={fullName} onChange={(event) => setFullName(event.target.value)} className="mt-1 w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white" />
@@ -139,6 +189,25 @@ export const AdminProfileEditor: React.FC<{
         <label className="text-[11px] text-slate-400">Headline
           <input value={headline} onChange={(event) => setHeadline(event.target.value)} className="mt-1 w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white" />
         </label>
+        <label className="text-[11px] text-slate-400">LinkedIn profile
+          <input type="url" value={linkedinUrl} onChange={(event) => setLinkedinUrl(event.target.value)} placeholder="https://linkedin.com/in/username" className="mt-1 w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white" />
+        </label>
+        <label className="text-[11px] text-slate-400">Facebook profile
+          <input type="url" value={facebookUrl} onChange={(event) => setFacebookUrl(event.target.value)} placeholder="https://facebook.com/username" className="mt-1 w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white" />
+        </label>
+        <div className="sm:col-span-2">
+          <span className="block text-[11px] text-slate-400 mb-1">Home district</span>
+          <BangladeshGeoDropdown
+            initialDivision={division}
+            initialDistrict={district}
+            initialUpazila={upazila}
+            onChange={(geo) => {
+              setDivision(geo.division);
+              setDistrict(geo.district);
+              setUpazila(geo.upazila);
+            }}
+          />
+        </div>
       </div>
       <label className="block text-[11px] text-slate-400">Bio
         <textarea rows={3} value={bio} onChange={(event) => setBio(event.target.value)} className="mt-1 w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white" />
