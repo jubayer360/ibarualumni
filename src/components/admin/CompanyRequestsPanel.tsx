@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { adminProfileService, CompanyRequest } from '../../services/admin-profile-service';
-import { AlertTriangle, Building2, Briefcase, ArrowRight, X } from 'lucide-react';
+import { AlertTriangle, Building2, Briefcase, ArrowRight, Plus, X } from 'lucide-react';
 
 interface CustomRoleRequest {
   id: string;
@@ -14,7 +14,11 @@ export const CompanyRequestsPanel: React.FC<{
   onGoToCompanies?: () => void;
   onGoToRoles?: () => void;
   onOpenProfile?: (profileId: string) => void;
-}> = ({ onGoToCompanies, onGoToRoles, onOpenProfile }) => {
+  /** Opens the Add Company form with this name filled in. */
+  onAddCompany?: (companyName: string) => void;
+  /** Change this to reload the list, e.g. after a company is saved. */
+  refreshKey?: number;
+}> = ({ onGoToCompanies, onGoToRoles, onOpenProfile, onAddCompany, refreshKey }) => {
   const [companyRequests, setCompanyRequests] = useState<CompanyRequest[]>([]);
   // Custom job title requests are not tracked in the database yet.
   const roleRequests: CustomRoleRequest[] = [];
@@ -22,11 +26,35 @@ export const CompanyRequestsPanel: React.FC<{
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
 
   useEffect(() => {
-    // Load company requests
-    adminProfileService.companyRequests()
-      .then(setCompanyRequests)
-      .catch((err: Error) => setError(err.message));
-  }, []);
+    let cancelled = false;
+    const load = () => {
+      adminProfileService.companyRequests()
+        .then((rows) => {
+          if (cancelled) return;
+          setCompanyRequests(rows);
+          setError('');
+        })
+        .catch((err: Error) => { if (!cancelled) setError(err.message); });
+    };
+    load();
+    window.addEventListener('focus', load);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('focus', load);
+    };
+  }, [refreshKey]);
+
+  const dismissCompany = (req: CompanyRequest) => {
+    setDismissed((prev) => new Set([...prev, `company-${req.id}`]));
+    adminProfileService.dismissCompanyRequest(req.id).catch((err: Error) => {
+      setDismissed((prev) => {
+        const next = new Set(prev);
+        next.delete(`company-${req.id}`);
+        return next;
+      });
+      setError(`Could not dismiss "${req.company_name}": ${err.message}`);
+    });
+  };
 
   const visibleCompany = companyRequests.filter((r) => !dismissed.has(`company-${r.id}`));
   const visibleRoles = roleRequests.filter((r) => !dismissed.has(`role-${r.id}`));
@@ -52,7 +80,7 @@ export const CompanyRequestsPanel: React.FC<{
                   </span>
                 </div>
                 <p className="text-[11px] text-amber-200/70 mt-0.5">
-                  Alumni entered companies not yet in the catalog. Add them under <strong className="text-amber-100">Companies</strong> so analytics stay accurate.
+                  Alumni entered companies not yet in the catalog. Add each one and its warning clears on its own.
                 </p>
               </div>
             </div>
@@ -80,6 +108,16 @@ export const CompanyRequestsPanel: React.FC<{
                   {req.source && <span className="text-amber-300/40 truncate">· {req.source}</span>}
                 </span>
                 <div className="flex items-center gap-1.5 flex-shrink-0">
+                  {onAddCompany && (
+                    <button
+                      type="button"
+                      onClick={() => onAddCompany(req.company_name)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-amber-950 text-[11px] font-bold cursor-pointer transition-colors"
+                    >
+                      <Plus className="w-3 h-3" />
+                      Add company
+                    </button>
+                  )}
                   {req.profile_id && onOpenProfile && (
                     <button
                       type="button"
@@ -91,9 +129,10 @@ export const CompanyRequestsPanel: React.FC<{
                   )}
                   <button
                     type="button"
-                    onClick={() => setDismissed((prev) => new Set([...prev, `company-${req.id}`]))}
-                    className="text-amber-400/50 hover:text-amber-200 cursor-pointer"
+                    onClick={() => dismissCompany(req)}
+                    className="p-1 text-amber-400/50 hover:text-amber-200 cursor-pointer"
                     aria-label="Dismiss"
+                    title="Not a real company? Dismiss this request"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -177,9 +216,8 @@ export const CompanyRequestsPanel: React.FC<{
           <AlertTriangle className="w-4 h-4 text-slate-400 flex-shrink-0 mt-0.5" />
           <div className="text-[11px] text-slate-400 leading-relaxed">
             <strong className="text-slate-300">Admin action needed:</strong>{' '}
-            1. Go to <strong className="text-amber-300">Companies</strong> or <strong className="text-violet-300">Sectors &amp; Roles</strong> to add the missing data.{' '}
-            2. Open the alumni profile to update their record.{' '}
-            3. Approve the profile to make it live.
+            Tap <strong className="text-amber-300">Add company</strong>, pick its industry and save. The member&apos;s role links to the new
+            company and the warning clears. Use <strong className="text-slate-300">×</strong> for a name that should not become a company.
           </div>
         </div>
       )}

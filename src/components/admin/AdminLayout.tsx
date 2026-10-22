@@ -25,6 +25,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPublic }) => {
     adminAuthService.isAuthenticated()
   );
   const [activeTab, setActiveTab] = useState<AdminTab>('dashboard');
+  const [companyToAdd, setCompanyToAdd] = useState('');
   const [isCompact, setIsCompact] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth <= SIDEBAR_COMPACT_MAX_PX : false
   );
@@ -181,12 +182,20 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPublic }) => {
               <AdminDashboardView
                 onViewAllUpdates={() => handleSelectTab('submissions')}
                 onNavigateToDatabase={() => handleSelectTab('database')}
-                onNavigateToCompanies={() => handleSelectTab('companies')}
+                onNavigateToCompanies={(companyName) => {
+                  setCompanyToAdd(companyName || '');
+                  handleSelectTab('companies');
+                }}
                 onNavigateToRoles={() => handleSelectTab('catalog')}
               />
             )}
             {activeTab === 'people' && <AdminPeopleView />}
-            {activeTab === 'companies' && <AdminCompaniesView />}
+            {activeTab === 'companies' && (
+              <AdminCompaniesView
+                initialAddName={companyToAdd}
+                onInitialAddHandled={() => setCompanyToAdd('')}
+              />
+            )}
             {activeTab === 'catalog' && <AdminCatalogView />}
             {activeTab === 'batches' && <AdminBatchesView />}
             {activeTab === 'submissions' && <SubmissionsQueue />}

@@ -15,7 +15,7 @@ import { useLiveRecords } from '../../hooks/useLiveRecords';
 interface AdminDashboardViewProps {
   onViewAllUpdates?: () => void;
   onNavigateToDatabase?: () => void;
-  onNavigateToCompanies?: () => void;
+  onNavigateToCompanies?: (companyName?: string) => void;
   onNavigateToRoles?: () => void;
 }
 
@@ -223,7 +223,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       />
 
       <CompanyRequestsPanel
-        onGoToCompanies={onNavigateToCompanies}
+        onGoToCompanies={onNavigateToCompanies ? () => onNavigateToCompanies() : undefined}
+        onAddCompany={onNavigateToCompanies}
         onGoToRoles={onNavigateToRoles}
       />
 

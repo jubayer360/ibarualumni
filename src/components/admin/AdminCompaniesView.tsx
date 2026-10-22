@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { CompanyRequestsPanel } from './CompanyRequestsPanel';
 import { 
   Search, 
   Building2, 
@@ -21,7 +22,11 @@ import { profileService } from '../../services/profile-service';
 import { Organization} from '../../types/database.types';
 import { CompanyLogo } from '../shared/CompanyLogo';
 
-export const AdminCompaniesView: React.FC = () => {
+export const AdminCompaniesView: React.FC<{
+  /** When set, the Add Company form opens with this name filled in. */
+  initialAddName?: string;
+  onInitialAddHandled?: () => void;
+}> = ({ initialAddName, onInitialAddHandled }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedIndustry, setSelectedIndustry] = useState<string>('all');
   const [, setTick] = useState(0);
@@ -54,6 +59,7 @@ export const AdminCompaniesView: React.FC = () => {
 
   // Auto-slug generation flag
   const [isSlugManuallyEdited, setIsSlugManuallyEdited] = useState(false);
+  const [requestsTick, setRequestsTick] = useState(0);
 
   // Hidden file inputs
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -105,6 +111,18 @@ export const AdminCompaniesView: React.FC = () => {
     setQuickLogoInput(org.logo_url || '');
     setQuickLogoError('');
   };
+
+  const handleAddRequestedCompany = (name: string) => {
+    handleOpenAddModal();
+    setFormName(name);
+    setFormSlug(name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''));
+  };
+
+  useEffect(() => {
+    if (!initialAddName) return;
+    handleAddRequestedCompany(initialAddName);
+    onInitialAddHandled?.();
+  }, [initialAddName]);
 
   const handleNameChange = (val: string) => {
     setFormName(val);
@@ -214,6 +232,7 @@ export const AdminCompaniesView: React.FC = () => {
       await organizationService.whenSettled(savedId);
       setEditingOrg(null);
       setIsAddModalOpen(false);
+      setRequestsTick((tick) => tick + 1);
     } catch (err: any) {
       if (createdNew && savedId) organizationService.discardLocal(savedId);
       setFormError(err?.message || 'Could not upload the company to Supabase.');
@@ -319,6 +338,10 @@ export const AdminCompaniesView: React.FC = () => {
             <span>Add Company</span>
           </button>
         </div>
+      </div>
+
+      <div className="mb-6 empty:hidden">
+        <CompanyRequestsPanel onAddCompany={handleAddRequestedCompany} refreshKey={requestsTick} />
       </div>
 
       {/* Organizations Table */}

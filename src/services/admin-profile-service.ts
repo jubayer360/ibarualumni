@@ -119,6 +119,13 @@ export const adminProfileService = {
     return Array.isArray(data) ? data as CompanyRequest[] : [];
   },
 
+  /** Clears a company request for good, for names that should not become a company. */
+  async dismissCompanyRequest(requestId: string): Promise<void> {
+    const client = await asAdmin();
+    const { error } = await client.rpc('admin_dismiss_company_request', { p_request_id: requestId });
+    if (error) throw new Error(error.message);
+  },
+
   async load(profileId: string): Promise<Record<string, unknown>> {
     const client = await asAdmin();
     const { data, error } = await client.rpc('admin_profile_payload', { p_profile_id: profileId });
