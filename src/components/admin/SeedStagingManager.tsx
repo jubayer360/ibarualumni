@@ -1,22 +1,21 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { StudentIdImportReport } from '../../services/staging-service';
+import { StudentIdImportReport, buildStudentIdImportReport } from '../../services/staging-service';
 import { auditService } from '../../services/audit-service';
 import { supabaseDataService } from '../../services/supabase-data-service';
 import { parseStudentIdList } from '../../lib/student-id';
 import { Batch } from '../../types/database.types';
 import { RosterStudentEditor } from './RosterStudentEditor';
+import { ImportReportDialog } from './ImportReportDialog';
 import { useConfirm } from '../shared/ConfirmDialog';
 import { profileService } from '../../services/profile-service';
 import {
-  AlertCircle,
   Upload,
   RotateCcw,
   Search,
   FileSpreadsheet,
-  XCircle,
   Pencil,
   Trash2,
-  CheckCircle2
+  ClipboardList
 } from 'lucide-react';
 
 type RegistryRow = {
@@ -41,6 +40,8 @@ export const SeedStagingManager: React.FC = () => {
   const [batches, setBatches] = useState<Batch[]>([]);
   const [importBatchId, setImportBatchId] = useState('');
   const [importReport, setImportReport] = useState<StudentIdImportReport | null>(null);
+  const [showImportReport, setShowImportReport] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   // Live roster (All Raw Records)
   const [registryRows, setRegistryRows] = useState<RegistryRow[]>([]);
@@ -130,7 +131,7 @@ export const SeedStagingManager: React.FC = () => {
   // Handle Import Submission
   const handleRunImport = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!importInput.trim()) return;
+    if (!importInput.trim() || importing) return;
 
     const parsed = parseStudentIdList(importInput);
     const batch = batches.find((item) => item.id === importBatchId);
@@ -139,67 +140,34 @@ export const SeedStagingManager: React.FC = () => {
       return;
     }
     const code = batch.code;
+    setFeedback(null);
     if (parsed.ids.length === 0) {
-      setImportReport({
-        totalRowsParsed: parsed.errors.length,
-        validRowsAdded: 0,
-        namesTaken: 0,
-        errorCount: parsed.errors.length,
-        duplicateCount: 0,
-        errors: parsed.errors,
-        duplicates: [],
-      });
-      setFeedback('No student IDs were added.');
+      setImportReport(buildStudentIdImportReport(parsed, { ok: false, valid: 0 }, { batchName: batch.name }));
+      setShowImportReport(true);
       return;
     }
 
-    const result = await supabaseDataService.importStudentCsv(
-      `student-ids-${code}.csv`,
-      batch.id,
-      parsed.rows.map((row) => ({
-        student_id: row.student_id,
-        official_name: row.official_name || undefined,
-        name: row.official_name || undefined,
-      })),
-    );
-    const serverErrors = Array.isArray(result.errors)
-      ? result.errors.flatMap((item) => {
-          if (!item || typeof item !== 'object') return [];
-          const row = item as { row?: number; error?: string; student_id?: string };
-          return [{
-            row: Number(row.row || 0),
-            rawText: String(row.student_id || ''),
-            error: String(row.error || 'Could not add this student ID.'),
-          }];
-        })
-      : [];
-    const duplicates = Array.isArray(result.duplicates)
-      ? result.duplicates.flatMap((item) => {
-          if (!item || typeof item !== 'object') return [];
-          const row = item as { student_id?: string; type?: StudentIdImportReport['duplicates'][number]['type']; message?: string };
-          const studentId = String(row.student_id || '');
-          const message = row.message || ((row.type as string) === 'duplicate_both_exist'
-            ? `Student ID ${studentId} and name already exist in registry. Flagged as duplicate and rejected.`
-            : `Student ID ${studentId} is already on the roster.`);
-          return [{
-            studentId,
-            type: row.type || 'exact_duplicate',
-            message,
-          }];
-        })
-      : [];
+    // Snapshot of the roster before the import, to say where a rejected ID already sits.
+    const roster = new Map(registryRows.map((row) => [row.student_id, row]));
+    setImporting(true);
+    let result: Awaited<ReturnType<typeof supabaseDataService.importStudentCsv>>;
+    try {
+      result = await supabaseDataService.importStudentCsv(
+        `student-ids-${code}.csv`,
+        batch.id,
+        parsed.rows.map((row) => ({
+          student_id: row.student_id,
+          official_name: row.official_name || undefined,
+          name: row.official_name || undefined,
+        })),
+      );
+    } finally {
+      setImporting(false);
+    }
 
-    const namesTaken = Number(result.names_taken || 0);
-
-    setImportReport({
-      totalRowsParsed: parsed.ids.length + parsed.errors.length,
-      validRowsAdded: result.inserted ?? 0,
-      namesTaken,
-      errorCount: parsed.errors.length + serverErrors.length,
-      duplicateCount: duplicates.length,
-      errors: [...parsed.errors, ...serverErrors],
-      duplicates,
-    });
+    const report = buildStudentIdImportReport(parsed, result, { batchName: batch.name, roster });
+    setImportReport(report);
+    setShowImportReport(true);
     auditService.logAction(
       'STUDENT_IDS_IMPORTED',
       'student_id_registry',
@@ -208,27 +176,12 @@ export const SeedStagingManager: React.FC = () => {
         batchCode: code,
         requested: parsed.ids.length,
         inserted: result.inserted ?? 0,
-        namesTaken,
+        namesTaken: report.namesTaken ?? 0,
       },
       undefined,
       'Super Admin'
     );
-    if (result.ok) {
-      const parts: string[] = [];
-      if ((result.inserted ?? 0) > 0) {
-        parts.push(`${result.inserted} student ID${(result.inserted ?? 0) === 1 ? '' : 's'} added to ${batch.name}`);
-      }
-      if (namesTaken > 0) {
-        parts.push(`Name taken only for ${namesTaken} existing student ID${namesTaken === 1 ? '' : 's'}`);
-      }
-      if (duplicates.length > 0) {
-        parts.push(`${duplicates.length} duplicate${duplicates.length === 1 ? '' : 's'} rejected`);
-      }
-      setFeedback(parts.join('. ') || 'Import processed.');
-      void loadRegistry();
-    } else {
-      setFeedback(result.error || 'Could not add those student IDs.');
-    }
+    if (result.ok) void loadRegistry();
   };
 
   return (
@@ -361,6 +314,16 @@ export const SeedStagingManager: React.FC = () => {
             </div>
 
             <div className="flex items-center justify-end gap-3">
+              {importReport && (
+                <button
+                  type="button"
+                  onClick={() => setShowImportReport(true)}
+                  className="mr-auto inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-blue-300 hover:text-white cursor-pointer"
+                >
+                  <ClipboardList className="w-3.5 h-3.5" />
+                  View last import report
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setImportInput('')}
@@ -370,92 +333,14 @@ export const SeedStagingManager: React.FC = () => {
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition-all shadow-md shadow-blue-600/30 cursor-pointer flex items-center gap-2"
+                disabled={importing}
+                className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition-all shadow-md shadow-blue-600/30 cursor-pointer flex items-center gap-2 disabled:opacity-60 disabled:cursor-wait"
               >
                 <Upload className="w-3.5 h-3.5" />
-                <span>Add student IDs</span>
+                <span>{importing ? 'Adding...' : 'Add student IDs'}</span>
               </button>
             </div>
           </form>
-
-          {/* Import Inspection Report */}
-          {importReport && (
-            <div className="pt-6 border-t border-slate-800 space-y-4">
-              <h4 className="text-sm font-bold text-white">Import Inspection Report</h4>
-
-              {/* Confirmation bar for name-taking */}
-              {importReport.namesTaken !== undefined && importReport.namesTaken > 0 && (
-                <div className="p-3.5 rounded-xl bg-cyan-950/40 border border-cyan-500/40 text-cyan-200 text-xs flex items-center gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-cyan-400 shrink-0" />
-                  <span>
-                    <strong>Confirmation:</strong> Name was taken only for {importReport.namesTaken} existing student ID{importReport.namesTaken === 1 ? '' : 's'}.
-                  </span>
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
-                <div className="p-3 rounded-xl bg-[#070D1F] border border-slate-800">
-                  <span className="text-[10px] text-slate-400 block">Total Parsed</span>
-                  <span className="text-xl font-bold text-white">{importReport.totalRowsParsed}</span>
-                </div>
-                <div className="p-3 rounded-xl bg-emerald-950/20 border border-emerald-500/30">
-                  <span className="text-[10px] text-emerald-400 block">New Rows Added</span>
-                  <span className="text-xl font-bold text-emerald-400">{importReport.validRowsAdded}</span>
-                </div>
-                <div className="p-3 rounded-xl bg-cyan-950/20 border border-cyan-500/30">
-                  <span className="text-[10px] text-cyan-400 block">Name Taken Only</span>
-                  <span className="text-xl font-bold text-cyan-400">{importReport.namesTaken ?? 0}</span>
-                </div>
-                <div className="p-3 rounded-xl bg-amber-950/20 border border-amber-500/30">
-                  <span className="text-[10px] text-amber-400 block">Duplicate Flags</span>
-                  <span className="text-xl font-bold text-amber-400">{importReport.duplicateCount}</span>
-                </div>
-                <div className="p-3 rounded-xl bg-rose-950/20 border border-rose-500/30">
-                  <span className="text-[10px] text-rose-400 block">Syntax / Format Errors</span>
-                  <span className="text-xl font-bold text-rose-400">{importReport.errorCount}</span>
-                </div>
-              </div>
-
-              {/* Error Details */}
-              {importReport.errors.length > 0 && (
-                <div className="p-4 rounded-xl bg-rose-950/30 border border-rose-500/40 space-y-2">
-                  <div className="flex items-center gap-2 text-rose-300 font-semibold text-xs">
-                    <XCircle className="w-4 h-4 text-rose-400 flex-shrink-0" />
-                    <span>Inspection Rejected {importReport.errors.length} Rows With Errors:</span>
-                  </div>
-                  <div className="space-y-1.5 pl-6 text-xs text-rose-200">
-                    {importReport.errors.map((err, idx) => (
-                      <div key={idx} className="text-[11px]">
-                        Line {err.row}: <span className="font-bold text-rose-300">{err.error}</span>
-                        <div className="text-slate-400 text-[10px] truncate max-w-xl">Raw: "{err.rawText}"</div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Duplicates Details */}
-              {importReport.duplicates.length > 0 && (
-                <div className="p-4 rounded-xl bg-amber-950/30 border border-amber-500/40 space-y-2">
-                  <div className="flex items-center gap-2 text-amber-300 font-semibold text-xs">
-                    <AlertCircle className="w-4 h-4 text-amber-400 flex-shrink-0" />
-                    <span>{importReport.duplicates.length} student ID{importReport.duplicates.length === 1 ? '' : 's'} already on the roster:</span>
-                  </div>
-                  <div className="space-y-1.5 pl-6 text-xs text-amber-200">
-                    {importReport.duplicates.map((dup, idx) => (
-                      <div key={idx} className="text-[11px] flex items-center gap-2">
-                        <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] uppercase font-bold">
-                          {dup.type}
-                        </span>
-                        <span>ID {dup.studentId}:</span>
-                        <span className="text-slate-300">{dup.message}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
         </div>
       )}
 
@@ -578,6 +463,9 @@ export const SeedStagingManager: React.FC = () => {
             />
           )}
         </div>
+      )}
+      {showImportReport && importReport && (
+        <ImportReportDialog report={importReport} onClose={() => setShowImportReport(false)} />
       )}
       {confirmDialog}
     </div>

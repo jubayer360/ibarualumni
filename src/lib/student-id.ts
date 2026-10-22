@@ -5,6 +5,8 @@ export interface StudentIdParseError {
 }
 
 export interface ParsedStudentRow {
+  /** 1-based line in the pasted text or file. */
+  line: number;
   student_id: string;
   official_name?: string | null;
 }
@@ -65,6 +67,7 @@ export function parseStudentIdList(text: string): {
     seen.add(token);
     ids.push(token);
     rows.push({
+      line: index + 1,
       student_id: token,
       official_name: officialName,
     });

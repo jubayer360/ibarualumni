@@ -4,8 +4,10 @@ import { supabaseDataService } from '../../services/supabase-data-service';
 import { adminAuthService } from '../../services/admin-auth-service';
 import { CANONICAL_BBA_PROGRAM_ID } from '../../lib/uuid';
 import { parseStudentIdList } from '../../lib/student-id';
+import { ExistingRosterEntry, StudentIdImportReport, buildStudentIdImportReport } from '../../services/staging-service';
 import { Batch } from '../../types/database.types';
 import { useConfirm } from '../shared/ConfirmDialog';
+import { ImportReportDialog } from './ImportReportDialog';
 
 interface RosterStudent {
   id: string;
@@ -46,6 +48,7 @@ export const AdminBatchesView: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [confirm, confirmDialog] = useConfirm();
   const [saving, setSaving] = useState(false);
+  const [importReport, setImportReport] = useState<StudentIdImportReport | null>(null);
 
   const loadBatches = async () => {
     const next = await supabaseDataService.fetchBatches({ includeInactive: true });
@@ -177,14 +180,32 @@ export const AdminBatchesView: React.FC = () => {
     setSaving(true);
     try {
       const parsed = parseStudentIdList(await file.text());
+      const batchName = batches.find((batch) => batch.id === batchId)?.name;
       if (parsed.ids.length === 0) {
-        setError(parsed.errors[0]?.error || 'That file has no student IDs. Put one ID on each line.');
+        if (parsed.errors.length === 0) {
+          setError('That file has no student IDs. Put one ID on each line.');
+          return;
+        }
+        setImportReport(buildStudentIdImportReport(parsed, { ok: false, valid: 0 }, { batchName }));
         return;
       }
-      if (parsed.errors.length > 0) {
-        setError(`${parsed.errors.length} line${parsed.errors.length === 1 ? '' : 's'} skipped. Each line needs one student ID.`);
+      const result = await supabaseDataService.importStudentCsv(
+        file.name,
+        batchId,
+        parsed.ids.map((studentId) => ({ student_id: studentId })),
+      );
+      // Rejected IDs were already on the roster before this upload, so the
+      // current roster still shows which batch each one belongs to.
+      let roster: Map<string, ExistingRosterEntry> | undefined;
+      if (Array.isArray(result.duplicates) && result.duplicates.length > 0) {
+        const all = await supabaseDataService.fetchAllRegistryStudents();
+        if (all.ok) roster = new Map(all.students.map((row) => [row.student_id, row]));
       }
-      await addStudentIds(batchId, file.name, parsed.ids);
+      setImportReport(buildStudentIdImportReport(parsed, result, { batchName, roster }));
+      if (result.ok) {
+        setOpenBatchId(batchId);
+        await loadStudents(batchId);
+      }
     } finally {
       setSaving(false);
     }
@@ -348,6 +369,7 @@ export const AdminBatchesView: React.FC = () => {
           );
         })}
       </div>
+      {importReport && <ImportReportDialog report={importReport} onClose={() => setImportReport(null)} />}
       {confirmDialog}
     </div>
   );
