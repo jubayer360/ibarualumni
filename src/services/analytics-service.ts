@@ -6,7 +6,7 @@ export interface AnalyticsKPIs {
   totalAlumni: number;
   totalOrganizations: number;
   totalIndustries: number;
-  totalCountries: number;
+  totalRoles: number;
 }
 
 export interface OrgSegmentData {
@@ -85,27 +85,15 @@ class AnalyticsService {
     };
   }
 
-  // 1. KPI Summary Metrics matching dynamic database counts
+  // 1. KPI Summary Metrics: the homepage counts (everyone listed, not only signed-up profiles),
+  // plus the number of roles in the Top Job Roles list.
   public getKPIs(): AnalyticsKPIs {
-    const profiles = profileService.getAllProfiles();
-    const orgs = organizationService.getAllOrganizations();
-    const industries = organizationService.getAllIndustries();
-    const countries = new Set(profiles.map(p => p.location_country || 'Bangladesh').filter(Boolean));
-
-    const customCompanySet = new Set<string>();
-    orgs.forEach(o => customCompanySet.add(o.name.toLowerCase()));
-    profiles.forEach(p => {
-      const full = profileService.getFullRecordById(p.id);
-      const emp = full?.employment?.find(e => e.is_current) || full?.employment?.[0];
-      const orgName = emp?.custom_company_name || p.current_organization_name;
-      if (orgName && orgName.trim()) customCompanySet.add(orgName.trim().toLowerCase());
-    });
-
+    const summary = this.getNetworkSummaryMetrics();
     return {
-      totalAlumni: profiles.length,
-      totalOrganizations: Math.max(orgs.length, customCompanySet.size),
-      totalIndustries: industries.length,
-      totalCountries: Math.max(1, countries.size)
+      totalAlumni: summary.totalAlumni,
+      totalOrganizations: summary.totalOrganizations,
+      totalIndustries: summary.totalIndustries,
+      totalRoles: this.getCareerRoleBubbles().length
     };
   }
 

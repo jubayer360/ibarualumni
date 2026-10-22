@@ -1,5 +1,5 @@
 import React from 'react';
-import { User, Building2, Briefcase, MapPin } from 'lucide-react';
+import { User, Building2, Briefcase, IdCard } from 'lucide-react';
 import { AnalyticsKPIs } from '../../services/analytics-service';
 
 interface AnalyticsKPISummaryProps {
@@ -54,17 +54,17 @@ export const AnalyticsKPISummary: React.FC<AnalyticsKPISummaryProps> = ({ kpis }
         </div>
       </div>
 
-      {/* 4. Countries */}
+      {/* 4. Roles */}
       <div className="bg-[#070D1F]/90 border border-blue-500/20 rounded-2xl p-4 sm:p-5 flex items-center gap-4 backdrop-blur-md shadow-[0_8px_32px_-10px_rgba(0,0,0,0.6)]">
         <div className="w-12 h-12 rounded-full bg-teal-600/20 border border-teal-500/30 flex items-center justify-center text-teal-400 flex-shrink-0 shadow-inner">
-          <MapPin className="w-6 h-6 stroke-[2]" />
+          <IdCard className="w-6 h-6 stroke-[2]" />
         </div>
         <div>
           <div className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight font-mono">
-            {kpis.totalCountries}
+            {kpis.totalRoles}
           </div>
           <div className="text-xs text-slate-400 font-medium">
-            Countries
+            Roles
           </div>
         </div>
       </div>

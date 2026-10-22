@@ -20,7 +20,10 @@ export interface BatchAnalytics {
   batchId: string;
   batchName: string;
   batchCode: string;
+  /** Approved profiles (signed up). Organizations and locations come from these. */
   totalAlumni: number;
+  /** Everyone the batch lists: signed up plus roster names added by admins. */
+  totalListed: number;
   totalOrganizations: number;
   totalCountries: number;
   description: string;
@@ -35,6 +38,7 @@ class BatchAnalyticsService {
 
     const records = profileService.getFullRecordsByBatch(batch.id);
     const totalAlumni = records.length;
+    const totalListed = profileService.getDirectoryProfilesByBatch(batch.id).length;
 
     // Derive organizations from active/current or primary employment
     const orgMap = new Map<string, { count: number; name: string; slug: string; orgId?: string }>();
@@ -109,11 +113,6 @@ class BatchAnalyticsService {
       }
     }
 
-    // For BBA 04 or any batch with international alumni footprint, ensure country count is comprehensive
-    if (batch.code === 'BB4' && uniqueCountriesSet.size < 6) {
-      uniqueCountriesSet.add('Germany'); // career assignment
-    }
-
     const totalCountries = Math.max(uniqueCountriesSet.size, countryMap.size);
 
     const sortedCountries = Array.from(countryMap.entries()).sort((a, b) => b[1] - a[1]);
@@ -136,13 +135,14 @@ class BatchAnalyticsService {
       });
     }
 
-    const description = `A cohort of ${totalAlumni} alumni making an impact across organizations and around the world.`;
+    const description = `A cohort of ${totalListed} ${totalListed === 1 ? 'person' : 'people'} listed in the IBA alumni directory.`;
 
     return {
       batchId: batch.id,
       batchName: batch.name,
       batchCode: batch.code,
       totalAlumni,
+      totalListed,
       totalOrganizations,
       totalCountries,
       description,

@@ -23,10 +23,9 @@ export const BatchDirectoryView: React.FC<BatchDirectoryViewProps> = ({
 }) => {
   useLiveRecords();
   const batches = batchService.getAllBatches();
-  const peopleCount = batches.reduce(
-    (total, batch) => total + profileService.getFullRecordsByBatch(batch.id).length,
-    0
-  );
+  // Same count as the homepage: signed-up profiles plus roster names added by admins.
+  const peopleCount = profileService.getDirectoryProfiles().length;
+  const signedUpCount = profileService.getAllProfiles().length;
   // Group cohorts by academic program (BBA, MBA, …) so new programs show up without code changes.
   const programGroups = batches.reduce<Array<{ label: string; batches: Batch[] }>>((groups, batch) => {
     const label = batchProgramLabel(batch);
@@ -82,6 +81,9 @@ export const BatchDirectoryView: React.FC<BatchDirectoryViewProps> = ({
             <div>
               <div className="text-2xl sm:text-3xl font-extrabold text-white font-mono">{peopleCount}</div>
               <div className="text-xs text-slate-400">People listed</div>
+              <div className="text-[11px] text-slate-500 mt-0.5">
+                {signedUpCount} signed up · {peopleCount - signedUpCount} not signed up yet
+              </div>
             </div>
           </div>
         </div>
@@ -98,7 +100,9 @@ export const BatchDirectoryView: React.FC<BatchDirectoryViewProps> = ({
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
           {group.batches.map((batch) => {
-            const count = profileService.getFullRecordsByBatch(batch.id).length;
+            const listed = profileService.getDirectoryProfilesByBatch(batch.id);
+            const count = listed.length;
+            const signedUp = listed.filter((profile) => profile.is_verified !== false).length;
             const yearLabel = batch.graduation_year
               ? `Class of ${batch.graduation_year}`
               : batch.admission_year
@@ -120,7 +124,10 @@ export const BatchDirectoryView: React.FC<BatchDirectoryViewProps> = ({
                 <div className="flex items-center gap-2 text-slate-300">
                   <Users className="w-3.5 h-3.5 text-blue-300" />
                   <span className="text-sm font-mono">{count}</span>
-                  <span className="text-[11px] text-slate-400">people</span>
+                  <span className="text-[11px] text-slate-400">{count === 1 ? 'person' : 'people'}</span>
+                  {signedUp > 0 && (
+                    <span className="text-[11px] text-slate-500">· {signedUp} signed up</span>
+                  )}
                 </div>
                 {batch.description && (
                   <p className="text-[11px] text-slate-400 mt-3 line-clamp-2">{batch.description}</p>

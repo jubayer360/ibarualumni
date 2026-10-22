@@ -1,15 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { useLiveRecords } from '../../hooks/useLiveRecords';
-import { ArrowLeft, Users, Search, ExternalLink, MapPin, Briefcase } from 'lucide-react';
+import { ArrowLeft, Users, Search } from 'lucide-react';
 import { batchAnalyticsService } from '../../services/batch-analytics-service';
 import { profileService } from '../../services/profile-service';
 import { BatchHeader } from './BatchHeader';
 import { BatchStats } from './BatchStats';
 import { OrganizationDistribution } from './OrganizationDistribution';
 import { LocationDistribution } from './LocationDistribution';
-
-import { useFullDirectory } from '../../lib/directory-access';
-import { VerifiedBadge } from '../shared/VerifiedBadge';
+import { DirectoryPersonCard } from '../shared/DirectoryPersonCard';
 
 interface BatchProfilePageProps {
   batchCode: string;
@@ -24,14 +22,12 @@ export const BatchProfilePage: React.FC<BatchProfilePageProps> = ({
   onSelectCompany,
   onSelectProfile
 }) => {
-  const fullDirectory = useFullDirectory();
   const liveTick = useLiveRecords();
   const analytics = useMemo(
     () => batchAnalyticsService.getBatchAnalytics(batchCode),
     [batchCode, liveTick]
   );
   const [alumniSearch, setAlumniSearch] = useState('');
-  const [showAllMembers, setShowAllMembers] = useState(false);
 
   if (!analytics) {
     return (
@@ -52,22 +48,19 @@ export const BatchProfilePage: React.FC<BatchProfilePageProps> = ({
     );
   }
 
-  // Fetch all alumni records belonging to this batch
-  const members = profileService.getFullRecordsByBatch(analytics.batchId);
-  
-  const filteredMembers = members.filter(m => {
-    if (!alumniSearch) return true;
-    const q = alumniSearch.toLowerCase();
-    return (
-      m.profile.display_name.toLowerCase().includes(q) ||
-      m.profile.current_job_title?.toLowerCase().includes(q) ||
-      m.profile.current_organization_name?.toLowerCase().includes(q) ||
-      m.profile.location_city?.toLowerCase().includes(q) ||
-      m.profile.location_country?.toLowerCase().includes(q)
-    );
-  });
+  // Everyone listed in this batch, like the directory: signed-up profiles, then names not signed up yet.
+  const people = profileService.getDirectoryProfilesByBatch(analytics.batchId);
+  const signedUp = people.filter((p) => p.is_verified !== false).length;
 
-  const displayedMembers = showAllMembers ? filteredMembers : filteredMembers.slice(0, 6);
+  // Profiles match on name, role, company and place; names not signed up yet match on name only.
+  const query = alumniSearch.trim().toLowerCase();
+  const filteredPeople = people.filter((p) => {
+    if (!query) return true;
+    const fields = p.is_verified === false
+      ? [p.official_name, p.display_name]
+      : [p.official_name, p.display_name, p.current_job_title, p.current_organization_name, p.location_city, p.location_country];
+    return fields.some((field) => field?.toLowerCase().includes(query));
+  });
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 animate-in fade-in duration-200">
@@ -80,37 +73,44 @@ export const BatchProfilePage: React.FC<BatchProfilePageProps> = ({
 
       {/* 2. Batch Summary Stat Cards */}
       <BatchStats
-        totalAlumni={analytics.totalAlumni}
+        totalListed={analytics.totalListed}
+        signedUp={signedUp}
         totalOrganizations={analytics.totalOrganizations}
         totalCountries={analytics.totalCountries}
       />
 
-      {/* 3. Section 1 — Where the batch works */}
-      <OrganizationDistribution
-        batchName={analytics.batchName}
-        organizations={analytics.topOrganizations}
-        onSelectCompany={onSelectCompany}
-      />
+      {/* 3. Section 1 — Where the batch works (signed-up profiles only) */}
+      {analytics.topOrganizations.length > 0 && (
+        <OrganizationDistribution
+          batchName={analytics.batchName}
+          organizations={analytics.topOrganizations}
+          onSelectCompany={onSelectCompany}
+        />
+      )}
 
       {/* 4. Section 2 — Locations */}
-      <LocationDistribution
-        batchName={analytics.batchName}
-        locations={analytics.locations}
-      />
+      {analytics.locations.length > 0 && (
+        <div className="mb-6 sm:mb-8">
+          <LocationDistribution
+            batchName={analytics.batchName}
+            locations={analytics.locations}
+          />
+        </div>
+      )}
 
-      {/* 5. Section 3 — Cohort Alumni Members Directory */}
-      {members.length > 0 && onSelectProfile && (
-        <div className="bg-[#070D1F]/90 border border-blue-500/20 rounded-2xl p-6 sm:p-8 backdrop-blur-md shadow-[0_8px_32px_-10px_rgba(0,0,0,0.6)]">
+      {/* 5. Section 3 — Everyone listed in the batch */}
+      {people.length > 0 && onSelectProfile && (
+        <div className="bg-[#070D1F]/90 border border-blue-500/20 rounded-2xl p-4 sm:p-8 backdrop-blur-md shadow-[0_8px_32px_-10px_rgba(0,0,0,0.6)]">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
             <div>
               <div className="flex items-center gap-2">
                 <Users className="w-5 h-5 text-blue-400" />
                 <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-                  {analytics.batchName} Alumni Members
+                  {analytics.batchName} people
                 </h2>
               </div>
               <p className="text-xs sm:text-sm text-slate-400 mt-1">
-                Browse verified alumni from this graduating cohort ({members.length} total)
+                {people.length} listed · {signedUp} signed up · {people.length - signedUp} not signed up yet
               </p>
             </div>
 
@@ -121,78 +121,25 @@ export const BatchProfilePage: React.FC<BatchProfilePageProps> = ({
                 type="text"
                 value={alumniSearch}
                 onChange={(e) => setAlumniSearch(e.target.value)}
-                placeholder="Filter cohort members..."
+                placeholder="Filter people in this batch..."
                 className="w-full bg-[#050B18] border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-colors"
               />
             </div>
           </div>
 
-          {filteredMembers.length === 0 ? (
+          {filteredPeople.length === 0 ? (
             <div className="text-center py-8 text-slate-400 text-xs">
-              No alumni found matching "{alumniSearch}"
+              No one found matching "{alumniSearch}"
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              {displayedMembers.map((record) => (
-                <div
-                  key={record.profile.id}
-                  onClick={() => onSelectProfile(record.profile.slug)}
-                  className="w-full min-w-0 bg-[#091124]/70 border border-slate-800/80 hover:border-blue-500/40 rounded-xl p-3.5 flex items-center justify-between gap-3 group cursor-pointer transition-all hover:bg-[#0B152E]"
-                >
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    {record.profile.avatar_url ? (
-                    <img
-                      src={record.profile.avatar_url}
-                      alt=""
-                      className="w-10 h-10 rounded-full object-cover border border-slate-700/80 flex-shrink-0"
-                      loading="lazy"
-                      decoding="async"
-                    />
-                    ) : (
-                    <div className="w-10 h-10 rounded-full bg-blue-700 text-white text-xs font-semibold flex items-center justify-center flex-shrink-0">
-                      {record.profile.display_name.charAt(0)}
-                    </div>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs font-semibold leading-snug text-white group-hover:text-blue-300 transition-colors break-words">
-                        {record.profile.display_name}
-                        <VerifiedBadge className="ml-1 w-3.5 h-3.5 align-[-2px]" />
-                      </div>
-                      <div className="text-[11px] text-slate-400 flex items-start gap-1.5 mt-0.5">
-                        <Briefcase className="w-3 h-3 mt-0.5 text-slate-500 flex-shrink-0" />
-                        <span className="min-w-0 break-words">
-                          {fullDirectory
-                            ? `${record.profile.current_job_title || 'Alumnus'} • ${record.profile.current_organization_name || 'Enterprise'}`
-                            : (record.profile.current_organization_name || 'Company not listed')}
-                        </span>
-                      </div>
-                      {fullDirectory && record.profile.location_city && (
-                        <div className="text-[10px] text-slate-500 truncate flex items-center gap-1 mt-0.5">
-                          <MapPin className="w-2.5 h-2.5 text-slate-500 flex-shrink-0" />
-                          <span>{record.profile.location_city}, {record.profile.location_country || 'Bangladesh'}</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="text-slate-500 group-hover:text-blue-400 group-hover:translate-x-0.5 transition-all flex-shrink-0">
-                    <ExternalLink className="w-4 h-4" />
-                  </div>
-                </div>
+            <div className="space-y-3.5 sm:space-y-4 w-full min-w-0">
+              {filteredPeople.map((profile) => (
+                <DirectoryPersonCard
+                  key={profile.id}
+                  profile={profile}
+                  onClick={() => onSelectProfile(profile.slug)}
+                />
               ))}
-            </div>
-          )}
-
-          {filteredMembers.length > 6 && (
-            <div className="text-center mt-5 pt-3 border-t border-slate-800/60">
-              <button
-                onClick={() => setShowAllMembers(!showAllMembers)}
-                className="text-xs font-semibold text-blue-400 hover:text-blue-300 transition-colors cursor-pointer"
-              >
-                {showAllMembers
-                  ? `Show Fewer (${displayedMembers.length} displayed)`
-                  : `View All ${filteredMembers.length} Alumni in ${analytics.batchName} →`}
-              </button>
             </div>
           )}
         </div>

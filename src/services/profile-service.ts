@@ -241,6 +241,15 @@ class ProfileService {
     return [...this.getAllProfiles(), ...this.getRosterProfiles()];
   }
 
+  /** Everyone a batch lists: approved profiles first, then roster-only names, each A–Z. */
+  public getDirectoryProfilesByBatch(batchId: string): AlumniProfile[] {
+    const byName = (a: AlumniProfile, b: AlumniProfile) => a.display_name.localeCompare(b.display_name);
+    return [
+      ...this.getAllProfiles().filter(p => p.batch_id === batchId).sort(byName),
+      ...this.getRosterProfiles().filter(p => p.batch_id === batchId).sort(byName)
+    ];
+  }
+
   /** Roster-only names matching a name search. */
   public searchRosterByName(query: string): AlumniProfile[] {
     const needle = query.trim().toLowerCase();
