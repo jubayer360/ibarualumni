@@ -3,7 +3,7 @@ import { AlumniProfile, EmploymentHistory } from '../types/database.types';
 import { isValidUUID } from '../lib/uuid';
 import { organizationService } from './organization-service';
 import { PublicDirectoryStats, supabaseDataService } from './supabase-data-service';
-import { getStudentSession, SESSION_STORAGE_KEY } from '../lib/session';
+import { getStudentSession, MEMBER_ACCESS_KEY, SESSION_STORAGE_KEY } from '../lib/session';
 import { SUPERADMIN_PATH } from '../lib/router';
 
 function isAdminArea(): boolean {
@@ -24,6 +24,8 @@ export interface DirectoryFilterParams {
 const STORAGE_KEY = 'iba_alumni_public_records_v5';
 // Older caches held full records (career, bio, socials) or student-ID URL keys.
 const RETIRED_STORAGE_KEYS = ['iba_alumni_dynamic_records_v2', 'iba_alumni_dynamic_records_v3', 'iba_alumni_public_records_v4'];
+// A sync this recent is reused instead of reloading every record when another page mounts.
+const SYNC_FRESH_MS = 5000;
 
 /** In the role now: marked current, or no end date. */
 export function isCurrentRole(employment: EmploymentHistory): boolean {
@@ -56,6 +58,12 @@ class ProfileService {
   private memberProfileId: string | null = null;
   private publicStats: PublicDirectoryStats | null = null;
   private syncSeq = 0;
+  /** The sync in flight and the session it loads for; callers that ask meanwhile share it. */
+  private inflight: { key: string; promise: Promise<void> } | null = null;
+  /** When the last sync finished, so pages that mount right after it don't load everything again. */
+  private lastSync: { key: string; at: number } | null = null;
+  /** Student session whose member check finished on this page load ('' = logged out). */
+  private checkedSessionKey: string | null = null;
   private listeners: Set<() => void> = new Set();
 
   constructor() {
@@ -129,14 +137,68 @@ class ProfileService {
     });
   }
 
+  /** Identifies the logged-in student for the member check; '' when logged out. */
+  private studentSessionKey(): string {
+    const session = getStudentSession();
+    return session?.studentId && session.phone ? `${session.studentId}|${session.phone}` : '';
+  }
+
+  /** Remembers whether this profile passed the member check, so the next page load can render right away. */
+  private rememberMemberAccess(profileId: string | null) {
+    try {
+      if (profileId) localStorage.setItem(MEMBER_ACCESS_KEY, profileId);
+      else localStorage.removeItem(MEMBER_ACCESS_KEY);
+    } catch {
+      // Storage blocked: the page waits for the check instead.
+    }
+  }
+
+  /** True when this profile passed the member check on an earlier page load. */
+  public wasApprovedMember(profileId: string): boolean {
+    try {
+      return localStorage.getItem(MEMBER_ACCESS_KEY) === profileId;
+    } catch {
+      return false;
+    }
+  }
+
+  /** A student is logged in but this page load's member check hasn't answered yet. */
+  public isCheckingMemberAccess(): boolean {
+    if (!supabaseDataService.isConnected()) return false;
+    const key = this.studentSessionKey();
+    return key !== '' && this.checkedSessionKey !== key;
+  }
+
   /**
    * Loads the records this browser may see: full records for an approved member
    * (student ID + phone checked by the database) or a signed-in admin, otherwise
    * the public view plus homepage counts.
+   *
+   * A page mounts several components that each ask for a sync; they share the one
+   * in flight, and one that finished in the last few seconds counts as fresh.
+   * Pass force after a write so the reload starts after it.
    */
-  public async syncFromSupabase(): Promise<void> {
-    if (!supabaseDataService.isConnected()) return;
+  public syncFromSupabase(options: { force?: boolean } = {}): Promise<void> {
+    if (!supabaseDataService.isConnected()) return Promise.resolve();
+    const key = `${isAdminArea() ? 'admin' : 'site'}|${this.studentSessionKey()}`;
+    if (!options.force) {
+      if (this.inflight?.key === key) return this.inflight.promise;
+      if (this.lastSync?.key === key && Date.now() - this.lastSync.at < SYNC_FRESH_MS) return Promise.resolve();
+    }
+
+    const promise = this.loadFromSupabase().finally(() => {
+      if (this.inflight?.promise !== promise) return;
+      this.inflight = null;
+      this.lastSync = { key, at: Date.now() };
+    });
+    this.inflight = { key, promise };
+    return promise;
+  }
+
+  private async loadFromSupabase(): Promise<void> {
     const seq = ++this.syncSeq;
+    const session = getStudentSession();
+    const studentKey = this.studentSessionKey();
 
     try {
       let mode: DirectoryAccessMode = 'public';
@@ -145,8 +207,10 @@ class ProfileService {
       let roster: ComprehensiveAlumniRecord[] = [];
       let stats: PublicDirectoryStats | null = null;
 
-      const session = getStudentSession();
-      if (session?.studentId && session.phone) {
+      // Every path needs the roster names, so fetch them alongside the member check.
+      const publicProfilesRequest = supabaseDataService.fetchPublicProfiles();
+
+      if (session && studentKey) {
         remote = await supabaseDataService.fetchMemberProfiles(session.studentId, session.phone);
         if (remote.ok) {
           mode = 'member';
@@ -163,7 +227,7 @@ class ProfileService {
         // Public visitors: full profiles without phone or email, plus the roster names.
         const [fullRemote, publicRemote, publicStats] = await Promise.all([
           supabaseDataService.fetchPublicFullProfiles(),
-          supabaseDataService.fetchPublicProfiles(),
+          publicProfilesRequest,
           supabaseDataService.fetchPublicStats(),
         ]);
         stats = publicStats.data;
@@ -173,12 +237,21 @@ class ProfileService {
           : { ok: publicRemote.ok, data: publicRemote.data.filter((record) => record.profile.is_verified !== false) };
       } else if (remote.ok) {
         // Members and admins get full records; roster-only names come from the public view.
-        const publicRemote = await supabaseDataService.fetchPublicProfiles();
+        const publicRemote = await publicProfilesRequest;
         roster = publicRemote.ok
           ? publicRemote.data.filter((record) => record.profile.is_verified === false)
           : this.roster;
       }
-      if (seq !== this.syncSeq || !remote.ok) return;
+      if (seq !== this.syncSeq) return;
+
+      // The member check has answered for this session, even if the records failed to load.
+      const checkChanged = this.checkedSessionKey !== studentKey;
+      this.checkedSessionKey = studentKey;
+      if (studentKey) this.rememberMemberAccess(memberProfileId);
+      if (!remote.ok) {
+        if (checkChanged) this.notify();
+        return;
+      }
 
       // Supabase is the source of truth. Browser-only rows are never shown.
       const next = remote.data;
@@ -187,13 +260,18 @@ class ProfileService {
       this.mode = mode;
       this.memberProfileId = memberProfileId;
       this.publicStats = stats;
-      if (!modeChanged && !statsChanged && this.sameRecords(this.records, next) && this.sameRecords(this.roster, roster)) return;
+      if (!checkChanged && !modeChanged && !statsChanged && this.sameRecords(this.records, next) && this.sameRecords(this.roster, roster)) return;
 
       this.records = next;
       this.roster = roster;
       this.notify();
     } catch (err) {
       console.warn('[ProfileService] Supabase sync error:', err);
+      // Stop waiting on the check; the gate falls back to what the database last said.
+      if (seq === this.syncSeq && this.checkedSessionKey !== studentKey) {
+        this.checkedSessionKey = studentKey;
+        this.notify();
+      }
     }
   }
 

@@ -1,5 +1,7 @@
 export const ACTIVE_PROFILE_KEY = 'iba_active_profile_id';
 export const SESSION_STORAGE_KEY = 'iba_student_session';
+/** Profile ID that last passed the database's member check (approved), to skip the gate flash on reload. */
+export const MEMBER_ACCESS_KEY = 'iba_member_access';
 
 export interface StudentSession {
   profileId: string;
@@ -61,5 +63,6 @@ export function getStudentSession(): StudentSession | null {
 export function clearStudentSession() {
   localStorage.removeItem(SESSION_STORAGE_KEY);
   localStorage.removeItem(ACTIVE_PROFILE_KEY);
+  localStorage.removeItem(MEMBER_ACCESS_KEY);
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('iba-session'));
 }

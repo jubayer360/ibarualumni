@@ -61,7 +61,7 @@ export const AdminPeopleView: React.FC = () => {
         return;
       }
       setMessage(`Deleted sign-up data for ${displayName}. Student ID remains on the roster.`);
-      void profileService.syncFromSupabase();
+      void profileService.syncFromSupabase({ force: true });
       load();
     } catch (err: unknown) {
       setError((err as Error)?.message || 'Failed to delete sign-up data.');

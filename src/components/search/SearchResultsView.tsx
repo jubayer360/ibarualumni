@@ -31,10 +31,6 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
     window.history.replaceState({}, '', pathForRoute('directory', value));
   };
 
-  useEffect(() => {
-    void profileService.syncFromSupabase();
-  }, []);
-
   const batches = batchService.getAllBatches();
 
   // Query profiles using profileService filter

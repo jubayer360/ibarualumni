@@ -11,6 +11,8 @@ interface ContactInfoProps {
   canSee: boolean;
   /** A roster name with no profile yet: there are no contact details to unlock. */
   notSignedUp?: boolean;
+  /** The member check or the member records are still loading: show placeholders, not a prompt. */
+  loading?: boolean;
   onNavigate: (tab: AppTab, param?: string) => void;
 }
 
@@ -35,11 +37,18 @@ const SignInButtons: React.FC<{ onNavigate: ContactInfoProps['onNavigate'] }> = 
  * Contact card under a profile's header. Members see the phone and email;
  * visitors see them blurred with a prompt to log in or join.
  */
-export const ContactInfo: React.FC<ContactInfoProps> = ({ name, email, phone, canSee, notSignedUp = false, onNavigate }) => {
+export const ContactInfo: React.FC<ContactInfoProps> = ({ name, email, phone, canSee, notSignedUp = false, loading = false, onNavigate }) => {
   const signedIn = Boolean(getStudentSession());
 
   let body: React.ReactNode;
-  if (notSignedUp) {
+  if (loading && !notSignedUp) {
+    body = (
+      <div className="flex flex-col gap-2.5 py-0.5" role="status" aria-label="Loading contact details">
+        <span className="h-3.5 w-48 max-w-full rounded bg-slate-800/80 animate-pulse" />
+        <span className="h-3.5 w-32 rounded bg-slate-800/80 animate-pulse" />
+      </div>
+    );
+  } else if (notSignedUp) {
     body = (
       <>
         <p className="text-xs text-slate-300 leading-relaxed">

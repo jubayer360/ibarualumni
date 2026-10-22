@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Lock } from 'lucide-react';
 import { AppTab, linkProps } from '../../lib/router';
 import { getStudentSession } from '../../lib/session';
+import { useCheckingMemberAccess } from '../../lib/directory-access';
 
 interface MembersOnlyProps {
   onNavigate: (tab: AppTab, param?: string) => void;
@@ -60,26 +61,32 @@ const GateContent: React.FC<MembersOnlyProps> = ({ onNavigate, message }) => {
   );
 };
 
-/** Replaces a whole members-only page. */
-export const MembersOnlyPage: React.FC<MembersOnlyProps> = (props) => (
-  <div className="flex-1 flex items-center justify-center px-4 py-16">
-    <div className="w-full max-w-sm rounded-2xl border border-blue-500/30 bg-[#070D1F]/95 p-6 text-center shadow-2xl shadow-black/60">
+/** Replaces a whole members-only page. Blank while a logged-in student's access is being checked. */
+export const MembersOnlyPage: React.FC<MembersOnlyProps> = (props) => {
+  if (useCheckingMemberAccess()) return <div className="min-h-[40vh] flex-1" role="status" aria-label="Loading" />;
+  return (
+    <div className="flex-1 flex items-center justify-center px-4 py-16">
+      <div className="w-full max-w-sm rounded-2xl border border-blue-500/30 bg-[#070D1F]/95 p-6 text-center shadow-2xl shadow-black/60">
+        <div className="w-10 h-10 mx-auto mb-3 rounded-xl bg-blue-500/10 border border-blue-500/25 flex items-center justify-center text-blue-400">
+          <Lock className="w-5 h-5" />
+        </div>
+        <GateContent {...props} />
+      </div>
+    </div>
+  );
+};
+
+/** Members-only box inside a page, in the normal flow. Blank while a logged-in student's access is being checked. */
+export const MembersOnlyCard: React.FC<MembersOnlyProps & { className?: string }> = ({ className = '', ...props }) => {
+  if (useCheckingMemberAccess()) return <div className={`min-h-[10rem] ${className}`} role="status" aria-label="Loading" />;
+  return (
+    <div className={`rounded-2xl border border-blue-500/30 bg-[#070D1F]/95 p-5 sm:p-6 text-center shadow-xl shadow-black/40 ${className}`}>
       <div className="w-10 h-10 mx-auto mb-3 rounded-xl bg-blue-500/10 border border-blue-500/25 flex items-center justify-center text-blue-400">
         <Lock className="w-5 h-5" />
       </div>
-      <GateContent {...props} />
+      <div className="mx-auto max-w-sm">
+        <GateContent {...props} />
+      </div>
     </div>
-  </div>
-);
-
-/** Members-only box inside a page, in the normal flow. */
-export const MembersOnlyCard: React.FC<MembersOnlyProps & { className?: string }> = ({ className = '', ...props }) => (
-  <div className={`rounded-2xl border border-blue-500/30 bg-[#070D1F]/95 p-5 sm:p-6 text-center shadow-xl shadow-black/40 ${className}`}>
-    <div className="w-10 h-10 mx-auto mb-3 rounded-xl bg-blue-500/10 border border-blue-500/25 flex items-center justify-center text-blue-400">
-      <Lock className="w-5 h-5" />
-    </div>
-    <div className="mx-auto max-w-sm">
-      <GateContent {...props} />
-    </div>
-  </div>
-);
+  );
+};

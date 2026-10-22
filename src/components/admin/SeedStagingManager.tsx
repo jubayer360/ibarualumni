@@ -124,7 +124,7 @@ export const SeedStagingManager: React.FC = () => {
       return;
     }
     setFeedback(`Student ID ${studentId} was successfully unlinked and is available again.`);
-    void profileService.syncFromSupabase();
+    void profileService.syncFromSupabase({ force: true });
     await loadRegistry();
   };
 

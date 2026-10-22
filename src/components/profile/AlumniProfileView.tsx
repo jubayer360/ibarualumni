@@ -12,7 +12,7 @@ import { organizationService } from '../../services/organization-service';
 import { EmploymentType } from '../../types/database.types';
 import { batchService } from '../../services/batch-service';
 import { customFieldService } from '../../services/custom-field-service';
-import { useFullDirectory } from '../../lib/directory-access';
+import { useCheckingMemberAccess, useFullDirectory } from '../../lib/directory-access';
 import { AlumniProfileDisplay } from './AlumniProfileDisplay';
 import { ContactInfo } from './ContactInfo';
 import { AppTab } from '../../lib/router';
@@ -38,6 +38,8 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
 }) => {
   useLiveRecords();
   const fullDirectory = useFullDirectory();
+  // Still checking, or let in from the last visit while the member records (with contacts) load.
+  const contactLoading = useCheckingMemberAccess() || (fullDirectory && profileService.getAccessMode() !== 'member');
   const [suggestOpen, setSuggestOpen] = useState(false);
   const [suggestSent, setSuggestSent] = useState(false);
   const [suggesterName, setSuggesterName] = useState('');
@@ -168,6 +170,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
             email={profile.private_email}
             phone={profile.phone}
             canSee={fullDirectory}
+            loading={contactLoading}
             onNavigate={onNavigate}
           />
         }

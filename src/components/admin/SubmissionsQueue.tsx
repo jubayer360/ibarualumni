@@ -116,7 +116,7 @@ export const SubmissionsQueue: React.FC = () => {
         action === 'approved' ? 'Quick approved and published by admin' : 'Rejected by admin'
       );
       setFeedback(action === 'approved' ? `Submission approved and published to the directory. ${emailNote}` : 'Submission rejected.');
-      void profileService.syncFromSupabase();
+      void profileService.syncFromSupabase({ force: true });
       await loadLiveSubmissions();
     } catch (err: any) {
       console.error('Action error:', err);
@@ -433,7 +433,7 @@ export const SubmissionsQueue: React.FC = () => {
         }}
         onActionComplete={(msg) => {
           setFeedback(msg);
-          void profileService.syncFromSupabase();
+          void profileService.syncFromSupabase({ force: true });
           void loadLiveSubmissions();
         }}
       />
