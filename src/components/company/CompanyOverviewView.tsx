@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { 
-  Building2, 
+  Briefcase,
+  Building2,
   Lock,
   MapPin, 
   Search, 
@@ -31,7 +32,7 @@ interface CompanyDirectoryEntry {
   industry: string;
   industryId: string;
   location: string;
-  country: string;
+  roles: Array<{ slug: string; name: string }>;
   alumniCount: number;
   logoUrl?: string;
 }
@@ -56,7 +57,7 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
   // Filter and search state
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedIndustry, setSelectedIndustry] = useState('all');
-  const [selectedLocation, setSelectedLocation] = useState('all');
+  const [selectedRole, setSelectedRole] = useState('all');
   const [sortBy, setSortBy] = useState<'alumni_desc' | 'name_asc' | 'name_desc'>('alumni_desc');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const effectiveSort = !fullDirectory && sortBy === 'alumni_desc' ? 'name_asc' : sortBy;
@@ -69,7 +70,7 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
   // Reset to page 1 whenever filter criteria change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, selectedIndustry, selectedLocation, sortBy]);
+  }, [searchQuery, selectedIndustry, selectedRole, sortBy]);
 
   // Build directory items with dynamic derived metrics from live database
   const directoryEntries: CompanyDirectoryEntry[] = useMemo(() => {
@@ -97,34 +98,33 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
         industry: industryLabel,
         industryId: org.industry_id || '',
         location,
-        country: org.country || 'Bangladesh',
+        roles: profileService.getRolesByOrganization(org.id),
         alumniCount: verifiedCount,
         logoUrl: org.logo_url
       };
     });
   }, [allOrganizations, allIndustries]);
 
+  // Every role held at a listed company, for the dropdown and the top card count
+  const roleOptions = useMemo(() => {
+    const bySlug = new Map<string, { slug: string; name: string }>();
+    directoryEntries.forEach(company => {
+      company.roles.forEach(role => bySlug.set(role.slug, role));
+    });
+    return sortByLabel(Array.from(bySlug.values()), (role) => role.name);
+  }, [directoryEntries]);
+
   // Network summary stats
   const summaryStats = useMemo(() => {
-    const countries = new Set(directoryEntries.map((company) => company.country).filter(Boolean));
     const industries = new Set(directoryEntries.map((company) => company.industryId).filter(Boolean));
     const alumni = directoryEntries.reduce((sum, company) => sum + company.alumniCount, 0);
     return {
       organizations: String(directoryEntries.length),
       alumni: String(alumni),
       industries: String(industries.size),
-      countries: String(countries.size)
+      roles: String(roleOptions.length)
     };
-  }, [directoryEntries]);
-
-  // Locations for dropdown
-  const locationOptions = useMemo(() => {
-    const set = new Set<string>();
-    directoryEntries.forEach(c => {
-      if (c.location) set.add(c.location);
-    });
-    return ['all', ...sortByLabel(Array.from(set), (location) => location)];
-  }, [directoryEntries]);
+  }, [directoryEntries, roleOptions]);
 
   // Filtered & Sorted Companies
   const filteredCompanies = useMemo(() => {
@@ -145,11 +145,9 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
         }
       }
 
-      // Location match
-      if (selectedLocation !== 'all') {
-        if (company.location !== selectedLocation && !company.location.includes(selectedLocation)) {
-          return false;
-        }
+      // Role match
+      if (selectedRole !== 'all' && !company.roles.some(role => role.slug === selectedRole)) {
+        return false;
       }
 
       return true;
@@ -162,7 +160,7 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
       // default: alumni_desc
       return b.alumniCount - a.alumniCount;
     });
-  }, [directoryEntries, searchQuery, selectedIndustry, selectedLocation, effectiveSort]);
+  }, [directoryEntries, searchQuery, selectedIndustry, selectedRole, effectiveSort]);
 
   // Pagination calculation
   const totalPages = Math.max(1, Math.ceil(filteredCompanies.length / pageSize));
@@ -204,7 +202,7 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
   const handleClearFilters = () => {
     setSearchQuery('');
     setSelectedIndustry('all');
-    setSelectedLocation('all');
+    setSelectedRole('all');
     setSortBy('alumni_desc');
     setCurrentPage(1);
   };
@@ -276,17 +274,17 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
             </div>
           </div>
 
-          {/* Metric 4: Countries */}
+          {/* Metric 4: Roles */}
           <div className="flex items-center gap-3.5 px-2 sm:px-4 py-1.5 md:py-0">
             <div className="w-11 h-11 rounded-full bg-amber-600/20 border border-amber-500/30 flex items-center justify-center text-amber-400 flex-shrink-0 shadow-inner">
-              <MapPin className="w-5 h-5 stroke-[2]" />
+              <Briefcase className="w-5 h-5 stroke-[2]" />
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight font-mono">
-                {summaryStats.countries}
+                {summaryStats.roles}
               </div>
               <div className="text-xs text-slate-400 font-medium">
-                Countries
+                Roles
               </div>
             </div>
           </div>
@@ -328,19 +326,19 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
               <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
 
-            {/* Location Filter Dropdown */}
+            {/* Role Filter Dropdown */}
             <div className="relative flex-1 sm:flex-initial sm:w-44">
               <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider absolute left-3 top-1 pointer-events-none">
-                Country
+                Role
               </span>
               <select
-                value={selectedLocation}
-                onChange={(e) => setSelectedLocation(e.target.value)}
+                value={selectedRole}
+                onChange={(e) => setSelectedRole(e.target.value)}
                 className="w-full appearance-none bg-[#0A1224] border border-slate-800 hover:border-slate-700 text-slate-200 text-xs rounded-xl pl-3 pr-8 pt-4 pb-1.5 focus:outline-none focus:border-blue-500 cursor-pointer font-medium"
               >
-                <option value="all">All countries</option>
-                {locationOptions.filter(l => l !== 'all').map(loc => (
-                  <option key={loc} value={loc}>{loc}</option>
+                <option value="all">All roles</option>
+                {roleOptions.map(role => (
+                  <option key={role.slug} value={role.slug}>{role.name}</option>
                 ))}
               </select>
               <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -398,7 +396,7 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
           {totalDisplayCount} organizations
         </span>
 
-        {(searchQuery || selectedIndustry !== 'all' || selectedLocation !== 'all') && (
+        {(searchQuery || selectedIndustry !== 'all' || selectedRole !== 'all') && (
           <button
             onClick={handleClearFilters}
             className="text-xs text-blue-400 hover:underline flex items-center gap-1 font-medium cursor-pointer"
@@ -420,7 +418,7 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
             No organizations found
           </h3>
           <p className="text-xs sm:text-sm text-slate-400 mb-6 max-w-sm mx-auto">
-            Try changing your search keywords or adjusting your selected industry and country filters.
+            Try changing your search keywords or adjusting your selected industry and role filters.
           </p>
           <button
             onClick={handleClearFilters}

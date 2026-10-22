@@ -278,10 +278,32 @@ class ProfileService {
     return this.records.find(r => r.profile.id === profileId);
   }
 
-  public getAlumniByOrganization(orgId: string): AlumniProfile[] {
+  /** Builds a test for "this employment record is at this company" (id, name or slug). */
+  private employmentAtOrganization(orgId: string): (e: EmploymentHistory) => boolean {
     const org = organizationService.getOrganizationById(orgId) || organizationService.getOrganizationBySlug(orgId);
     const orgName = org?.name.toLowerCase();
     const orgSlug = org?.slug.toLowerCase();
+
+    return (e) => {
+      if (e.organization_id === orgId || e.company_id === orgId) return true;
+      if (org && (e.organization_id === org.id || e.company_id === org.id)) return true;
+      if (orgName) {
+        const custom = (e.custom_company_name || '').toLowerCase();
+        const orgField = (e.organization_id || '').toLowerCase();
+        if (custom === orgName || orgField === orgName) return true;
+      }
+      if (orgSlug) {
+        const orgField = (e.organization_id || '').toLowerCase();
+        if (orgField === orgSlug) return true;
+      }
+      return false;
+    };
+  }
+
+  public getAlumniByOrganization(orgId: string): AlumniProfile[] {
+    const org = organizationService.getOrganizationById(orgId) || organizationService.getOrganizationBySlug(orgId);
+    const orgName = org?.name.toLowerCase();
+    const atOrganization = this.employmentAtOrganization(orgId);
 
     return this.records
       .filter(r => {
@@ -293,22 +315,24 @@ class ProfileService {
         if (orgName && r.profile.current_organization_name?.toLowerCase() === orgName) return true;
 
         // 2. Employment records match
-        return r.employment.some(e => {
-          if (e.organization_id === orgId || e.company_id === orgId) return true;
-          if (org && (e.organization_id === org.id || e.company_id === org.id)) return true;
-          if (orgName) {
-            const custom = (e.custom_company_name || '').toLowerCase();
-            const orgField = (e.organization_id || '').toLowerCase();
-            if (custom === orgName || orgField === orgName) return true;
-          }
-          if (orgSlug) {
-            const orgField = (e.organization_id || '').toLowerCase();
-            if (orgField === orgSlug) return true;
-          }
-          return false;
-        });
+        return r.employment.some(atOrganization);
       })
       .map(r => this.sanitizePublicProfile(r.profile));
+  }
+
+  /** Catalog roles (/roles/<slug>) that someone held, or holds, at a company. */
+  public getRolesByOrganization(orgId: string): Array<{ slug: string; name: string }> {
+    const atOrganization = this.employmentAtOrganization(orgId);
+    const roles = new Map<string, { slug: string; name: string }>();
+    this.records
+      .filter(r => this.isPublicProfile(r.profile))
+      .forEach(r => {
+        r.employment.forEach(e => {
+          if (!e.job_role_slug || roles.has(e.job_role_slug) || !atOrganization(e)) return;
+          roles.set(e.job_role_slug, { slug: e.job_role_slug, name: e.job_role_name || e.job_title });
+        });
+      });
+    return [...roles.values()];
   }
 
   /**
