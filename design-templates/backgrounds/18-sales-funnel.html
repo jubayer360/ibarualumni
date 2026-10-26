@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sales Funnel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.3"></script>
+  <script src="https://unpkg.com/lucide@0.546.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="shared/base.css" />
+  <style>
+    .bg-layer {
+      background:
+        radial-gradient(ellipse 60% 20% at 50% 6%, rgba(56, 189, 248, 0.09), transparent 70%),
+        radial-gradient(ellipse 30% 26% at 50% 96%, rgba(251, 146, 60, 0.12), transparent 70%);
+    }
+    #walls, #leads { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .stage { position: absolute; transform: translateY(-50%); font: 700 9px Poppins, Arial, sans-serif; letter-spacing: 0.2em; white-space: nowrap; color: rgba(var(--c), 0.75); }
+    .stage.r { transform: translate(-100%, -50%); }
+    .stage small { display: block; font-size: 8px; font-weight: 500; letter-spacing: 0.12em; color: rgba(148, 163, 184, 0.55); margin-top: 1px; }
+    @media (min-width: 900px) { .stage { font-size: 11px; } .stage small { font-size: 9px; } }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="bg-layer" aria-hidden="true">
+      <svg id="walls" viewBox="0 0 100 100" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"></svg>
+      <canvas id="leads"></canvas>
+      <div id="stages"></div>
+    </div>
+  </div>
+  <script src="shared/home.js"></script>
+  <script>
+  // The marketing funnel, standing upright like a phone screen: leads fall in
+  // at the top, some drop out at every stage (AIDA), and the few that reach
+  // the spout turn amber as customers. Rates: 100 → 58 → 27 → 11 percent.
+  (function () {
+    const STAGES = [
+      { name: 'AWARENESS', keep: 1, rate: '100%', c: '56,189,248' },
+      { name: 'INTEREST', keep: 0.58, rate: '58%', c: '96,165,250' },
+      { name: 'DESIRE', keep: 0.47, rate: '27%', c: '192,132,252' },
+      { name: 'ACTION', keep: 0.41, rate: '11%', c: '251,146,60' },
+    ];
+    const TOP = 8;
+    let G = null, NECK = 86;
+
+    // Stage edges and label rows are set per layout so every label lands in
+    // a gap between homepage blocks; Action sits by the spout.
+    const LAYOUT = {
+      phone: { half: 46, neck: 7, bounds: [TOP, 26, 46, 74, 86], labels: [11, 36, 69.5, 91] },
+      desktop: { half: 31, neck: 4, bounds: [TOP, 24, 46, 66, 76], labels: [11.5, 34.5, 58.5, 79] },
+    };
+    function geometry() {
+      const { half, neck, bounds, labels } = LAYOUT[innerWidth >= 900 ? 'desktop' : 'phone'];
+      NECK = bounds[4];
+      return { half, neck, bounds, labels, halfAt: (y) => (y <= TOP ? half : y >= NECK ? neck : half + ((y - TOP) / (NECK - TOP)) * (neck - half)) };
+    }
+
+    function build() {
+      G = geometry();
+      const { half, neck, bounds, labels, halfAt } = G;
+      const L = (y) => 50 - halfAt(y), R = (y) => 50 + halfAt(y);
+      let lines = '';
+      bounds.slice(1, -1).forEach((y) => { lines += `<path d="M${L(y).toFixed(2)} ${y}H${R(y).toFixed(2)}" stroke="rgba(148,163,184,0.18)" stroke-dasharray="3 5" vector-effect="non-scaling-stroke" />`; });
+      document.getElementById('walls').innerHTML = `
+        <defs>
+          <linearGradient id="wall" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stop-color="#38BDF8" stop-opacity="0.55" />
+            <stop offset="0.6" stop-color="#C084FC" stop-opacity="0.55" />
+            <stop offset="1" stop-color="#FB923C" stop-opacity="0.65" />
+          </linearGradient>
+          <linearGradient id="glass" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stop-color="#38BDF8" stop-opacity="0.05" />
+            <stop offset="1" stop-color="#FB923C" stop-opacity="0.06" />
+          </linearGradient>
+        </defs>
+        <path d="M${50 - half} ${TOP}L${50 - neck} ${NECK}V100H${50 + neck}V${NECK}L${50 + half} ${TOP}Z" fill="url(#glass)" />
+        <path d="M${50 - half} ${TOP}L${50 - neck} ${NECK}V100M${50 + half} ${TOP}L${50 + neck} ${NECK}V100" fill="none" stroke="url(#wall)" stroke-width="1.6" vector-effect="non-scaling-stroke" />
+        <path d="M${50 - half - 2} ${TOP}H${50 + half + 2}" stroke="rgba(56,189,248,0.5)" stroke-width="2" vector-effect="non-scaling-stroke" />
+        ${lines}`;
+
+      // Stage names hug the left wall; conversion rates hug the right wall.
+      document.getElementById('stages').innerHTML = STAGES.map((s, i) => {
+        const y = labels[i];
+        // By the narrow spout the labels move outside the walls.
+        const spout = i === STAGES.length - 1;
+        return `<div class="stage${spout ? ' r' : ''}" style="left:calc(${L(y).toFixed(2)}% ${spout ? '-' : '+'} 12px); top:${y}%; --c:${s.c}${spout ? '; text-align:right' : ''}">${s.name}<small>stage ${i + 1}</small></div>
+                <div class="stage${spout ? '' : ' r'}" style="left:calc(${R(y).toFixed(2)}% ${spout ? '+' : '-'} 12px); top:${y}%; --c:${s.c}${spout ? '' : '; text-align:right'}">${s.rate}<small>of leads</small></div>`;
+      }).join('');
+    }
+
+    // Leads: each has a lane u in [-1, 1] across the funnel and falls downward.
+    const canvas = document.getElementById('leads');
+    const ctx = canvas.getContext('2d');
+    let W = 0, H = 0, DPR = 1;
+    const leads = [];
+    function size() {
+      DPR = Math.min(devicePixelRatio || 1, 2);
+      W = canvas.clientWidth; H = canvas.clientHeight;
+      canvas.width = W * DPR; canvas.height = H * DPR;
+    }
+    function spawn() {
+      leads.push({ u: Math.random() * 1.8 - 0.9, y: TOP - 2, v: 7 + Math.random() * 5, stage: 0, out: 0, dir: 0, life: 1 });
+    }
+    const color = (l) => (l.y >= NECK ? '251,146,60' : STAGES[Math.min(3, l.stage)].c);
+
+    let last = performance.now(), acc = 0;
+    function frame(now) {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      acc += dt;
+      while (acc > 0.11) { spawn(); acc -= 0.11; }
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      for (let i = leads.length - 1; i >= 0; i--) {
+        const l = leads[i];
+        l.y += l.v * dt;
+        // Crossing into the next stage: some leads drop out through the wall.
+        const next = G.bounds[l.stage + 1];
+        if (!l.out && l.stage < 3 && l.y >= next) {
+          l.stage++;
+          if (Math.random() > STAGES[l.stage].keep) { l.out = 1; l.dir = l.u < 0 ? -1 : 1; }
+        }
+        if (l.out) { l.u += l.dir * dt * 1.6; l.life -= dt * 1.1; }
+        else l.u *= 1 - dt * 0.15;
+        if (l.y >= NECK) l.u = Math.max(-0.7, Math.min(0.7, l.u));
+        if (l.life <= 0 || l.y > 101) { leads.splice(i, 1); continue; }
+        const x = (50 + l.u * G.halfAt(l.y) * 0.92) / 100 * W, y = l.y / 100 * H;
+        const won = l.y >= NECK && !l.out;
+        ctx.globalAlpha = Math.max(0, l.life) * (won ? 1 : 0.75);
+        ctx.fillStyle = `rgb(${color(l)})`;
+        ctx.beginPath();
+        ctx.arc(x, y, won ? 2.6 : 1.8, 0, Math.PI * 2);
+        ctx.fill();
+        if (won) {
+          ctx.globalAlpha *= 0.25;
+          ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+      if (!still) requestAnimationFrame(frame);
+    }
+
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let mode = null;
+    const check = () => { const m = innerWidth >= 900; if (m !== mode) { mode = m; build(); } size(); };
+    check();
+    addEventListener('resize', check);
+    if (still) { for (let i = 0; i < 200; i++) { spawn(); leads.at(-1).y = TOP + Math.random() * 90; } frame(performance.now()); }
+    else requestAnimationFrame(frame);
+  })();
+  </script>
+</body>
+</html>

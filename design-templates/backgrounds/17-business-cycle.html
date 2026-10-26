@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Business Cycle</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.3"></script>
+  <script src="https://unpkg.com/lucide@0.546.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="shared/base.css" />
+  <style>
+    .bg-layer {
+      background:
+        radial-gradient(ellipse 80% 22% at 50% var(--y), rgba(56, 189, 248, 0.07), transparent 70%),
+        radial-gradient(ellipse 50% 40% at 0% 15%, rgba(37, 99, 235, 0.10), transparent 70%),
+        radial-gradient(ellipse 50% 40% at 100% 15%, rgba(168, 85, 247, 0.08), transparent 70%);
+      --y: 69%;
+    }
+    /* The cycle runs through the gap under the stats panel on each screen size. */
+    .cycle { position: absolute; left: 0; right: 0; top: var(--y); height: 260px; transform: translateY(-50%); overflow: hidden; }
+    .strip { position: absolute; top: 0; left: 0; height: 100%; animation: slide var(--dur) linear infinite; }
+    @keyframes slide { to { transform: translateX(calc(var(--span) * -1)); } }
+    .trend { position: absolute; left: 0; right: 0; top: var(--y); height: 1px; transform: rotate(-2.5deg); background: repeating-linear-gradient(90deg, rgba(226, 232, 240, 0.28) 0 6px, transparent 6px 12px); }
+    .trend span { position: absolute; right: 18px; top: 8px; font: 700 9px Poppins, Arial, sans-serif; letter-spacing: 0.22em; color: rgba(226, 232, 240, 0.45); }
+    .ph { font: 700 9px Poppins, Arial, sans-serif; letter-spacing: 0.2em; }
+    @media (min-width: 900px) {
+      .bg-layer { --y: 58.5%; }
+      .ph { font-size: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="bg-layer" aria-hidden="true">
+      <div class="trend"><span>LONG-RUN TREND</span></div>
+      <div class="cycle"><div class="strip" id="strip"></div></div>
+    </div>
+  </div>
+  <script src="shared/home.js"></script>
+  <script>
+  // The business cycle from macroeconomics: expansion, peak, contraction,
+  // trough, recovery, drifting past like an aurora. Contractions are shaded
+  // the way recessions are shaded on economics charts. Only a translate
+  // animation runs; the strip is rebuilt only when the width changes.
+  (function () {
+    const H = 260, C = H / 2, A = 46;
+    const RIBBONS = [
+      { a: 1.0, ph: 0, w: 2, o: 0.85, c: 'url(#main)' },
+      { a: 1.25, ph: 0.25, w: 1, o: 0.35, c: 'rgba(56,189,248,1)' },
+      { a: 0.8, ph: -0.2, w: 1, o: 0.3, c: 'rgba(192,132,252,1)' },
+      { a: 1.45, ph: 0.45, w: 1, o: 0.2, c: 'rgba(45,212,191,1)' },
+      { a: 0.6, ph: -0.4, w: 1, o: 0.2, c: 'rgba(56,189,248,1)' },
+    ];
+
+    function build() {
+      const W = innerWidth;
+      const P = Math.max(340, Math.min(620, W * 0.9));
+      const n = Math.ceil(W / P) + 1;
+      const span = n * P, total = span * 2;
+      const y = (x, a = 1, ph = 0) => C - A * a * Math.sin((2 * Math.PI * x) / P + ph * Math.PI);
+      const path = (a, ph) => { let d = ''; for (let x = 0; x <= total; x += 6) d += `${x ? 'L' : 'M'}${x} ${y(x, a, ph).toFixed(1)}`; return d; };
+
+      let shade = '', marks = '';
+      for (let k = 0; k < n * 2; k++) {
+        const x0 = k * P;
+        const peak = x0 + P * 0.25, trough = x0 + P * 0.75;
+        shade += `<rect x="${peak}" y="0" width="${P / 2}" height="${H}" fill="rgba(244,114,182,0.045)" />`;
+        marks += `
+          <circle cx="${peak}" cy="${C - A}" r="3.5" fill="#040711" stroke="#2DD4BF" stroke-width="1.5" />
+          <circle cx="${trough}" cy="${C + A}" r="3.5" fill="#040711" stroke="#F472B6" stroke-width="1.5" />
+          <text class="ph" x="${peak}" y="${C - A - 14}" text-anchor="middle" fill="rgba(45,212,191,0.8)">PEAK</text>
+          <text class="ph" x="${trough}" y="${C + A + 22}" text-anchor="middle" fill="rgba(244,114,182,0.8)">TROUGH</text>
+          <text class="ph" x="${x0 + 6}" y="${C - 10}" fill="rgba(56,189,248,0.7)">EXPANSION ↗</text>
+          <text class="ph" x="${x0 + P * 0.5 + 8}" y="${C - 10}" fill="rgba(244,114,182,0.6)">CONTRACTION ↘</text>`;
+      }
+
+      const ribbons = RIBBONS.map((r) => {
+        const d = path(r.a, r.ph);
+        return `<path d="${d}" fill="none" stroke="${r.c}" stroke-opacity="${(r.o * 0.12).toFixed(3)}" stroke-width="${r.w * 18}" stroke-linecap="round" />
+                <path d="${d}" fill="none" stroke="${r.c}" stroke-opacity="${r.o}" stroke-width="${r.w * 1.4}" />`;
+      }).join('');
+
+      const strip = document.getElementById('strip');
+      strip.style.width = `${total}px`;
+      strip.style.setProperty('--span', `${span}px`);
+      strip.style.setProperty('--dur', `${Math.round(span / 14)}s`);
+      strip.innerHTML = `
+        <svg width="${total}" height="${H}" viewBox="0 0 ${total} ${H}" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="main" gradientUnits="userSpaceOnUse" x1="0" x2="${P}" y1="0" y2="0" spreadMethod="repeat">
+              <stop offset="0" stop-color="#38BDF8" />
+              <stop offset="0.5" stop-color="#C084FC" />
+              <stop offset="1" stop-color="#38BDF8" />
+            </linearGradient>
+          </defs>
+          ${shade}
+          <path d="M0 ${C}H${total}" stroke="rgba(148,163,184,0.12)" stroke-dasharray="2 6" />
+          ${ribbons}
+          ${marks}
+        </svg>`;
+    }
+
+    let lastW = 0;
+    const check = () => { if (innerWidth !== lastW) { lastW = innerWidth; build(); } };
+    check();
+    addEventListener('resize', check);
+  })();
+  </script>
+</body>
+</html>

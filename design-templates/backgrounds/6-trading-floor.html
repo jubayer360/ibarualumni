@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trading Floor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.3"></script>
+  <script src="https://unpkg.com/lucide@0.546.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="shared/base.css" />
+  <style>
+    .bg-layer {
+      background:
+        radial-gradient(ellipse 45% 40% at 88% 22%, rgba(45, 212, 191, 0.08), transparent 70%),
+        radial-gradient(ellipse 45% 50% at 6% 88%, rgba(37, 99, 235, 0.11), transparent 70%);
+    }
+    /* Keeps the headline and search area calm over the chart. */
+    .bg-layer::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse 38% 34% at 50% 34%, rgba(4, 7, 17, 0.78), rgba(4, 7, 17, 0) 100%);
+    }
+    #chart { width: 100%; height: 100%; display: block; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="bg-layer" aria-hidden="true"><canvas id="chart"></canvas></div>
+  </div>
+  <script src="shared/home.js"></script>
+  <script>
+  // A live market chart, as on a trading terminal: candlesticks, a 20-period
+  // EMA, Bollinger Bands (20, 2), volume and a last-price tag. The series is
+  // a seeded random walk with upward drift; no real ticker or price is shown.
+  (function () {
+    const UP = '45,212,191', DOWN = '244,114,182';
+    const PERIOD = 2600;
+
+    let seed = 2026;
+    const rand = () => {
+      seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const gauss = () => Math.sqrt(-2 * Math.log(rand() || 1e-9)) * Math.cos(2 * Math.PI * rand());
+
+    const candles = [];
+    let price = 1000, ema = 1000;
+    function grow() {
+      const o = price;
+      const c = o * (1 + 0.0035 + 0.017 * gauss());
+      const h = Math.max(o, c) * (1 + Math.abs(gauss()) * 0.006);
+      const l = Math.min(o, c) * (1 - Math.abs(gauss()) * 0.006);
+      price = c;
+      ema += (2 / 21) * (c - ema);
+      const recent = candles.slice(-19).map((k) => k.c).concat(c);
+      const mean = recent.reduce((a, b) => a + b, 0) / recent.length;
+      const sd = Math.sqrt(recent.reduce((a, b) => a + (b - mean) ** 2, 0) / recent.length);
+      candles.push({ o, c, h, l, ema, up: mean + 2 * sd, lo: mean - 2 * sd, v: 0.25 + Math.abs(gauss()) * 0.45 + (rand() < 0.07 ? 0.9 : 0) });
+    }
+    for (let i = 0; i < 260; i++) grow();
+
+    const canvas = document.getElementById('chart');
+    const ctx = canvas.getContext('2d');
+    let W = 0, H = 0, DPR = 1, step = 13, axis = 64;
+    let lo = null, hi = null;
+
+    function resize() {
+      DPR = Math.min(devicePixelRatio || 1, 2);
+      W = canvas.clientWidth; H = canvas.clientHeight;
+      canvas.width = W * DPR; canvas.height = H * DPR;
+      step = W < 700 ? 9 : 13;
+      axis = W < 700 ? 44 : 64;
+    }
+
+    function niceStep(range) {
+      const raw = range / 5, mag = 10 ** Math.floor(Math.log10(raw)), n = raw / mag;
+      return (n < 1.5 ? 1 : n < 3 ? 2 : n < 7 ? 5 : 10) * mag;
+    }
+    const fmt = (p, d = 0) => p.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+    function draw(t) {
+      const top = H * (W < 700 ? 0.30 : 0.24), bottom = H * (W < 700 ? 0.86 : 0.84);
+      const count = Math.ceil((W - axis) / step) + 2;
+      const s = 120 + Math.floor(t / PERIOD), frac = (t % PERIOD) / PERIOD;
+      while (candles.length < s + count + 1) grow();
+      const last = s + count - 1;
+      const xLast = W - axis - step * 1.5;
+      const xOf = (i) => xLast - (last - i) * step - frac * step;
+
+      // The newest candle is still forming: its close eases toward the target.
+      const live = candles[last];
+      const ease = frac < 0.5 ? 2 * frac * frac : 1 - (-2 * frac + 2) ** 2 / 2;
+      const liveClose = live.o + (live.c - live.o) * ease + Math.sin(t / 180) * live.o * 0.0016;
+      const view = [];
+      for (let i = s; i <= last; i++) {
+        const k = candles[i];
+        view.push(i === last ? { ...k, c: liveClose, h: Math.max(k.o, liveClose, k.o + (k.h - k.o) * ease), l: Math.min(k.o, liveClose, k.o - (k.o - k.l) * ease), i } : { ...k, i });
+      }
+
+      const minP = Math.min(...view.map((k) => Math.min(k.l, k.lo)));
+      const maxP = Math.max(...view.map((k) => Math.max(k.h, k.up)));
+      lo = lo === null ? minP : lo + (minP - lo) * 0.05;
+      hi = hi === null ? maxP : hi + (maxP - hi) * 0.05;
+      const y = (p) => top + ((hi - p) / (hi - lo)) * (bottom - top);
+
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      ctx.font = '500 10px Poppins, Arial, sans-serif';
+
+      // Price grid and right-hand axis.
+      const g = niceStep(hi - lo);
+      ctx.textAlign = 'right';
+      for (let p = Math.ceil(lo / g) * g; p <= hi; p += g) {
+        const yy = Math.round(y(p)) + 0.5;
+        ctx.strokeStyle = 'rgba(148,163,184,0.07)';
+        ctx.setLineDash([2, 6]);
+        ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(W - axis + 6, yy); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(148,163,184,0.5)';
+        ctx.fillText(fmt(p), W - 10, yy + 3.5);
+      }
+      // Session lines every 20 candles scroll with the chart.
+      ctx.strokeStyle = 'rgba(148,163,184,0.045)';
+      for (const k of view) {
+        if (k.i % 20) continue;
+        const xx = Math.round(xOf(k.i)) + 0.5;
+        ctx.beginPath(); ctx.moveTo(xx, top - 30); ctx.lineTo(xx, H); ctx.stroke();
+      }
+
+      // Bollinger band.
+      ctx.beginPath();
+      view.forEach((k, n) => (n ? ctx.lineTo(xOf(k.i), y(k.up)) : ctx.moveTo(xOf(k.i), y(k.up))));
+      for (let n = view.length - 1; n >= 0; n--) ctx.lineTo(xOf(view[n].i), y(view[n].lo));
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(56,189,248,0.045)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(56,189,248,0.12)';
+      ctx.stroke();
+
+      // Volume along the bottom edge.
+      for (const k of view) {
+        const vh = k.v * H * 0.07;
+        ctx.fillStyle = `rgba(${k.c >= k.o ? UP : DOWN},0.12)`;
+        ctx.fillRect(xOf(k.i) - step * 0.3, H - vh, step * 0.6, vh);
+      }
+
+      // Candles.
+      const body = Math.max(3, step * 0.58);
+      for (const k of view) {
+        const x = xOf(k.i), rising = k.c >= k.o, col = rising ? UP : DOWN;
+        ctx.strokeStyle = `rgba(${col},0.45)`;
+        ctx.beginPath(); ctx.moveTo(Math.round(x) + 0.5, y(k.h)); ctx.lineTo(Math.round(x) + 0.5, y(k.l)); ctx.stroke();
+        const y1 = y(Math.max(k.o, k.c)), y2 = y(Math.min(k.o, k.c));
+        ctx.fillStyle = `rgba(${col},${rising ? 0.32 : 0.4})`;
+        ctx.fillRect(x - body / 2, y1, body, Math.max(1, y2 - y1));
+      }
+
+      // EMA 20.
+      const grad = ctx.createLinearGradient(0, 0, W, 0);
+      grad.addColorStop(0, 'rgba(56,189,248,0.25)');
+      grad.addColorStop(0.6, 'rgba(56,189,248,0.75)');
+      grad.addColorStop(1, 'rgba(192,132,252,0.9)');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 1.8;
+      ctx.shadowColor = 'rgba(56,189,248,0.6)';
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      view.forEach((k, n) => (n ? ctx.lineTo(xOf(k.i), y(k.ema)) : ctx.moveTo(xOf(k.i), y(k.ema))));
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = 1;
+
+      // Last price line and tag.
+      const ly = y(liveClose), rising = liveClose >= live.o;
+      ctx.strokeStyle = `rgba(${rising ? UP : DOWN},0.4)`;
+      ctx.setLineDash([3, 4]);
+      ctx.beginPath(); ctx.moveTo(0, ly); ctx.lineTo(W - axis + 4, ly); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = `rgba(${rising ? UP : DOWN},0.9)`;
+      ctx.beginPath(); ctx.roundRect(W - axis + 2, ly - 9, axis - 6, 18, 5); ctx.fill();
+      ctx.fillStyle = '#04120f';
+      ctx.font = '700 10px Poppins, Arial, sans-serif';
+      ctx.fillText(fmt(liveClose, W < 700 ? 0 : 1), W - 8, ly + 3.5);
+
+      // Terminal legend.
+      if (W >= 700) {
+        ctx.textAlign = 'left';
+        ctx.font = '600 10px Poppins, Arial, sans-serif';
+        if ('letterSpacing' in ctx) ctx.letterSpacing = '1.5px';
+        ctx.fillStyle = 'rgba(148,163,184,0.5)';
+        ctx.fillText('1D', 24, top - 14);
+        ctx.fillStyle = 'rgba(56,189,248,0.7)';
+        ctx.fillText('EMA 20', 52, top - 14);
+        ctx.fillStyle = 'rgba(148,163,184,0.5)';
+        ctx.fillText('BB (20, 2)', 112, top - 14);
+        ctx.fillStyle = `rgba(${UP},0.6)`;
+        ctx.fillText('VOL', 192, top - 14);
+        if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+      }
+    }
+
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const t0 = performance.now();
+    function frame(now) {
+      draw(now - t0);
+      if (!still) requestAnimationFrame(frame);
+    }
+    resize();
+    addEventListener('resize', () => { resize(); if (still) draw(0); });
+    document.fonts.ready.then(() => requestAnimationFrame(frame));
+  })();
+  </script>
+</body>
+</html>

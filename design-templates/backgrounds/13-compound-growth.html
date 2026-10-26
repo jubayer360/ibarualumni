@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Compound Growth</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.3"></script>
+  <script src="https://unpkg.com/lucide@0.546.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="shared/base.css" />
+  <style>
+    /* Graph paper: fine lines every 16px, heavier every 80px. */
+    .bg-layer {
+      background:
+        radial-gradient(ellipse 50% 40% at 100% 20%, rgba(45, 212, 191, 0.10), transparent 70%),
+        radial-gradient(ellipse 50% 40% at 0% 90%, rgba(37, 99, 235, 0.12), transparent 70%),
+        linear-gradient(rgba(148, 163, 184, 0.05) 1px, transparent 1px) 0 0 / 80px 80px,
+        linear-gradient(90deg, rgba(148, 163, 184, 0.05) 1px, transparent 1px) 0 0 / 80px 80px,
+        linear-gradient(rgba(148, 163, 184, 0.022) 1px, transparent 1px) 0 0 / 16px 16px,
+        linear-gradient(90deg, rgba(148, 163, 184, 0.022) 1px, transparent 1px) 0 0 / 16px 16px;
+    }
+    .calm { position: absolute; inset: 0; background: radial-gradient(ellipse 70% 30% at 50% 32%, rgba(4, 7, 17, 0.72), rgba(4, 7, 17, 0) 100%); }
+    /* The chart stretches to any screen shape; strokes stay 1–2px. */
+    #curve { position: absolute; inset: 0; width: 100%; height: 100%; }
+    @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+    .draw { stroke-dasharray: 1; animation: draw 2.6s 0.2s cubic-bezier(.5, 0, .2, 1) both; }
+    @keyframes run { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -1; } }
+    .pulse { stroke-dasharray: 0.035 1; animation: run 5s 2.8s linear infinite; }
+    @keyframes rise { from { opacity: 0; } to { opacity: 1; } }
+    .area { animation: rise 1.6s 1.2s ease-out both; }
+
+    .pt { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: #040711; border: 2px solid #2DD4BF; box-shadow: 0 0 12px rgba(45, 212, 191, 0.6); animation: rise 0.5s ease-out both; }
+    .pt span { position: absolute; right: 12px; bottom: 8px; font: 700 11px Poppins, Arial, sans-serif; color: rgba(45, 212, 191, 0.85); white-space: nowrap; }
+    .pt span i { font-style: normal; font-weight: 500; color: rgba(148, 163, 184, 0.7); margin-left: 4px; }
+
+    .axis { position: absolute; font: 600 10px Poppins, Arial, sans-serif; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(148, 163, 184, 0.55); white-space: nowrap; }
+    .axis.y { left: 4px; top: 58%; transform: rotate(-90deg); transform-origin: left top; }
+    .axis.y b { color: rgba(56, 189, 248, 0.85); letter-spacing: 0.06em; font-size: 12px; text-transform: none; margin-right: 10px; }
+    .axis.r { right: 4px; top: 54%; transform: rotate(90deg) translateX(-50%); transform-origin: right top; }
+    .axis.r b { color: rgba(45, 212, 191, 0.85); }
+    @media (min-width: 900px) {
+      .axis { font-size: 11px; }
+      .axis.y { left: 14px; }
+      .axis.r { right: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="bg-layer" aria-hidden="true">
+      <svg id="curve" viewBox="0 0 100 100" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="calm"></div>
+      <div id="points"></div>
+      <div class="axis y"><b>FV = PV (1 + r)ⁿ</b>future value · 12% a year</div>
+      <div class="axis r"><b>Rule of 72</b> · 72 ÷ 12 = 6 years to double</div>
+    </div>
+  </div>
+  <script src="shared/home.js"></script>
+  <script>
+  // Compound interest on graph paper: ৳1 growing at 12% a year for 40 years.
+  // By the Rule of 72 it doubles about every 6 years, and each doubling is
+  // marked. Drawn in a 0–100 box stretched to the screen, so it fits phones
+  // and desktops without any JavaScript layout.
+  (function () {
+    const R = 0.12, YEARS = 40, END = (1 + R) ** YEARS;
+    const x = (t) => 4 + (t / YEARS) * 92;
+    const y = (v) => 95 - ((v - 1) / (END - 1)) * 86;
+
+    let d = '';
+    for (let t = 0; t <= YEARS; t += 0.5) d += `${t ? 'L' : 'M'}${x(t).toFixed(2)} ${y((1 + R) ** t).toFixed(2)}`;
+    const guides = [18, 24, 30, 36].map((t) => (1 + R) ** t).map((m) => `<path d="M0 ${y(m).toFixed(2)}H100" stroke="rgba(45,212,191,0.12)" stroke-dasharray="3 5" vector-effect="non-scaling-stroke" />`).join('');
+
+    document.getElementById('curve').innerHTML = `
+      <defs>
+        <linearGradient id="under" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stop-color="#38BDF8" stop-opacity="0.22" />
+          <stop offset="1" stop-color="#38BDF8" stop-opacity="0" />
+        </linearGradient>
+        <linearGradient id="line" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stop-color="#38BDF8" stop-opacity="0.5" />
+          <stop offset="0.75" stop-color="#38BDF8" />
+          <stop offset="1" stop-color="#2DD4BF" />
+        </linearGradient>
+      </defs>
+      ${guides}
+      <path d="M4 95H96" stroke="rgba(148,163,184,0.3)" vector-effect="non-scaling-stroke" />
+      <path class="area" d="${d}L96 95L4 95Z" fill="url(#under)" />
+      <path class="draw" pathLength="1" d="${d}" fill="none" stroke="url(#line)" stroke-width="2.4" vector-effect="non-scaling-stroke" stroke-linejoin="round" />
+      <path class="pulse" pathLength="1" d="${d}" fill="none" stroke="#E0F2FE" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke" />`;
+
+    // A point at each doubling: year 6, 12, 18 ... (Rule of 72 at 12%).
+    document.getElementById('points').innerHTML = [6, 12, 18, 24, 30, 36].map((t, i) => {
+      const v = (1 + R) ** t;
+      return `<div class="pt" style="left:${x(t)}%; top:${y(v)}%; animation-delay:${(1 + i * 0.25).toFixed(2)}s"><span>×${Math.round(v)}<i>yr ${t}</i></span></div>`;
+    }).join('');
+  })();
+  </script>
+</body>
+</html>

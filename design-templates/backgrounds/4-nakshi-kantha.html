@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nakshi Kantha</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.3"></script>
+  <script src="https://unpkg.com/lucide@0.546.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="shared/base.css" />
+  <style>
+    .bg-layer {
+      background:
+        radial-gradient(circle at 5% 48%, rgba(37, 99, 235, 0.13), transparent 34%),
+        radial-gradient(circle at 96% 58%, rgba(168, 85, 247, 0.11), transparent 34%);
+    }
+    #kantha { position: absolute; inset: 0; width: 100%; height: 100%; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .tier { transform-box: view-box; animation: spin var(--dur) linear infinite; }
+    .tier.ccw { animation-direction: reverse; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="bg-layer" aria-hidden="true"><svg id="kantha" xmlns="http://www.w3.org/2000/svg"></svg></div>
+  </div>
+  <script src="shared/home.js"></script>
+  <script>
+  // Nakshi kantha, the stitched quilt of Rajshahi and greater Bengal: the
+  // ground is rows of rippling running stitch, and the two lotus (padma)
+  // medallions sit where today's orbs are. Thread colours are the four metric
+  // colours from the homepage, so the pattern belongs to the app.
+  (function () {
+    const svg = document.getElementById('kantha');
+    const STITCH = 'stroke-dasharray="5 4" stroke-linecap="round" fill="none"';
+
+    const P = (r, a) => [r * Math.cos(a), r * Math.sin(a)];
+    const f = (n) => n.toFixed(1);
+
+    function petals(count, r1, r2, width, offset) {
+      let d = '';
+      for (let i = 0; i < count; i++) {
+        const a = offset + (i / count) * Math.PI * 2;
+        const half = (Math.PI / count) * width;
+        const [bx1, by1] = P(r1, a - half), [bx2, by2] = P(r1, a + half);
+        const [tx, ty] = P(r2, a);
+        const [c1x, c1y] = P(r1 + (r2 - r1) * 0.62, a - half * 1.35);
+        const [c2x, c2y] = P(r1 + (r2 - r1) * 0.62, a + half * 1.35);
+        d += `M${f(bx1)} ${f(by1)}Q${f(c1x)} ${f(c1y)} ${f(tx)} ${f(ty)}Q${f(c2x)} ${f(c2y)} ${f(bx2)} ${f(by2)}`;
+      }
+      return d;
+    }
+
+    function veins(count, r1, r2, offset) {
+      let d = '';
+      for (let i = 0; i < count; i++) {
+        const a = offset + (i / count) * Math.PI * 2;
+        const [x1, y1] = P(r1, a), [x2, y2] = P(r2, a);
+        d += `M${f(x1)} ${f(y1)}L${f(x2)} ${f(y2)}`;
+      }
+      return d;
+    }
+
+    function zigzag(teeth, r1, r2) {
+      let d = '';
+      for (let i = 0; i <= teeth * 2; i++) {
+        const [x, y] = P(i % 2 ? r2 : r1, (i / (teeth * 2)) * Math.PI * 2);
+        d += (i ? 'L' : 'M') + f(x) + ' ' + f(y);
+      }
+      return d;
+    }
+
+    function seeds(count, r, size) {
+      let s = '';
+      for (let i = 0; i < count; i++) {
+        const [x, y] = P(r, (i / count) * Math.PI * 2);
+        s += `<circle cx="${f(x)}" cy="${f(y)}" r="${size}" />`;
+      }
+      return s;
+    }
+
+    // One lotus medallion. threads = [petal, inner petal, band, rays].
+    function lotus(cx, cy, R, threads, o) {
+      const [t1, t2, t3, t4] = threads;
+      const g = (cls, dur, body) => `<g class="tier ${cls}" style="--dur:${dur}s; transform-origin:${cx}px ${cy}px">${body}</g>`;
+      const at = `transform="translate(${f(cx)} ${f(cy)})"`;
+      return `
+        <g ${at} stroke-width="1.4">
+          <circle r="${f(R * 0.1)}" stroke="${t3}" stroke-opacity="${o}" ${STITCH} />
+          <g fill="${t1}" fill-opacity="${o * 1.6}">${seeds(8, R * 0.055, 1.6)}</g>
+        </g>
+        ${g('', 260, `<g ${at} stroke-width="1.4">
+          <path d="${petals(8, R * 0.12, R * 0.4, 0.78, 0)}" stroke="${t1}" stroke-opacity="${o}" ${STITCH} />
+          <path d="${petals(8, R * 0.15, R * 0.31, 0.5, 0)}" stroke="${t2}" stroke-opacity="${o * 0.8}" ${STITCH} />
+          <path d="${veins(8, R * 0.16, R * 0.27, 0)}" stroke="${t2}" stroke-opacity="${o * 0.7}" ${STITCH} />
+        </g>`)}
+        <g ${at} stroke-width="1.3">
+          <circle r="${f(R * 0.43)}" stroke="${t3}" stroke-opacity="${o * 0.9}" ${STITCH} />
+          <path d="${zigzag(40, R * 0.45, R * 0.5)}" stroke="${t3}" stroke-opacity="${o * 0.8}" ${STITCH} />
+          <circle r="${f(R * 0.52)}" stroke="${t3}" stroke-opacity="${o * 0.9}" ${STITCH} />
+        </g>
+        ${g('ccw', 340, `<g ${at} stroke-width="1.4">
+          <path d="${petals(16, R * 0.54, R * 0.8, 0.82, Math.PI / 16)}" stroke="${t2}" stroke-opacity="${o}" ${STITCH} />
+          <path d="${petals(16, R * 0.57, R * 0.71, 0.48, Math.PI / 16)}" stroke="${t1}" stroke-opacity="${o * 0.75}" ${STITCH} />
+        </g>`)}
+        <g ${at} stroke-width="1.3">
+          <circle r="${f(R * 0.83)}" stroke="${t3}" stroke-opacity="${o * 0.8}" ${STITCH} />
+          <g fill="${t4}" fill-opacity="${o * 1.4}">${seeds(72, R * 0.86, 1.3)}</g>
+        </g>
+        ${g('', 420, `<g ${at} stroke-width="1.2">
+          <path d="${petals(36, R * 0.89, R * 1.0, 0.7, 0)}" stroke="${t4}" stroke-opacity="${o * 0.85}" ${STITCH} />
+        </g>`)}
+        <g ${at}><circle r="${f(R * 1.035)}" stroke="${t3}" stroke-opacity="${o * 0.6}" stroke-width="1.2" stroke-dasharray="10 6" stroke-linecap="round" fill="none" /></g>`;
+    }
+
+    // Small folk motifs from kantha borders: fish, paisley (kalka), leaf sprig, sun.
+    const MOTIFS = {
+      fish: 'M-26 0Q-6 -16 18 0Q-6 16 -26 0ZM18 0L30 -10L28 0L30 10ZM-14 -2.5a1.6 1.6 0 1 0 0.1 0M-4 -6Q0 0 -4 6M4 -6Q8 0 4 6',
+      kalka: 'M0 26Q-22 18 -18 -4Q-14 -24 6 -24Q20 -22 18 -10Q16 -2 6 -4Q-2 -6 2 -14M0 26Q16 14 18 -10M-8 6Q-6 -6 4 -12',
+      sprig: 'M0 30Q2 0 -4 -30M0 18Q-16 14 -18 4Q-6 4 0 14M1 4Q16 0 18 -10Q6 -10 1 0M-1 -10Q-14 -14 -14 -24Q-4 -22 -2 -14',
+      sun: 'M0 -11a11 11 0 1 0 0.1 0M0 -5a5 5 0 1 0 0.1 0M0 -16L0 -26M0 16L0 26M-16 0L-26 0M16 0L26 0M11 -11L18 -18M-11 11L-18 18M11 11L18 18M-11 -11L-18 -18',
+    };
+    const motif = (name, x, y, color, scale, flip) =>
+      `<path d="${MOTIFS[name]}" transform="translate(${f(x)} ${f(y)}) scale(${flip ? -scale : scale} ${scale})" stroke="${color}" stroke-opacity="0.32" stroke-width="${(1.3 / scale).toFixed(2)}" stroke-dasharray="${(4 / scale).toFixed(1)} ${(3.5 / scale).toFixed(1)}" stroke-linecap="round" fill="none" />`;
+
+    function build() {
+      const W = innerWidth, H = innerHeight;
+      const narrow = W < 700;
+      const R = narrow ? W * 0.62 : Math.min(W * 0.29, 430);
+      const blues = ['#38BDF8', '#60A5FA', '#2DD4BF', '#38BDF8'];
+      const purples = ['#C084FC', '#F472B6', '#FB923C', '#C084FC'];
+
+      let art = `
+        <defs>
+          <pattern id="ground" width="96" height="16" patternUnits="userSpaceOnUse">
+            <path d="M0 8Q24 4 48 8T96 8" stroke="rgb(148,163,184)" stroke-opacity="0.07" stroke-width="1" stroke-dasharray="4 5" stroke-linecap="round" fill="none" />
+          </pattern>
+          <radialGradient id="hush" cx="${W / 2}" cy="${H * 0.36}" r="${Math.max(W, H) * 0.5}" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#040711" stop-opacity="0.85" />
+            <stop offset="0.55" stop-color="#040711" stop-opacity="0.2" />
+            <stop offset="1" stop-color="#040711" stop-opacity="0" />
+          </radialGradient>
+        </defs>
+        <rect width="${W}" height="${H}" fill="url(#ground)" />
+        <rect width="${W}" height="${H}" fill="url(#hush)" />`;
+
+      if (narrow) {
+        art += lotus(W * 0.02, H * 0.3, R, blues, 0.24);
+        art += lotus(W * 1.0, H * 0.78, R, purples, 0.22);
+      } else {
+        art += lotus(W * 0.055, H * 0.49, R, blues, 0.3);
+        art += lotus(W * 0.975, H * 0.59, R, purples, 0.27);
+        art += motif('kalka', W * 0.235, H * 0.18, '#2DD4BF', 1.1);
+        art += motif('fish', W * 0.775, H * 0.16, '#FB923C', 1.1, true);
+        art += motif('sprig', W * 0.255, H * 0.87, '#C084FC', 1);
+        art += motif('sun', W * 0.745, H * 0.88, '#38BDF8', 1);
+      }
+
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      svg.innerHTML = art;
+    }
+
+    build();
+    let pending;
+    addEventListener('resize', () => { clearTimeout(pending); pending = setTimeout(build, 120); });
+  })();
+  </script>
+</body>
+</html>

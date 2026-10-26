@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Case Room</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Caveat:wght@500;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.3"></script>
+  <script src="https://unpkg.com/lucide@0.546.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="shared/base.css" />
+  <style>
+    /* Night chalkboard: chalk dust haze and faint eraser sweeps. */
+    .bg-layer {
+      background:
+        radial-gradient(ellipse 30% 22% at 16% 30%, rgba(226, 232, 240, 0.035), transparent 70%),
+        radial-gradient(ellipse 34% 24% at 84% 62%, rgba(226, 232, 240, 0.03), transparent 70%),
+        radial-gradient(ellipse 45% 50% at 4% 50%, rgba(37, 99, 235, 0.10), transparent 70%),
+        radial-gradient(ellipse 45% 50% at 98% 55%, rgba(168, 85, 247, 0.09), transparent 70%);
+    }
+    .item { position: absolute; }
+    .item svg { display: block; width: 100%; height: auto; overflow: visible; filter: url(#chalk); }
+
+    .ln, .ac, .am { fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+    .ln { stroke: rgba(226, 232, 240, 0.34); }
+    .ac { stroke: rgba(56, 189, 248, 0.6); }
+    .am { stroke: rgba(251, 146, 60, 0.6); }
+    .dash { stroke-dasharray: 4 5; }
+    .tx, .ta, .tm { font-family: Caveat, cursive; font-weight: 500; font-size: 16px; }
+    .tx { fill: rgba(226, 232, 240, 0.5); }
+    .ta { fill: rgba(56, 189, 248, 0.75); }
+    .tm { fill: rgba(251, 146, 60, 0.75); }
+    .h { font-size: 20px; font-weight: 700; }
+    .big { font-size: 44px; font-weight: 700; }
+    .f { font-size: 23px; }
+    .sm { font-size: 13px; }
+    .fill-a { fill: rgba(56, 189, 248, 0.12); stroke: none; }
+    .fill-m { fill: rgba(244, 114, 182, 0.08); stroke: none; }
+
+    /* Chalk going on: each stroke draws itself once, text fades in after. */
+    @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+    @keyframes appear { from { opacity: 0; } to { opacity: 1; } }
+    .item [pathLength] { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.4s ease-out forwards; animation-delay: var(--d); }
+    .item .dash[pathLength] { stroke-dasharray: 0.03 0.04; }
+    .item text { opacity: 0; animation: appear 0.9s ease-out forwards; animation-delay: calc(var(--d) + 0.6s); }
+    @media (prefers-reduced-motion: reduce) {
+      .item [pathLength] { stroke-dashoffset: 0; }
+      .item text { opacity: 1; }
+    }
+
+    /* Phones: four smaller notes tucked into the corners and edges. */
+    @media (max-width: 700px) {
+      .item { opacity: 0.45; width: calc(var(--w) * 0.58) !important; }
+      .m-hide, [data-id="forces"], [data-id="capm"], [data-id="wacc"] { display: none; }
+      [data-id="bcg"] { top: 10.5% !important; }
+      [data-id="accounting"] { top: 50% !important; left: 2% !important; }
+      [data-id="breakeven"] { top: 71% !important; }
+      [data-id="npv"] { top: 92% !important; }
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <filter id="chalk" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7" result="noise" />
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.8" />
+    </filter>
+  </svg>
+  <div id="app">
+    <div class="bg-layer" aria-hidden="true" id="board"></div>
+  </div>
+  <script src="shared/home.js"></script>
+  <script>
+  // The case room: frameworks and formulas every BBA/MBA student meets,
+  // chalked around the edges of the page. Strategy (Five Forces, SWOT, BCG),
+  // economics (supply and demand), accounting (A = L + E, T-account),
+  // finance (NPV, CAPM, WACC), cost (break-even) and marketing (4Ps).
+  (function () {
+    const arrow = (x1, y1, x2, y2, cls = 'ln') => {
+      const a = Math.atan2(y2 - y1, x2 - x1), s = 7;
+      const h1 = [x2 - s * Math.cos(a - 0.45), y2 - s * Math.sin(a - 0.45)];
+      const h2 = [x2 - s * Math.cos(a + 0.45), y2 - s * Math.sin(a + 0.45)];
+      return `<path class="${cls}" d="M${x1} ${y1}L${x2} ${y2}M${h1[0].toFixed(1)} ${h1[1].toFixed(1)}L${x2} ${y2}L${h2[0].toFixed(1)} ${h2[1].toFixed(1)}" />`;
+    };
+    const box = (x, y, w, h, label, cls = 'ln', tcls = 'tx') =>
+      `<rect class="${cls}" x="${x}" y="${y}" width="${w}" height="${h}" rx="6" /><text class="${tcls}" x="${x + w / 2}" y="${y + h / 2 + 5}" text-anchor="middle">${label}</text>`;
+
+    const ITEMS = [
+      {
+        id: 'forces', pos: 'left:2.2%; top:12%', w: 250, vb: '0 0 270 232',
+        svg: `
+          <text class="tx h" x="0" y="16">Porter's Five Forces</text>
+          <path class="ln" d="M0 23Q70 27 150 21" />
+          ${box(95, 40, 80, 38, 'New entrants')}
+          ${box(92, 112, 86, 44, 'Rivalry', 'ac', 'ta')}
+          ${box(95, 190, 80, 38, 'Substitutes')}
+          ${box(0, 115, 74, 38, 'Suppliers')}
+          ${box(196, 115, 74, 38, 'Buyers')}
+          ${arrow(135, 79, 135, 109)}${arrow(135, 189, 135, 159)}${arrow(75, 134, 90, 134)}${arrow(195, 134, 180, 134)}`,
+      },
+      {
+        id: 'accounting', pos: 'left:3%; top:39%', w: 200, vb: '0 0 210 128',
+        svg: `
+          <text class="tx big" x="0" y="40">A = L + E</text>
+          <text class="tx sm" x="2" y="60">Assets = Liabilities + Equity</text>
+          <path class="ln" d="M20 80H190M105 80V126" />
+          <text class="ta" x="58" y="76" text-anchor="middle">Dr</text>
+          <text class="tm" x="150" y="76" text-anchor="middle">Cr</text>
+          <text class="tx" x="94" y="100" text-anchor="end">1,200</text>
+          <text class="tx" x="94" y="120" text-anchor="end">450</text>
+          <text class="tx" x="182" y="100" text-anchor="end">1,650</text>`,
+      },
+      {
+        id: 'swot', pos: 'left:2.5%; top:57%', w: 150, vb: '0 0 190 200', cls: 'm-hide',
+        svg: `
+          <text class="tx h" x="20" y="16">SWOT</text>
+          <rect class="ln" x="20" y="28" width="160" height="160" rx="4" />
+          <path class="ln" d="M100 28V188M20 108H180" />
+          <text class="ta big" x="60" y="86" text-anchor="middle">S</text>
+          <text class="tm big" x="140" y="86" text-anchor="middle">W</text>
+          <text class="ta big" x="60" y="166" text-anchor="middle">O</text>
+          <text class="tm big" x="140" y="166" text-anchor="middle">T</text>
+          <text class="tx sm" x="12" y="68" transform="rotate(-90 12 68)" text-anchor="middle">internal</text>
+          <text class="tx sm" x="12" y="148" transform="rotate(-90 12 148)" text-anchor="middle">external</text>`,
+      },
+      {
+        id: 'fourp', pos: 'left:19.5%; top:82%', w: 140, vb: '0 0 150 120', cls: 'm-hide',
+        svg: `
+          <circle class="am" cx="24" cy="24" r="20" />
+          <text class="tm h" x="24" y="31" text-anchor="middle">4P</text>
+          <text class="tx" x="54" y="20">Product</text>
+          <text class="tx" x="54" y="42">Price</text>
+          <text class="tx" x="54" y="64">Place</text>
+          <text class="tx" x="54" y="86">Promotion</text>
+          <path class="ln" d="M44 24Q49 50 50 82" />`,
+      },
+      {
+        id: 'npv', pos: 'left:2%; top:83%', w: 240, vb: '0 0 260 70',
+        svg: `
+          <text class="tx f" x="0" y="42">NPV =</text>
+          <text class="ta" x="70" y="49" font-size="38">Σ</text>
+          <text class="tx" x="128" y="28" text-anchor="middle" font-size="20">CF<tspan font-size="13" dy="4">t</tspan></text>
+          <path class="ln" d="M100 37H158" />
+          <text class="tx" x="129" y="62" text-anchor="middle" font-size="20">(1 + r)<tspan font-size="13" dy="-9">t</tspan></text>
+          <text class="tx f" x="166" y="42">− C<tspan font-size="14" dy="5">0</tspan></text>`,
+      },
+      {
+        id: 'bcg', pos: 'right:2.2%; top:12%', w: 210, vb: '0 0 232 214',
+        svg: `
+          <text class="tx h" x="30" y="16">BCG Matrix</text>
+          <rect class="ln" x="30" y="28" width="196" height="168" rx="4" />
+          <path class="ln" d="M128 28V196M30 112H226" />
+          <text class="ta" x="79" y="48" text-anchor="middle">Stars ★</text>
+          <text class="tx" x="177" y="48" text-anchor="middle">Question ?</text>
+          <text class="tm" x="79" y="132" text-anchor="middle">Cash cows $</text>
+          <text class="tx" x="177" y="132" text-anchor="middle">Dogs</text>
+          <circle class="ac" cx="74" cy="82" r="15" /><circle class="ln" cx="168" cy="80" r="8" />
+          <circle class="am" cx="88" cy="164" r="19" /><circle class="ln" cx="182" cy="168" r="6" />
+          ${arrow(14, 196, 14, 36)}
+          <text class="tx sm" x="8" y="118" transform="rotate(-90 8 118)" text-anchor="middle">growth</text>
+          <text class="tx sm" x="128" y="212" text-anchor="middle">← market share</text>`,
+      },
+      {
+        id: 'capm', pos: 'right:2.5%; top:37%', w: 260, vb: '0 0 280 50',
+        svg: `
+          <text class="tx f" x="0" y="34">E(R<tspan font-size="14" dy="5">i</tspan><tspan dy="-5">) = R</tspan><tspan font-size="14" dy="5">f</tspan><tspan dy="-5"> + </tspan><tspan class="ta">β</tspan><tspan>[E(R</tspan><tspan font-size="14" dy="5">m</tspan><tspan dy="-5">) − R</tspan><tspan font-size="14" dy="5">f</tspan><tspan dy="-5">]</tspan></text>
+          <path class="ac" d="M2 44Q120 50 262 42" />
+          <text class="ta sm" x="262" y="14" text-anchor="end">CAPM</text>`,
+      },
+      {
+        id: 'market', pos: 'right:3%; top:46%', w: 190, vb: '0 0 212 194', cls: 'm-hide',
+        svg: `
+          ${arrow(25, 175, 25, 22)}${arrow(25, 175, 206, 175)}
+          <text class="tx" x="10" y="26">P</text><text class="tx" x="198" y="192">Q</text>
+          <path class="ln" d="M40 40L180 160" /><text class="tx" x="186" y="166">D</text>
+          <path class="ln" d="M40 160L180 40" /><text class="tx" x="186" y="42">S</text>
+          <path class="am dash" d="M62 40L202 160" /><text class="tm" x="196" y="148">D′</text>
+          ${arrow(120, 70, 138, 70, 'am')}
+          <path class="ln dash" d="M110 100H25M110 100V175" />
+          <circle class="ac" cx="110" cy="100" r="3.5" /><circle class="am" cx="121" cy="90.6" r="3.5" />
+          <text class="ta sm" x="6" y="104">P*</text><text class="ta sm" x="104" y="190">Q*</text>`,
+      },
+      {
+        id: 'breakeven', pos: 'right:2.5%; top:67%', w: 200, vb: '0 0 222 196',
+        svg: `
+          <text class="tx h" x="25" y="16">Break-even</text>
+          ${arrow(25, 175, 25, 26)}${arrow(25, 175, 214, 175)}
+          <path class="fill-a" d="M145 88L205 45L205 65Z" />
+          <path class="fill-m" d="M25 175L145 88L25 135Z" />
+          <path class="ln dash" d="M25 135H205" /><text class="tx sm" x="208" y="139">FC</text>
+          <path class="ln" d="M25 135L205 65" /><text class="tx sm" x="208" y="68">TC</text>
+          <path class="ac" d="M25 175L205 45" /><text class="ta sm" x="208" y="44">TR</text>
+          <circle class="am" cx="145" cy="88" r="4" />
+          <text class="tm" x="132" y="76" text-anchor="end">BEP</text>
+          <text class="ta sm" x="186" y="84" text-anchor="middle">profit</text>
+          <text class="tx sm" x="52" y="152">loss</text>`,
+      },
+      {
+        id: 'eoq', pos: 'right:16.5%; top:56%', w: 130, vb: '0 0 140 64', cls: 'm-hide',
+        svg: `
+          <text class="tx f" x="0" y="38">EOQ =</text>
+          <path class="ln" d="M64 34L70 30L77 52L86 8H138" />
+          <text class="tx" x="112" y="27" text-anchor="middle" font-size="19">2DS</text>
+          <path class="ln" d="M92 33H132" />
+          <text class="tx" x="112" y="52" text-anchor="middle" font-size="19">H</text>`,
+      },
+      {
+        id: 'wacc', pos: 'right:2%; top:89%', w: 290, vb: '0 0 310 46',
+        svg: `
+          <text class="tx f" x="0" y="30"><tspan class="tm">WACC</tspan> = E/V · R<tspan font-size="14" dy="5">e</tspan><tspan dy="-5"> + D/V · R</tspan><tspan font-size="14" dy="5">d</tspan><tspan dy="-5">(1 − T)</tspan></text>`,
+      },
+    ];
+
+    const board = document.getElementById('board');
+    board.innerHTML = ITEMS.map((it, k) => `
+      <div class="item ${it.cls || ''}" data-id="${it.id}" style="${it.pos}; width:${it.w}px; --w:${it.w}px; --d:${(0.3 + k * 0.28).toFixed(2)}s">
+        <svg viewBox="${it.vb}" xmlns="http://www.w3.org/2000/svg">${it.svg}</svg>
+      </div>`).join('');
+    board.querySelectorAll('path, rect, circle, line').forEach((el) => {
+      if (!el.classList.contains('fill-a') && !el.classList.contains('fill-m')) el.setAttribute('pathLength', '1');
+    });
+
+    // Every few seconds the lecturer re-traces one coloured mark.
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const marks = [...board.querySelectorAll('.ac[pathLength], .am[pathLength]')];
+      setInterval(() => {
+        const el = marks[Math.floor(Math.random() * marks.length)];
+        el.style.animation = 'none';
+        void el.getBoundingClientRect();
+        el.style.animation = 'draw 1.2s ease-out forwards';
+        el.style.animationDelay = '0s';
+      }, 3500);
+    }
+  })();
+  </script>
+</body>
+</html>

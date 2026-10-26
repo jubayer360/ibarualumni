@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ledger</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Caveat:wght@500;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.3"></script>
+  <script src="https://unpkg.com/lucide@0.546.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="shared/base.css" />
+  <style>
+    /* Journal paper. Phone columns: margin | particulars | Dr | Cr.
+       Desktop adds date and ledger-folio columns. */
+    .bg-layer {
+      --row: 30px;
+      --margin: 26px;
+      --dr: 132px;   /* distance of the debit column's left rule from the right edge */
+      --cr: 70px;
+      --end: 8px;
+      background:
+        radial-gradient(ellipse 50% 40% at 0% 30%, rgba(37, 99, 235, 0.10), transparent 70%),
+        radial-gradient(ellipse 50% 40% at 100% 70%, rgba(168, 85, 247, 0.08), transparent 70%),
+        repeating-linear-gradient(to bottom, transparent 0 calc(var(--row) - 1px), rgba(56, 189, 248, 0.075) calc(var(--row) - 1px) var(--row));
+    }
+    .rule { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(148, 163, 184, 0.14); }
+    .rule.margin { left: var(--margin); width: 4px; border-left: 1px solid rgba(244, 114, 182, 0.35); border-right: 1px solid rgba(244, 114, 182, 0.35); background: none; }
+    .rule.dr { right: var(--dr); }
+    .rule.cr { right: var(--cr); }
+    .rule.end { right: var(--end); }
+    .rule.date, .rule.lf { display: none; }
+
+    .line { position: absolute; height: var(--row); display: flex; align-items: flex-end; padding-bottom: 4px; box-sizing: border-box; white-space: nowrap; font: 500 17px Caveat, cursive; color: rgba(226, 232, 240, 0.5); clip-path: inset(0 100% 0 0); animation: write 0.7s ease-out forwards; animation-delay: var(--d); }
+    @keyframes write { to { clip-path: inset(0 0 0 0); } }
+    .line.part { left: calc(var(--margin) + 12px); right: calc(var(--dr) + 8px); overflow: hidden; color: rgba(226, 232, 240, 0.4); }
+    /* Hush the ink behind the headline and search; it shows at the edges and below. */
+    .calm { position: absolute; inset: 0; z-index: 1; background: radial-gradient(ellipse 85% 34% at 50% 27%, rgba(4, 7, 17, 0.9), rgba(4, 7, 17, 0.82) 50%, rgba(4, 7, 17, 0) 100%); }
+    .line.part.to { padding-left: 26px; }
+    .line.part.note { font-size: 14px; color: rgba(148, 163, 184, 0.5); padding-left: 10px; }
+    .line.amt { justify-content: flex-end; font-weight: 700; color: rgba(56, 189, 248, 0.7); }
+    .line.amt.dr { right: calc(var(--cr) + 6px); width: calc(var(--dr) - var(--cr) - 12px); }
+    .line.amt.cr { right: calc(var(--end) + 6px); width: calc(var(--cr) - var(--end) - 12px); color: rgba(251, 146, 60, 0.75); }
+    .line.amt.total { box-shadow: inset 0 1px 0 rgba(226, 232, 240, 0.4); border-bottom: 3px double rgba(226, 232, 240, 0.45); }
+    @media (prefers-reduced-motion: reduce) { .line { clip-path: none; } }
+    .line.date, .line.lf { display: none; color: rgba(148, 163, 184, 0.55); }
+    .head { position: absolute; height: var(--row); display: flex; align-items: flex-end; padding-bottom: 6px; box-sizing: border-box; font: 700 9px Poppins, Arial, sans-serif; letter-spacing: 0.18em; color: rgba(148, 163, 184, 0.6); white-space: nowrap; }
+    .head.part { left: calc(var(--margin) + 12px); }
+    .head.dr { right: calc(var(--cr) + 6px); width: calc(var(--dr) - var(--cr) - 12px); justify-content: flex-end; color: rgba(56, 189, 248, 0.75); }
+    .head.cr { right: calc(var(--end) + 6px); width: calc(var(--cr) - var(--end) - 12px); justify-content: flex-end; color: rgba(251, 146, 60, 0.75); }
+    .head.date, .head.lf { display: none; }
+
+    @media (min-width: 900px) {
+      .bg-layer { --row: 32px; --margin: 120px; --dr: 330px; --cr: 180px; --end: 30px; --lf: 400px; }
+      .rule.date { display: block; left: 30px; }
+      .rule.lf { display: block; right: var(--lf); }
+      .line { font-size: 20px; }
+      .line.part { right: calc(var(--lf) + 8px); }
+      .line.part.note { font-size: 16px; }
+      .line.date { display: flex; left: 38px; width: 76px; }
+      .line.lf { display: flex; right: calc(var(--dr) + 6px); width: calc(var(--lf) - var(--dr) - 12px); justify-content: center; }
+      .head { font-size: 10px; }
+      .head.date { display: flex; left: 38px; }
+      .head.lf { display: flex; right: calc(var(--dr) + 6px); width: calc(var(--lf) - var(--dr) - 12px); justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="bg-layer" aria-hidden="true" id="paper">
+      <div class="rule date"></div><div class="rule margin"></div><div class="rule lf"></div>
+      <div class="rule dr"></div><div class="rule cr"></div><div class="rule end"></div>
+    </div>
+  </div>
+  <script src="shared/home.js"></script>
+  <script>
+  // The first thing every BBA accounting class teaches: the journal. Each
+  // entry is handwritten in the textbook form used in Bangladesh: "Dr.",
+  // "To", the narration "(Being ...)", amounts in lakh grouping, and a
+  // double rule under the totals. Lines write themselves in one by one.
+  (function () {
+    const ENTRIES = [
+      { date: 'Jan 1', dr: 'Cash A/c', cr: 'Capital A/c', amt: 500000, note: 'Being capital introduced', lf: [11, 31] },
+      { date: 'Jan 3', dr: 'Furniture A/c', cr: 'Cash A/c', amt: 75000, note: 'Being furniture bought for cash', lf: [17, 11] },
+      { date: 'Jan 8', dr: 'Purchases A/c', cr: 'Rahim & Co.', amt: 120000, note: 'Being goods bought on credit', lf: [21, 42] },
+      { date: 'Jan 12', dr: 'Bank A/c', cr: 'Cash A/c', amt: 200000, note: 'Being cash deposited into bank', lf: [12, 11] },
+      { date: 'Jan 31', dr: 'Salaries A/c', cr: 'Bank A/c', amt: 45000, note: 'Being salaries paid by cheque', lf: [26, 12] },
+    ];
+    const taka = (n) => n.toLocaleString('en-IN');
+    const rowTop = (r) => `calc(var(--row) * ${r})`;
+
+    let html = `
+      <div class="head date" style="top:${rowTop(2)}">DATE</div>
+      <div class="head part" style="top:${rowTop(2)}">PARTICULARS</div>
+      <div class="head lf" style="top:${rowTop(2)}">L.F.</div>
+      <div class="head dr" style="top:${rowTop(2)}">DR ৳</div>
+      <div class="head cr" style="top:${rowTop(2)}">CR ৳</div>`;
+    let row = 4, n = 0;
+    const line = (cls, text, r) => `<div class="line ${cls}" style="top:${rowTop(r)}; --d:${(0.3 + n++ * 0.22).toFixed(2)}s">${text}</div>`;
+    ENTRIES.forEach((e) => {
+      html += line('date', e.date, row);
+      html += line('part', `${e.dr} <span style="opacity:.6">.....</span> Dr.`, row);
+      html += line('lf', e.lf[0], row);
+      html += line('amt dr', taka(e.amt), row);
+      html += line('part to', `To ${e.cr}`, row + 1);
+      html += line('lf', e.lf[1], row + 1);
+      html += line('amt cr', taka(e.amt), row + 1);
+      html += line('part note', `(${e.note})`, row + 2);
+      row += 4;
+    });
+    const total = ENTRIES.reduce((a, e) => a + e.amt, 0);
+    html += line('part', 'Total', row);
+    html += line('amt dr total', taka(total), row);
+    html += line('amt cr total', taka(total), row);
+    document.getElementById('paper').insertAdjacentHTML('beforeend', html + '<div class="calm"></div>');
+  })();
+  </script>
+</body>
+</html>

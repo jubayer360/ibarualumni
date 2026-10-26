@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Padma Topography</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.3"></script>
+  <script src="https://unpkg.com/lucide@0.546.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="shared/base.css" />
+  <style>
+    #topo { position: absolute; inset: 0; width: 100%; height: 100%; }
+    @keyframes flow { to { stroke-dashoffset: -150; } }
+    .current { animation: flow 7s linear infinite; }
+    .current.slow { animation-duration: 11s; }
+    @keyframes pulse { 0% { transform: scale(1); opacity: 0.7; } 100% { transform: scale(6); opacity: 0; } }
+    .pulse { transform-box: fill-box; transform-origin: center; animation: pulse 3.2s ease-out infinite; }
+    .pulse.late { animation-delay: 1.6s; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="bg-layer" aria-hidden="true"><svg id="topo" xmlns="http://www.w3.org/2000/svg"></svg></div>
+  </div>
+  <script src="shared/home.js"></script>
+  <script>
+  // A survey-style contour map of the Padma's north bank, where the University
+  // of Rajshahi stands. Contours are pre-generated (assets/padma-topo.json);
+  // in the app this would ship as one static SVG in public/.
+  (async function () {
+    const svg = document.getElementById('topo');
+    const data = await (await fetch('assets/padma-topo.json')).json();
+    const [px, py] = data.pin;
+
+    // Map frame numbers, anchored on RU's real position (24.36°N, 88.63°E).
+    const lon = (x) => (88.63 + (x - px) * 0.0004).toFixed(2);
+    const lat = (y) => (24.36 - (y - py) * 0.0004).toFixed(2);
+
+    function contourStyle(level) {
+      const index = level % 5 === 0;
+      if (level <= 3) return { c: '56,189,248', o: 0.2 + (index ? 0.08 : 0), w: index ? 1.3 : 1 };
+      if (level <= 8) return { c: '96,165,250', o: 0.12 + (index ? 0.06 : 0), w: index ? 1.3 : 1 };
+      return { c: '148,163,184', o: 0.085 + (index ? 0.05 : 0), w: index ? 1.2 : 0.9 };
+    }
+
+    const contours = data.groups.map((g) => {
+      const s = contourStyle(g.level);
+      return `<path d="${g.d}" fill="none" stroke="rgb(${s.c})" stroke-opacity="${s.o}" stroke-width="${s.w}" vector-effect="non-scaling-stroke" stroke-linejoin="round" />`;
+    }).join('');
+
+    let grid = '';
+    for (let x = 200; x < 1600; x += 200) {
+      grid += `<line x1="${x}" y1="0" x2="${x}" y2="1000" />`;
+      grid += `<text x="${x + 6}" y="128" class="tick">${lon(x)}°E</text>`;
+    }
+    for (let y = 200; y < 1000; y += 200) {
+      grid += `<line x1="0" y1="${y}" x2="1600" y2="${y}" />`;
+      grid += `<text x="14" y="${y - 6}" class="tick">${lat(y)}°N</text>`;
+    }
+
+    svg.innerHTML = `
+      <defs>
+        <linearGradient id="riverBody" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stop-color="#38BDF8" />
+          <stop offset="0.55" stop-color="#3B82F6" />
+          <stop offset="1" stop-color="#A855F7" />
+        </linearGradient>
+        <filter id="soft" x="-10%" y="-50%" width="120%" height="200%"><feGaussianBlur stdDeviation="14" /></filter>
+        <radialGradient id="calm" cx="800" cy="330" r="640" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#040711" stop-opacity="0.72" />
+          <stop offset="0.6" stop-color="#040711" stop-opacity="0.35" />
+          <stop offset="1" stop-color="#040711" stop-opacity="0" />
+        </radialGradient>
+        <linearGradient id="topFade" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stop-color="#040711" stop-opacity="0.9" />
+          <stop offset="0.14" stop-color="#040711" stop-opacity="0" />
+        </linearGradient>
+        <style>
+          .tick { font: 500 9px Poppins, Arial, sans-serif; letter-spacing: 1px; fill: rgb(100,116,139); fill-opacity: 0.6; }
+          .label { font: 600 10px Poppins, Arial, sans-serif; letter-spacing: 2.4px; fill: rgb(203,213,225); fill-opacity: 0.75; }
+          .sub { font: 500 9px Poppins, Arial, sans-serif; letter-spacing: 1.2px; fill: rgb(100,116,139); }
+          .bn { font: 500 15px 'Noto Sans Bengali', sans-serif; fill: rgb(125,211,252); fill-opacity: 0.5; }
+          .river-name { font: 600 11px Poppins, Arial, sans-serif; letter-spacing: 9px; fill: rgb(125,211,252); fill-opacity: 0.55; }
+        </style>
+      </defs>
+
+      <g stroke="rgb(255,255,255)" stroke-opacity="0.035" stroke-dasharray="1 6" vector-effect="non-scaling-stroke">${grid}</g>
+      ${contours}
+
+      <path id="river" d="${data.river}" fill="none" stroke="#38BDF8" stroke-opacity="0.13" stroke-width="70" filter="url(#soft)" />
+      <path d="${data.river}" fill="none" stroke="url(#riverBody)" stroke-opacity="0.2" stroke-width="18" stroke-linecap="round" />
+      <path class="current" d="${data.river}" fill="none" stroke="#BAE6FD" stroke-opacity="0.6" stroke-width="1.6" stroke-dasharray="4 11" vector-effect="non-scaling-stroke" />
+      <path class="current slow" d="${data.river}" transform="translate(0 6)" fill="none" stroke="#7DD3FC" stroke-opacity="0.3" stroke-width="1" stroke-dasharray="18 12" vector-effect="non-scaling-stroke" />
+
+      <text class="river-name" dy="34"><textPath href="#river" startOffset="88%">PADMA</textPath></text>
+      <text class="bn" dy="54"><textPath href="#river" startOffset="88.6%">পদ্মা</textPath></text>
+
+      <rect width="1600" height="1000" fill="url(#calm)" />
+      <rect width="1600" height="1000" fill="url(#topFade)" />
+      <rect x="-100" y="-300" width="1800" height="262" fill="#040711" />
+
+      <g>
+        <circle class="pulse" cx="${px}" cy="${py}" r="4" fill="none" stroke="#38BDF8" stroke-width="1" />
+        <circle class="pulse late" cx="${px}" cy="${py}" r="4" fill="none" stroke="#38BDF8" stroke-width="1" />
+        <circle cx="${px}" cy="${py}" r="3.6" fill="#38BDF8" />
+        <circle cx="${px}" cy="${py}" r="9" fill="#38BDF8" fill-opacity="0.15" />
+        <path d="M${px + 6} ${py - 6} L${px + 26} ${py - 26} L${px + 46} ${py - 26}" fill="none" stroke="rgb(148,163,184)" stroke-opacity="0.45" stroke-width="1" vector-effect="non-scaling-stroke" />
+        <text x="${px + 52}" y="${py - 29}" class="label">UNIVERSITY OF RAJSHAHI</text>
+        <text x="${px + 52}" y="${py - 15}" class="sub">IBA · 24.36°N 88.63°E</text>
+      </g>
+
+      <g transform="translate(1520 170)" opacity="0.55">
+        <circle r="18" fill="none" stroke="rgb(148,163,184)" stroke-opacity="0.35" vector-effect="non-scaling-stroke" />
+        <path d="M0 -14 L5 4 L0 0 L-5 4 Z" fill="rgb(148,163,184)" fill-opacity="0.6" />
+        <text y="-24" text-anchor="middle" class="tick">N</text>
+      </g>
+    `;
+
+    // Portrait screens crop to the campus pin, placed in the gap between the
+    // metrics and the logo strip, instead of showing the map centre.
+    const fit = () => {
+      if (innerWidth / innerHeight < 1) {
+        svg.setAttribute('viewBox', `${px - 50} ${py - 727} ${Math.round(1000 * innerWidth / innerHeight)} 1000`);
+        svg.setAttribute('preserveAspectRatio', 'xMinYMin slice');
+      } else {
+        svg.setAttribute('viewBox', data.viewBox);
+        svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+      }
+    };
+    fit();
+    addEventListener('resize', fit);
+  })();
+  </script>
+</body>
+</html>

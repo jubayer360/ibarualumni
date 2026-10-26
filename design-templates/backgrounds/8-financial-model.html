@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Financial Model</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.3"></script>
+  <script src="https://unpkg.com/lucide@0.546.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="shared/base.css" />
+  <style>
+    .bg-layer {
+      background:
+        radial-gradient(ellipse 60% 24% at 50% 46%, rgba(56, 189, 248, 0.10), transparent 70%),
+        radial-gradient(ellipse 40% 50% at 4% 30%, rgba(37, 99, 235, 0.10), transparent 70%),
+        radial-gradient(ellipse 40% 50% at 96% 30%, rgba(168, 85, 247, 0.08), transparent 70%);
+    }
+    /* The sheet lies flat like a floor, its far rows fading into a horizon. */
+    .stage { position: absolute; inset: 0; perspective: 760px; perspective-origin: 50% 36%; overflow: hidden; }
+    .sheet {
+      position: absolute;
+      left: 50%;
+      bottom: -24px;
+      transform: translateX(-50%) rotateX(62deg);
+      transform-origin: 50% 100%;
+      -webkit-mask-image: linear-gradient(to top, #000 35%, rgba(0, 0, 0, 0.5) 70%, transparent 96%);
+      mask-image: linear-gradient(to top, #000 35%, rgba(0, 0, 0, 0.5) 70%, transparent 96%);
+    }
+    .ledger {
+      display: grid;
+      grid-template-columns: 48px 260px repeat(10, 128px);
+      border-top: 1px solid rgba(148, 163, 184, 0.14);
+      border-left: 1px solid rgba(148, 163, 184, 0.14);
+      font-family: Poppins, Arial, sans-serif;
+      font-size: 15px;
+      font-variant-numeric: tabular-nums;
+    }
+    .c {
+      height: 40px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      white-space: nowrap;
+      color: rgba(203, 213, 225, 0.5);
+      border-right: 1px solid rgba(148, 163, 184, 0.14);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .c.hd, .c.rn { justify-content: center; background: rgba(148, 163, 184, 0.05); color: rgba(148, 163, 184, 0.55); font-size: 13px; font-weight: 600; }
+    .c.lb { justify-content: flex-start; color: rgba(203, 213, 225, 0.62); }
+    .c.yr { font-weight: 700; color: rgba(226, 232, 240, 0.6); }
+    .c.sec { justify-content: flex-start; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; font-size: 13px; }
+    .c.sky { color: rgba(56, 189, 248, 0.85); }
+    .c.amber { color: rgba(251, 146, 60, 0.85); }
+    .c.tot { font-weight: 700; color: rgba(226, 232, 240, 0.72); box-shadow: inset 0 1px 0 rgba(226, 232, 240, 0.35); }
+    .c.ni { font-weight: 700; color: rgba(56, 189, 248, 0.9); box-shadow: inset 0 1px 0 rgba(226, 232, 240, 0.35), inset 0 -5px 0 -3px rgba(56, 189, 248, 0.6), inset 0 -2px 0 rgba(56, 189, 248, 0.6); }
+    .c.lit { color: #fff; }
+
+    .sel {
+      position: absolute;
+      border: 2.5px solid #38BDF8;
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.55), inset 0 0 16px rgba(56, 189, 248, 0.25);
+      background: rgba(56, 189, 248, 0.08);
+      transition: left 0.7s cubic-bezier(.6, 0, .2, 1), top 0.7s cubic-bezier(.6, 0, .2, 1), width 0.7s, height 0.7s;
+      pointer-events: none;
+    }
+    .sel::after { content: ''; position: absolute; right: -6px; bottom: -6px; width: 9px; height: 9px; background: #38BDF8; border: 2px solid #040711; }
+    .fx {
+      position: absolute;
+      transform: translateY(-100%);
+      margin-top: -10px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: rgba(4, 7, 17, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      color: #BAE6FD;
+      font: 600 15px Poppins, Arial, sans-serif;
+      white-space: nowrap;
+      transition: left 0.7s cubic-bezier(.6, 0, .2, 1), top 0.7s cubic-bezier(.6, 0, .2, 1);
+    }
+    .fx b { color: #38BDF8; margin-right: 8px; font-style: italic; }
+    .horizon {
+      position: absolute;
+      left: 0; right: 0;
+      top: 47%;
+      height: 1px;
+      background: linear-gradient(to right, transparent, rgba(56, 189, 248, 0.35), transparent);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
+    }
+    @media (max-width: 700px) {
+      .stage { perspective: 520px; }
+      .sheet { bottom: -60px; }
+      .horizon { top: 52%; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="bg-layer" aria-hidden="true">
+      <div class="horizon"></div>
+      <div class="stage"><div class="sheet" id="sheet"></div></div>
+    </div>
+  </div>
+  <script src="shared/home.js"></script>
+  <script>
+  // A three-statement model, the spreadsheet every finance and accounting
+  // student builds: income statement, ratios, then a DCF. Accounting style:
+  // negatives in brackets, a rule above totals, double rule under net income.
+  // Figures are illustrative for a made-up company.
+  (function () {
+    const YEARS = Array.from({ length: 10 }, (_, i) => `FY${24 + i}`);
+    const COLS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K'];
+    const WACC = 0.115, TAX = 0.275;
+
+    const rev = [], cogs = [], gp = [], opex = [], ebitda = [], da = [], ebit = [], intr = [], tax = [], ni = [], fcf = [], df = [], pv = [], eq = [];
+    let r = 1240, e = 2100;
+    YEARS.forEach((_, t) => {
+      r *= t ? 1 + (0.15 - t * 0.008) : 1;
+      rev[t] = r;
+      cogs[t] = -r * (0.58 - t * 0.003);
+      gp[t] = rev[t] + cogs[t];
+      opex[t] = -r * 0.21;
+      ebitda[t] = gp[t] + opex[t];
+      da[t] = -r * 0.04;
+      ebit[t] = ebitda[t] + da[t];
+      intr[t] = -Math.max(8, 34 - t * 3);
+      tax[t] = -(ebit[t] + intr[t]) * TAX;
+      ni[t] = ebit[t] + intr[t] + tax[t];
+      e += ni[t] * 0.6;
+      eq[t] = e;
+      fcf[t] = ni[t] * 0.88;
+      df[t] = 1 / (1 + WACC) ** (t + 1);
+      pv[t] = fcf[t] * df[t];
+    });
+    const npv = pv.reduce((a, b) => a + b, 0);
+
+    const num = (v) => (v < 0 ? `(${Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })})` : v.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
+    const pct = (v) => `${(v * 100).toFixed(1)}%`;
+
+    // Each row: [label, values, cell class, label class]. The floor is seen
+    // from its near edge, so the income statement goes last, closest to you.
+    const ROWS = [
+      ['Discounted cash flow · BDT m', null, '', 'sec sky'],
+      ['', YEARS, 'yr', ''],
+      ['Free cash flow', fcf.map(num)],
+      ['Discount factor @ 11.5%', df.map((v) => v.toFixed(3))],
+      ['Present value', pv.map(num), 'tot', 'tot'],
+      ['NPV', [num(npv)], 'ni', 'ni'],
+      ['WACC', [pct(WACC)]],
+      ['', null],
+      ['Ratios', null, '', 'sec amber'],
+      ['Gross margin', gp.map((v, t) => pct(v / rev[t]))],
+      ['EBITDA margin', ebitda.map((v, t) => pct(v / rev[t]))],
+      ['Net margin', ni.map((v, t) => pct(v / rev[t]))],
+      ['Return on equity', ni.map((v, t) => pct(v / eq[t]))],
+      ['', null],
+      ['Income statement · BDT m', null, '', 'sec sky'],
+      ['', YEARS, 'yr', ''],
+      ['Revenue', rev.map(num)],
+      ['Cost of goods sold', cogs.map(num)],
+      ['Gross profit', gp.map(num), 'tot', 'tot'],
+      ['Operating expenses', opex.map(num)],
+      ['EBITDA', ebitda.map(num), 'tot', 'tot'],
+      ['Depreciation & amortisation', da.map(num)],
+      ['EBIT', ebit.map(num), 'tot', 'tot'],
+      ['Interest expense', intr.map(num)],
+      ['Tax @ 27.5%', tax.map(num)],
+      ['Net income', ni.map(num), 'ni', 'ni'],
+      ['', null],
+    ];
+
+    // Cells the cursor visits, with the formula an analyst would have typed.
+    const at = (row, col) => [row, COLS.indexOf(col)];
+    const FORMULAS = [
+      [...at(19, 'D'), '=D17+D18'], [...at(21, 'F'), '=F19+F20'], [...at(26, 'H'), '=H23+H24+H25'],
+      [...at(10, 'G'), '=G19/G17'], [...at(25, 'E'), '=-(E23+E24)*27.5%'], [...at(17, 'I'), '=H17*(1+9.4%)'],
+      [...at(23, 'G'), '=G21+G22'], [...at(5, 'F'), '=F3*F4'], [...at(6, 'B'), '=SUM(B5:K5)'],
+      [...at(12, 'J'), '=J26/J17'], [...at(3, 'C'), '=C26*88%'],
+    ];
+
+    let html = `<div class="c hd"></div>` + COLS.map((c) => `<div class="c hd">${c}</div>`).join('');
+    ROWS.forEach(([label, values, cls = '', lcls = ''], i) => {
+      const row = i + 1;
+      html += `<div class="c rn">${row}</div><div class="c lb ${lcls}" data-cell="${row}-0">${label}</div>`;
+      for (let col = 1; col <= 10; col++) {
+        const v = values ? values[col - 1] ?? '' : '';
+        html += `<div class="c ${v !== '' ? cls : ''}" data-cell="${row}-${col}">${v}</div>`;
+      }
+    });
+
+    const sheet = document.getElementById('sheet');
+    sheet.innerHTML = `<div class="ledger">${html}</div><div class="sel" id="sel"></div><div class="fx" id="fx"></div>`;
+    const sel = document.getElementById('sel'), fx = document.getElementById('fx');
+
+    let k = 0, lit = null;
+    function move() {
+      const [row, col, formula] = FORMULAS[k % FORMULAS.length];
+      const cell = sheet.querySelector(`[data-cell="${row}-${col}"]`);
+      if (lit) lit.classList.remove('lit');
+      cell.classList.add('lit');
+      lit = cell;
+      const { offsetLeft: x, offsetTop: y, offsetWidth: w, offsetHeight: h } = cell;
+      Object.assign(sel.style, { left: `${x - 1}px`, top: `${y - 1}px`, width: `${w + 1}px`, height: `${h + 1}px` });
+      Object.assign(fx.style, { left: `${x}px`, top: `${y}px` });
+      fx.innerHTML = `<b>fx</b>${formula}`;
+      k++;
+    }
+    move();
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(move, 2400);
+  })();
+  </script>
+</body>
+</html>

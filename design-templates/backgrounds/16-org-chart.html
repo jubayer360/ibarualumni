@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Org Chart</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.3"></script>
+  <script src="https://unpkg.com/lucide@0.546.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="shared/base.css" />
+  <style>
+    .bg-layer {
+      background:
+        radial-gradient(ellipse 40% 26% at 50% 10%, rgba(251, 146, 60, 0.07), transparent 70%),
+        radial-gradient(ellipse 50% 40% at 0% 60%, rgba(37, 99, 235, 0.11), transparent 70%),
+        radial-gradient(ellipse 50% 40% at 100% 60%, rgba(168, 85, 247, 0.10), transparent 70%);
+    }
+    /* Connectors stretch with the screen; the nodes are HTML so they stay round and crisp. */
+    #links { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .link { fill: none; stroke: rgba(148, 163, 184, 0.2); stroke-width: 1.2; }
+    @keyframes down { from { stroke-dashoffset: 0.06; } to { stroke-dashoffset: -1; } }
+    .flow { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 0.06 1; animation: down var(--t) linear infinite; animation-delay: var(--d); }
+    .flow.up { animation-direction: reverse; }
+
+    .node { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; font: 700 9px Poppins, Arial, sans-serif; letter-spacing: 0.12em; padding: 5px 8px; border-radius: 999px; background: rgba(4, 7, 17, 0.9); border: 1px solid rgba(var(--c), 0.5); color: rgba(var(--c), 0.9); }
+    .node.top { box-shadow: 0 0 24px rgba(var(--c), 0.35); font-size: 10px; padding: 6px 14px; }
+    .node.dot { width: 9px; height: 9px; padding: 0; background: rgba(var(--c), 0.25); }
+    .node.dot span { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); font-size: 8px; font-weight: 600; letter-spacing: 0.14em; color: rgba(148, 163, 184, 0.55); display: none; }
+    @media (min-width: 900px) {
+      .node { font-size: 10px; padding: 6px 14px; letter-spacing: 0.2em; }
+      .node.top { font-size: 11px; }
+      .node.dot span { display: block; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="bg-layer" aria-hidden="true">
+      <svg id="links" viewBox="0 0 100 100" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div id="nodes"></div>
+    </div>
+  </div>
+  <script src="shared/home.js"></script>
+  <script>
+  // Leadership as an org chart: board, CEO, four functions, and the teams
+  // under them. Each level sits in a gap between the homepage blocks (gaps
+  // differ on phone and desktop). Decisions flow down in sky; reports and
+  // ideas flow back up in amber.
+  (function () {
+    const LEVEL_Y = { phone: [10.5, 35.5, 68.5, 90.5], desktop: [10.5, 32.5, 59, 79] };
+    const DEPTS = [
+      { name: 'FINANCE', c: '56,189,248', teams: ['TREASURY', 'ACCOUNTS'] },
+      { name: 'MARKETING', c: '192,132,252', teams: ['BRAND', 'SALES'] },
+      { name: 'OPERATIONS', c: '45,212,191', teams: ['SUPPLY CHAIN', 'QUALITY'] },
+      { name: 'PEOPLE', c: '251,146,60', teams: ['TALENT', 'L&D'] },
+    ];
+
+    function build() {
+      const desktop = innerWidth >= 900;
+      const [y0, y1, y2, y3] = LEVEL_Y[desktop ? 'desktop' : 'phone'];
+      const nodes = [], edges = [];
+      nodes.push({ x: 50, y: y0, label: 'BOARD', c: '251,146,60', cls: 'top' });
+      nodes.push({ x: 50, y: y1, label: 'CEO', c: '56,189,248', cls: 'top' });
+      edges.push([50, y0, 50, y1, '251,146,60']);
+      DEPTS.forEach((d, i) => {
+        const x = 12.5 + i * 25;
+        nodes.push({ x, y: y2, label: d.name, c: d.c });
+        edges.push([50, y1, x, y2, d.c]);
+        d.teams.forEach((t, j) => {
+          const tx = x + (j ? 6.5 : -6.5);
+          nodes.push({ x: tx, y: y3, label: t, c: d.c, cls: 'dot' });
+          edges.push([x, y2, tx, y3, d.c]);
+        });
+      });
+
+      // Elbow connectors: down, across, down.
+      let links = '', flows = '';
+      edges.forEach(([x1, y1e, x2, y2e, c], i) => {
+        const mid = (y1e + y2e) / 2;
+        const d = `M${x1} ${y1e}V${mid}H${x2}V${y2e}`;
+        links += `<path class="link" d="${d}" vector-effect="non-scaling-stroke" />`;
+        const up = i % 3 === 2;
+        flows += `<path class="flow${up ? ' up' : ''}" pathLength="1" d="${d}" stroke="${up ? 'rgba(251,146,60,0.9)' : `rgba(${c},0.9)`}" vector-effect="non-scaling-stroke" style="--t:${(3.2 + (i % 4) * 0.6).toFixed(1)}s; --d:-${(i * 0.7).toFixed(1)}s" />`;
+      });
+      document.getElementById('links').innerHTML = links + flows;
+      document.getElementById('nodes').innerHTML = nodes.map((n) =>
+        `<div class="node ${n.cls || ''}" style="left:${n.x}%; top:${n.y}%; --c:${n.c}">${n.cls === 'dot' ? `<span>${n.label}</span>` : n.label}</div>`).join('');
+    }
+
+    // Rebuild only when crossing the phone/desktop breakpoint, never on a
+    // height-only change from a phone's address bar.
+    let mode = null;
+    const check = () => { const m = innerWidth >= 900; if (m !== mode) { mode = m; build(); } };
+    check();
+    addEventListener('resize', check);
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bid &amp; Ask</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.3"></script>
+  <script src="https://unpkg.com/lucide@0.546.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="shared/base.css" />
+  <style>
+    .bg-layer {
+      --bid: 45, 212, 191;
+      --ask: 244, 114, 182;
+      background:
+        radial-gradient(ellipse 45% 40% at 0% 30%, rgba(var(--bid), 0.08), transparent 70%),
+        radial-gradient(ellipse 45% 40% at 100% 30%, rgba(var(--ask), 0.07), transparent 70%);
+    }
+    /* Order book: bids down the left edge, asks down the right edge. Bars
+       grow inward with size; only transform changes, so it stays cheap. */
+    .book { position: absolute; top: 80px; bottom: 38vh; width: 42%; overflow: hidden; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+    .book.bids { left: 0; }
+    .book.asks { right: 0; }
+    .row { position: relative; height: 22px; display: flex; align-items: center; font: 600 10px Poppins, Arial, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+    .book.asks .row { justify-content: flex-end; }
+    .bar { position: absolute; top: 3px; bottom: 3px; width: 100%; transition: transform 0.6s ease-out, background-color 0.4s; }
+    .bids .bar { left: 0; transform-origin: left; background: rgba(var(--bid), 0.10); }
+    .asks .bar { right: 0; transform-origin: right; background: rgba(var(--ask), 0.10); }
+    .row.hit .bar { background: rgba(255, 255, 255, 0.18); }
+    .px { position: relative; padding: 0 6px; }
+    .bids .px { color: rgba(var(--bid), 0.42); }
+    .asks .px { color: rgba(var(--ask), 0.42); }
+    .sz { position: relative; color: rgba(148, 163, 184, 0.45); font-weight: 500; display: none; }
+    .head { height: 22px; display: flex; align-items: center; padding: 0 6px; font: 700 9px Poppins, Arial, sans-serif; letter-spacing: 0.24em; }
+    .bids .head { color: rgba(var(--bid), 0.75); }
+    .asks .head { color: rgba(var(--ask), 0.75); justify-content: flex-end; }
+
+    /* Depth chart along the bottom: the two curves meet at the spread. */
+    #depth { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 38vh; }
+    .mid { position: absolute; left: 50%; bottom: calc(38vh - 52px); transform: translateX(-50%); padding: 3px 10px; border-radius: 999px; background: rgba(4, 7, 17, 0.9); border: 1px solid rgba(148, 163, 184, 0.3); font: 700 10px Poppins, Arial, sans-serif; letter-spacing: 0.12em; color: rgba(226, 232, 240, 0.75); white-space: nowrap; }
+    .mid span { color: rgba(148, 163, 184, 0.6); font-weight: 500; margin-left: 6px; }
+    @media (min-width: 900px) {
+      .book { width: 30%; top: 96px; }
+      .row { font-size: 11px; }
+      .bids .px { color: rgba(var(--bid), 0.6); }
+      .asks .px { color: rgba(var(--ask), 0.6); }
+      .px { padding: 0 14px; }
+      .sz { display: inline; padding: 0 14px; }
+      .head { padding: 0 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="bg-layer" aria-hidden="true">
+      <div class="book bids" id="bids"></div>
+      <div class="book asks" id="asks"></div>
+      <svg id="depth" viewBox="0 0 1000 400" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="mid" id="mid">SPREAD 0.10<span>MID 100.05</span></div>
+    </div>
+  </div>
+  <script src="shared/home.js"></script>
+  <script>
+  // Where buyers and sellers meet: every price is a negotiation. Bids (what
+  // buyers will pay) on the left, asks (what sellers want) on the right, and
+  // the depth chart below shows how much waits at each price. Illustrative.
+  (function () {
+    const LEVELS = 40, TICK = 0.05, BEST_BID = 100.0, BEST_ASK = 100.1;
+    let seed = 5;
+    const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const size = (i) => Math.round((300 + rand() * 1800 + (rand() < 0.15 ? 3000 : 0)) * (1 + i * 0.04));
+
+    const book = {
+      bids: Array.from({ length: LEVELS }, (_, i) => ({ px: BEST_BID - i * TICK, sz: size(i) })),
+      asks: Array.from({ length: LEVELS }, (_, i) => ({ px: BEST_ASK + i * TICK, sz: size(i) })),
+    };
+    const MAX = 6500;
+    const fmt = (n) => n.toLocaleString('en-US');
+
+    for (const side of ['bids', 'asks']) {
+      const el = document.getElementById(side);
+      el.innerHTML = `<div class="head">${side === 'bids' ? 'BID · BUYERS' : 'SELLERS · ASK'}</div>` + book[side].map((l) => `
+        <div class="row"><div class="bar" style="transform:scaleX(${(l.sz / MAX).toFixed(3)})"></div>
+          ${side === 'bids' ? `<span class="px">${l.px.toFixed(2)}</span><span class="sz">${fmt(l.sz)}</span>` : `<span class="sz">${fmt(l.sz)}</span><span class="px">${l.px.toFixed(2)}</span>`}
+        </div>`).join('');
+    }
+
+    // Depth chart: cumulative size stepping out from the spread.
+    const svg = document.getElementById('depth');
+    function depth() {
+      const cum = (levels) => levels.reduce((acc, l) => (acc.push((acc.at(-1) || 0) + l.sz), acc), []);
+      const b = cum(book.bids), a = cum(book.asks);
+      const top = Math.max(b.at(-1), a.at(-1)) * 1.08;
+      const yOf = (v) => 400 - (v / top) * 330;
+      const step = 480 / LEVELS;
+      let bid = `M490 400`, ask = `M510 400`;
+      b.forEach((v, i) => { const x = 490 - i * step; bid += `L${x.toFixed(1)} ${yOf(v).toFixed(1)}L${(x - step).toFixed(1)} ${yOf(v).toFixed(1)}`; });
+      a.forEach((v, i) => { const x = 510 + i * step; ask += `L${x.toFixed(1)} ${yOf(v).toFixed(1)}L${(x + step).toFixed(1)} ${yOf(v).toFixed(1)}`; });
+      svg.innerHTML = `
+        <defs>
+          <linearGradient id="gb" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="rgb(45,212,191)" stop-opacity="0.28" /><stop offset="1" stop-color="rgb(45,212,191)" stop-opacity="0.02" /></linearGradient>
+          <linearGradient id="ga" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="rgb(244,114,182)" stop-opacity="0.26" /><stop offset="1" stop-color="rgb(244,114,182)" stop-opacity="0.02" /></linearGradient>
+        </defs>
+        ${[100, 200, 300].map((y) => `<path d="M0 ${y}H1000" stroke="rgba(148,163,184,0.08)" stroke-dasharray="2 6" vector-effect="non-scaling-stroke" />`).join('')}
+        <path d="${bid}L10 400Z" fill="url(#gb)" />
+        <path d="${bid}" fill="none" stroke="rgba(45,212,191,0.85)" stroke-width="1.6" vector-effect="non-scaling-stroke" />
+        <path d="${ask}L990 400Z" fill="url(#ga)" />
+        <path d="${ask}" fill="none" stroke="rgba(244,114,182,0.85)" stroke-width="1.6" vector-effect="non-scaling-stroke" />
+        <path d="M500 0V400" stroke="rgba(226,232,240,0.25)" stroke-dasharray="3 5" vector-effect="non-scaling-stroke" />`;
+    }
+    depth();
+
+    // Live book: sizes change, and now and then a level trades.
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setInterval(() => {
+        for (let n = 0; n < 4; n++) {
+          const side = rand() < 0.5 ? 'bids' : 'asks';
+          const i = Math.floor(rand() * 18);
+          const level = book[side][i];
+          level.sz = Math.max(100, Math.round(level.sz * (0.6 + rand() * 0.8)));
+          const row = document.getElementById(side).children[i + 1];
+          row.querySelector('.bar').style.transform = `scaleX(${Math.min(1, level.sz / MAX).toFixed(3)})`;
+          row.querySelector('.sz').textContent = fmt(level.sz);
+          if (rand() < 0.25) { row.classList.add('hit'); setTimeout(() => row.classList.remove('hit'), 450); }
+        }
+        depth();
+      }, 900);
+    }
+  })();
+  </script>
+</body>
+</html>

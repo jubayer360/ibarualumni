@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Corporate Skyline</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.3"></script>
+  <script src="https://unpkg.com/lucide@0.546.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="shared/base.css" />
+  <style>
+    .bg-layer {
+      background:
+        radial-gradient(ellipse 80% 38% at 50% 100%, rgba(45, 212, 191, 0.10), transparent 70%),
+        radial-gradient(ellipse 60% 30% at 70% 78%, rgba(56, 189, 248, 0.10), transparent 70%),
+        radial-gradient(ellipse 50% 40% at 0% 10%, rgba(37, 99, 235, 0.10), transparent 70%),
+        radial-gradient(ellipse 50% 40% at 100% 20%, rgba(168, 85, 247, 0.08), transparent 70%);
+    }
+    /* The skyline sits in the bottom band on every screen and scales with
+       height, so phones get big, legible towers rather than a thin strip. */
+    #skyline { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 46vh; min-height: 300px; }
+    @keyframes blink { 0%, 86%, 100% { opacity: 0.15; } 90%, 96% { opacity: 1; } }
+    .beacon { animation: blink 2.8s infinite; }
+    @keyframes flicker { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+    .flick { animation: flicker var(--t, 6s) ease-in-out infinite; animation-delay: var(--d, 0s); }
+    @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+    .trend { stroke-dasharray: 1; animation: draw 2.4s 0.3s ease-out both; }
+    .pt { animation: show 0.4s ease-out both; }
+    @keyframes show { from { opacity: 0; } to { opacity: 1; } }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="bg-layer" aria-hidden="true">
+      <svg id="skyline" viewBox="0 0 1200 420" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+  </div>
+  <script src="shared/home.js"></script>
+  <script>
+  // Office towers at night that are also a bar chart: heights climb from
+  // left to right, a trend line runs over the rooftops, and lit windows
+  // flicker like late nights in Motijheel or Gulshan. Built once in a fixed
+  // viewBox, so it never re-lays out when a phone's address bar moves.
+  (function () {
+    let seed = 72;
+    const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+    const towers = [];
+    for (let x = -10; x < 1210;) {
+      const w = 20 + Math.round(rand() * 22);
+      const trend = 95 + (x / 1200) * 165;
+      let h = trend + (rand() - 0.5) * 90;
+      if (rand() < 0.12) h += 55 + rand() * 40;
+      h = Math.max(50, Math.min(345, h));
+      towers.push({ x, w, h, setback: rand() < 0.35, antenna: rand() < 0.22 });
+      x += w + 3 + Math.round(rand() * 5);
+    }
+
+    const G = 420;
+    let body = '', lights = '', beacons = '';
+    towers.forEach((t, i) => {
+      const top = G - t.h;
+      body += `<rect x="${t.x}" y="${top}" width="${t.w}" height="${t.h}" fill="url(#tower)" />`;
+      body += `<path d="M${t.x} ${top}H${t.x + t.w}" stroke="rgba(56,189,248,0.35)" />`;
+      body += `<rect x="${t.x + 3}" y="${top + 6}" width="${t.w - 6}" height="${t.h - 10}" fill="url(#win)" />`;
+      if (t.setback) {
+        const sw = t.w * 0.6, sh = 12 + rand() * 18;
+        body += `<rect x="${t.x + (t.w - sw) / 2}" y="${top - sh}" width="${sw}" height="${sh}" fill="url(#tower)" /><path d="M${t.x + (t.w - sw) / 2} ${top - sh}h${sw}" stroke="rgba(56,189,248,0.3)" />`;
+      }
+      if (t.antenna) {
+        const ax = t.x + t.w / 2, ah = 14 + rand() * 16, base = top - (t.setback ? 30 : 0);
+        body += `<path d="M${ax} ${base}V${base - ah}" stroke="rgba(148,163,184,0.35)" />`;
+        beacons += `<circle class="beacon" style="animation-delay:${(rand() * 2.8).toFixed(2)}s" cx="${ax}" cy="${base - ah}" r="1.8" fill="#F87171" />`;
+      }
+      // A few lit windows per tower, snapped to the window grid.
+      const cols = Math.floor((t.w - 6) / 6), rows = Math.floor((t.h - 10) / 8);
+      const count = Math.round(rows * cols * (0.06 + rand() * 0.08));
+      for (let k = 0; k < count; k++) {
+        const cx = t.x + 3 + Math.floor(rand() * cols) * 6 + 1.5;
+        const cy = top + 6 + Math.floor(rand() * rows) * 8 + 2;
+        const warm = rand() < 0.7;
+        const flick = rand() < 0.18;
+        lights += `<rect ${flick ? `class="flick" style="--t:${(4 + rand() * 6).toFixed(1)}s;--d:-${(rand() * 6).toFixed(1)}s"` : ''} x="${cx}" y="${cy}" width="3" height="4" fill="${warm ? 'rgba(251,191,36,0.55)' : 'rgba(224,242,254,0.5)'}" />`;
+      }
+    });
+
+    // Trend line: a smoothed path over the rooftops, with a point every few towers.
+    const pts = towers.map((t, i) => {
+      const win = towers.slice(Math.max(0, i - 3), i + 4);
+      const avg = win.reduce((a, b) => a + b.h, 0) / win.length;
+      return [t.x + t.w / 2, G - avg - 34];
+    });
+    const trend = 'M' + pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L');
+    const dots = pts.filter((_, i) => i % 5 === 2).map(([x, y], i) => `<circle class="pt" style="animation-delay:${(0.4 + i * 0.12).toFixed(2)}s" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3" fill="#040711" stroke="#38BDF8" stroke-width="1.5" />`).join('');
+    const grid = [100, 160, 220, 280].map((y) => `<path d="M0 ${y}H1200" stroke="rgba(148,163,184,0.07)" stroke-dasharray="2 6" />`).join('');
+
+    document.getElementById('skyline').innerHTML = `
+      <defs>
+        <linearGradient id="tower" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stop-color="#0F1C36" />
+          <stop offset="1" stop-color="#060B18" />
+        </linearGradient>
+        <pattern id="win" width="6" height="8" patternUnits="userSpaceOnUse">
+          <rect x="1.5" y="2" width="3" height="4" fill="rgba(148,163,184,0.09)" />
+        </pattern>
+        <linearGradient id="trendGrad" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stop-color="#38BDF8" stop-opacity="0.35" />
+          <stop offset="0.7" stop-color="#38BDF8" />
+          <stop offset="1" stop-color="#2DD4BF" />
+        </linearGradient>
+        <linearGradient id="fade" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0.7" stop-color="#040711" stop-opacity="0" />
+          <stop offset="1" stop-color="#040711" stop-opacity="0.75" />
+        </linearGradient>
+      </defs>
+      ${grid}
+      ${body}
+      ${lights}
+      ${beacons}
+      <rect width="1200" height="420" fill="url(#fade)" />
+      <path class="trend" pathLength="1" d="${trend}" fill="none" stroke="url(#trendGrad)" stroke-width="2.2" stroke-linejoin="round" />
+      ${dots}`;
+  })();
+  </script>
+</body>
+</html>

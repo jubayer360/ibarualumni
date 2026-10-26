@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Market Heatmap</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.3"></script>
+  <script src="https://unpkg.com/lucide@0.546.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="shared/base.css" />
+  <style>
+    #map { position: absolute; inset: 0; }
+    .tile { position: absolute; border-radius: 3px; transition: background-color 1.4s ease; }
+    .sector { position: absolute; border: 1px solid rgba(148, 163, 184, 0.14); border-radius: 5px; }
+    .sector b { position: absolute; left: 8px; top: 6px; font: 700 9px Poppins, Arial, sans-serif; letter-spacing: 0.18em; color: rgba(226, 232, 240, 0.55); white-space: nowrap; }
+    .sector i { position: absolute; left: 8px; top: 19px; font: 700 11px Poppins, Arial, sans-serif; font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap; transition: color 1.4s; }
+    .calm { position: absolute; inset: 0; background: radial-gradient(ellipse 75% 30% at 50% 32%, rgba(4, 7, 17, 0.72), rgba(4, 7, 17, 0.15) 100%); }
+    @media (min-width: 900px) {
+      .sector b { font-size: 10px; left: 10px; top: 8px; }
+      .sector i { font-size: 12px; left: 10px; top: 22px; }
+      .sector.low b { top: 88px; }
+      .sector.low i { top: 102px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="bg-layer" aria-hidden="true">
+      <div id="map"></div>
+      <div class="calm"></div>
+    </div>
+  </div>
+  <script src="shared/home.js"></script>
+  <script>
+  // A market heatmap: the whole screen is a treemap of stock-exchange
+  // sectors sized by weight and coloured by today's move, the view an
+  // analyst checks first each morning. Tiles are unnamed and the moves are
+  // simulated, so no real company or price is shown.
+  (function () {
+    const SECTORS = [
+      ['TELECOM', 18, 3], ['PHARMA', 16, 6], ['BANKS', 15, 8], ['FOOD & ALLIED', 10, 5], ['FUEL & POWER', 9, 5],
+      ['ENGINEERING', 7, 5], ['TEXTILES', 5, 6], ['NBFI', 4, 4], ['INSURANCE', 4, 4], ['CEMENT', 3, 3], ['IT', 2, 3], ['CERAMICS', 1.5, 2], ['TANNERY', 1.5, 2],
+    ];
+    let seed = 11;
+    const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+    function squarify(items, x, y, w, h, out) {
+      const total = items.reduce((a, b) => a + b.v, 0);
+      const scale = (w * h) / total;
+      let rest = items.map((it) => ({ ...it, area: it.v * scale })), row = [];
+      const worst = (r, side) => {
+        const s = r.reduce((a, b) => a + b.area, 0), mx = Math.max(...r.map((q) => q.area)), mn = Math.min(...r.map((q) => q.area));
+        return Math.max((side * side * mx) / (s * s), (s * s) / (side * side * mn));
+      };
+      const place = () => {
+        const s = row.reduce((a, b) => a + b.area, 0);
+        if (w >= h) {
+          const cw = s / h; let cy = y;
+          row.forEach((r) => { const rh = r.area / cw; out.push({ ...r, x, y: cy, w: cw, h: rh }); cy += rh; });
+          x += cw; w -= cw;
+        } else {
+          const rh = s / w; let cx = x;
+          row.forEach((r) => { const rw = r.area / rh; out.push({ ...r, x: cx, y, w: rw, h: rh }); cx += rw; });
+          y += rh; h -= rh;
+        }
+        row = [];
+      };
+      while (rest.length) {
+        const side = Math.min(w, h);
+        if (!row.length || worst([...row, rest[0]], side) <= worst(row, side)) row.push(rest.shift());
+        else place();
+      }
+      if (row.length) place();
+      return out;
+    }
+
+    const tone = (chg) => {
+      const a = Math.min(1, Math.abs(chg) / 3);
+      return chg >= 0 ? `rgba(45,212,191,${(0.05 + a * 0.22).toFixed(3)})` : `rgba(244,114,182,${(0.05 + a * 0.2).toFixed(3)})`;
+    };
+    const fmt = (c) => `${c >= 0 ? '+' : '−'}${Math.abs(c).toFixed(2)}%`;
+
+    // Each sector carries a drift so its tiles move together, as sectors do.
+    const sectors = SECTORS.map(([name, v, n]) => {
+      const drift = (rand() - 0.45) * 2.4;
+      return { name, v, drift, tiles: Array.from({ length: n }, () => ({ v: 0.4 + rand(), chg: drift + (rand() - 0.5) * 1.6 })) };
+    });
+    const avg = (s) => s.tiles.reduce((a, t) => a + t.chg * t.v, 0) / s.tiles.reduce((a, t) => a + t.v, 0);
+
+    const map = document.getElementById('map');
+    function build() {
+      const W = innerWidth, H = innerHeight, gap = 3;
+      const pct = (r) => `left:${(r.x / W) * 100}%; top:${(r.y / H) * 100}%; width:${(r.w / W) * 100}%; height:${(r.h / H) * 100}%`;
+      let html = '';
+      squarify(sectors.map((s, i) => ({ v: s.v, i })), 0, 0, W, H, []).forEach((box) => {
+        const s = sectors[box.i];
+        const inner = squarify(s.tiles.map((t, j) => ({ v: t.v, j })), box.x + gap, box.y + gap, box.w - gap * 2, box.h - gap * 2, []);
+        inner.forEach((t) => {
+          const tile = s.tiles[t.j];
+          tile.el = `t${box.i}-${t.j}`;
+          html += `<div class="tile" id="${tile.el}" style="${pct({ x: t.x + 1, y: t.y + 1, w: t.w - 2, h: t.h - 2 })}; background:${tone(tile.chg)}"></div>`;
+        });
+        // The top row sits under the navbar: on phones it goes unlabelled, on
+        // desktop its label drops below the navbar.
+        const underNav = box.y < 60;
+        const big = underNav ? W >= 900 && box.w > 84 && box.h > 140 : box.w > 84 && box.h > 44;
+        const c = avg(s);
+        html += `<div class="sector${underNav ? ' low' : ''}" style="${pct(box)}">${big ? `<b>${s.name}</b><i id="s${box.i}" style="color:${c >= 0 ? 'rgba(45,212,191,0.8)' : 'rgba(244,114,182,0.8)'}">${fmt(c)}</i>` : ''}</div>`;
+      });
+      map.innerHTML = html;
+    }
+
+    let lastW = 0;
+    const check = () => { if (innerWidth !== lastW) { lastW = innerWidth; build(); } };
+    check();
+    addEventListener('resize', check);
+
+    // Ticks: a few tiles move; their sector's figure follows.
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setInterval(() => {
+        for (let n = 0; n < 5; n++) {
+          const si = Math.floor(rand() * sectors.length), s = sectors[si];
+          const t = s.tiles[Math.floor(rand() * s.tiles.length)];
+          t.chg = Math.max(-3, Math.min(3, t.chg + (rand() - 0.5) * 0.9 + (s.drift - t.chg) * 0.1));
+          const el = document.getElementById(t.el);
+          if (el) el.style.background = tone(t.chg);
+          const label = document.getElementById(`s${si}`);
+          if (label) { const c = avg(s); label.textContent = fmt(c); label.style.color = c >= 0 ? 'rgba(45,212,191,0.8)' : 'rgba(244,114,182,0.8)'; }
+        }
+      }, 1200);
+    }
+  })();
+  </script>
+</body>
+</html>

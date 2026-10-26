@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Homepage Backgrounds</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #040711;
+      --panel: #070D1F;
+      --line: rgba(148, 163, 184, 0.16);
+      --text: #F1F5F9;
+      --muted: #94A3B8;
+      --dim: #64748B;
+      --sky: #38BDF8;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: Poppins, Arial, sans-serif; }
+    .wrap { max-width: 1240px; margin: 0 auto; padding: 40px 16px 64px; }
+    .eyebrow { font-size: 11px; letter-spacing: 0.28em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin: 0 0 10px; }
+    h1 { font-size: clamp(28px, 4vw, 40px); font-weight: 800; letter-spacing: -0.02em; margin: 0 0 10px; }
+    h1 span { color: var(--sky); }
+    .lede { color: #CBD5E1; max-width: 720px; line-height: 1.65; margin: 0 0 8px; font-size: 15px; }
+    .hint { color: var(--dim); font-size: 13px; margin: 0 0 32px; }
+    .set-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 44px 0 6px; }
+    .set-head h2 { font-size: 22px; margin: 0; }
+    .set-head .tag { font-size: 11px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--sky); }
+    .set-desc { color: var(--muted); font-size: 14px; margin: 0 0 20px; max-width: 760px; line-height: 1.6; }
+    .jump { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+    .jump a { font-size: 13px; font-weight: 600; color: #E2E8F0; text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; }
+    .jump a:hover { border-color: rgba(56, 189, 248, 0.5); color: #fff; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 540px), 1fr)); gap: 22px; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; display: flex; flex-direction: column; }
+    .card.current { opacity: 0.85; }
+    .shot { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: #000; display: block; border-bottom: 1px solid var(--line); }
+    .shot iframe { position: absolute; top: 0; left: 0; width: 1440px; height: 900px; border: 0; transform-origin: 0 0; pointer-events: none; }
+    .shot::after { content: 'Open full page →'; position: absolute; right: 12px; bottom: 12px; font-size: 12px; font-weight: 600; color: #fff; background: rgba(0, 102, 255, 0.92); padding: 6px 12px; border-radius: 999px; opacity: 0; transition: opacity 0.2s; }
+    .shot:hover::after, .shot:focus-visible::after { opacity: 1; }
+    .body { padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 12px; }
+    .title { display: flex; align-items: baseline; gap: 10px; }
+    .num { font-size: 12px; font-weight: 700; color: var(--sky); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 8px; padding: 1px 7px; }
+    .card.current .num { color: var(--muted); border-color: var(--line); }
+    h2 { margin: 0; font-size: 19px; font-weight: 700; }
+    .meaning { margin: 0; color: #CBD5E1; font-size: 14px; line-height: 1.6; }
+    dl { margin: 0; display: grid; grid-template-columns: 92px 1fr; gap: 6px 12px; font-size: 13px; line-height: 1.55; }
+    dt { color: var(--dim); font-weight: 600; }
+    dd { margin: 0; color: var(--muted); }
+    code { font-size: 12px; color: #BAE6FD; background: rgba(56, 189, 248, 0.08); padding: 1px 5px; border-radius: 5px; }
+
+    /* Preview switch: phone (default, most users) or desktop. */
+    .view { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 999px; margin: 0 0 18px; }
+    .view button { font: 600 13px Poppins, Arial, sans-serif; color: var(--muted); background: none; border: 0; border-radius: 999px; padding: 7px 16px; cursor: pointer; }
+    .view button[aria-pressed="true"] { background: #0066FF; color: #fff; }
+    body.view-phone .grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 560px), 1fr)); }
+    body.view-phone .card { flex-direction: row; }
+    body.view-phone .shot { flex: 0 0 220px; aspect-ratio: 390 / 844; border-bottom: 0; border-right: 1px solid var(--line); }
+    body.view-phone .shot iframe { width: 390px; height: 844px; }
+    @media (max-width: 640px) {
+      body.view-phone .card { flex-direction: column; }
+      body.view-phone .shot { flex: none; width: 100%; max-width: 280px; margin: 16px auto 0; border: 1px solid var(--line); border-radius: 22px; }
+    }
+    .new { font-size: 10px; font-weight: 700; letter-spacing: 0.16em; color: #04120f; background: #2DD4BF; border-radius: 999px; padding: 2px 8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <p class="eyebrow">Design templates · not in the app</p>
+    <h1>Homepage <span>backgrounds</span></h1>
+    <p class="lede">The homepage is copied exactly. Only the background changes. Set 3 is built phone-first for the 90% of visitors on mobile. Set 2 is about what IBA teaches. Set 1 is about IBA RU as a place and a people.</p>
+    <p class="hint">Click a preview to open it full screen. On a full page, use the left and right arrow keys, or the bar at the bottom left, to flip between templates.</p>
+    <div class="view" role="group" aria-label="Preview size"><button data-view="phone" aria-pressed="true">Phone preview</button><button data-view="desktop" aria-pressed="false">Desktop preview</button></div>
+    <nav class="jump"><a href="#set3">Set 3 · Phone-first business school (11–20)</a><a href="#set2">Set 2 · The business school (6–10)</a><a href="#set1">Set 1 · About IBA RU (1–5)</a></nav>
+
+    <div class="set-head" id="set3"><span class="tag">Set 3</span><h2>Phone-first business school</h2><span class="new">NEW</span></div>
+    <p class="set-desc">Designed at phone size first, then checked on desktop. Each one either fills any screen shape, or puts its details in the gaps between the homepage blocks (with separate positions for phone and desktop). Animation is light (transform and opacity only), and nothing re-lays out when a phone's address bar slides.</p>
+    <div class="grid" id="grid3"></div>
+
+    <div class="set-head" id="set2"><span class="tag">Set 2</span><h2>The business school</h2></div>
+    <p class="set-desc">Each one shows a subject from the BBA and MBA: finance and the stock market, strategy frameworks, accounting and financial modelling, leadership and negotiation, marketing analytics.</p>
+    <div class="grid" id="grid2"></div>
+
+    <div class="set-head" id="set1"><span class="tag">Set 1</span><h2>About IBA RU</h2></div>
+    <p class="set-desc">Each one is about IBA RU: its people, its batches, the Padma, Bengali craft, or Rajshahi's place on the map.</p>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <script>
+    const TEMPLATES = [
+      {
+        file: '1-constellation.html', n: '1', name: 'Alumni Constellation',
+        meaning: 'Every star is one person in the directory: 349 stars in 11 clusters, one cluster per batch (BBA 01 to BBA 11), ringed around the page in order and tied by a faint thread. Now and then one star flares. Keeps today\'s night-sky mood, but now it means something.',
+        uses: 'People total and batch list (already on the homepage)',
+        ships: 'New <code>ConstellationBackground.tsx</code> (one canvas, about 150 lines). Swap the two orbit divs in <code>App.tsx</code>, drop <code>.celestial-orbit-*</code> from <code>index.css</code>.',
+        motion: 'Twinkle, slow mouse parallax, a flare every few seconds. Stays still if the device asks for reduced motion.',
+      },
+      {
+        file: '2-batch-rings.html', n: '2', name: 'Batch Rings',
+        meaning: 'Growth rings, like a cross-section of a tree. BBA 01 is the core and each later batch grows around it. Dots on a ring are that batch\'s people. The labels line up toward the corner like a ruler on a core sample.',
+        uses: 'Batch list and people total',
+        ships: 'New <code>BatchRingsBackground.tsx</code> (SVG, about 100 lines). Same <code>App.tsx</code> and <code>index.css</code> swap.',
+        motion: 'Rings turn very slowly in alternate directions, each with a soft comet of light.',
+      },
+      {
+        file: '3-padma-topography.html', n: '3', name: 'Padma Topography',
+        meaning: 'A survey-style contour map of the Padma\'s north bank, with the University of Rajshahi pinned at its real coordinates. The river runs right behind the "IBA alumni work at" logos, as if the companies float on it.',
+        uses: 'Nothing dynamic: a fixed map',
+        ships: 'One generated SVG in <code>public/</code> (about 85 KB) plus a small <code>PadmaBackground.tsx</code> for the river flow and pin. The Bengali label needs a Bangla font or an outlined path.',
+        motion: 'River current flows west to east; the campus pin pulses.',
+      },
+      {
+        file: '4-nakshi-kantha.html', n: '4', name: 'Nakshi Kantha',
+        meaning: 'The stitched quilt of Rajshahi and greater Bengal. The ground is rows of rippling running stitch. Two lotus (padma) medallions sit where today\'s orbs are, with small folk motifs: fish, paisley, a sprig and a sun. The thread colours are the four metric colours, so it matches the app.',
+        uses: 'Nothing dynamic: pure pattern',
+        ships: 'New <code>KanthaBackground.tsx</code> (SVG drawn in code, about 120 lines). Same <code>App.tsx</code> and <code>index.css</code> swap.',
+        motion: 'The petal rings of each lotus turn very slowly.',
+      },
+      {
+        file: '5-rajshahi-everywhere.html', n: '5', name: 'From Rajshahi, Everywhere',
+        meaning: 'Bangladesh drawn as a dot matrix on a page-wide dot grid. Rajshahi is the origin, and routes flow from it to Dhaka, Chattogram, Khulna, Sylhet and other cities where graduates build careers. It matches the tagline: where IBA graduates work.',
+        uses: 'For now, a fixed list of cities. It could later use the locations already stored on profiles.',
+        ships: 'Bangladesh outline as a 4 KB path (Natural Earth, public domain) plus <code>RajshahiMapBackground.tsx</code>. Same <code>App.tsx</code> and <code>index.css</code> swap.',
+        motion: 'Light travels along each route; Rajshahi pulses.',
+      },
+      {
+        file: '0-current.html', n: 'Now', name: 'Current background', current: true,
+        meaning: 'For comparison: two blurred orbs, blue on the left and pink on the right. They look nice, but nothing about them says IBA or Rajshahi.',
+        uses: '-', ships: 'Already live', motion: 'None',
+      },
+    ];
+
+    const SET2 = [
+      {
+        file: '6-trading-floor.html', n: '6', name: 'Trading Floor',
+        meaning: 'A live market chart like a trading terminal: candlesticks, a 20-day EMA, Bollinger Bands, volume and a last-price tag on the right axis. The trend climbs from bottom left to top right. The headline area is dimmed so text stays clean.',
+        uses: 'Nothing real: a made-up price series with upward drift. No real ticker or price is shown.',
+        ships: 'New <code>TradingFloorBackground.tsx</code> (one canvas, about 180 lines). Swap the two orbit divs in <code>App.tsx</code>, drop <code>.celestial-orbit-*</code> from <code>index.css</code>.',
+        motion: 'A new candle forms every 2.6 s and the chart slides left smoothly.',
+      },
+      {
+        file: '7-case-room.html', n: '7', name: 'Case Room',
+        meaning: 'A night chalkboard with what every BBA student meets: Porter\'s Five Forces, SWOT, BCG matrix, A = L + E with a T-account, supply and demand with a demand shift, break-even, the 4Ps, plus NPV, CAPM, WACC and EOQ.',
+        uses: 'Nothing dynamic: fixed notes',
+        ships: 'New <code>CaseRoomBackground.tsx</code> (inline SVG, about 200 lines) and the Caveat handwriting font from Google Fonts. Same <code>App.tsx</code> and <code>index.css</code> swap.',
+        motion: 'Each diagram is chalked in on load, then one coloured mark is re-traced every few seconds.',
+      },
+      {
+        file: '8-financial-model.html', n: '8', name: 'The Financial Model',
+        meaning: 'A three-statement model laid flat like a floor, running into a glowing horizon. The income statement is closest, then ratios, then a DCF with NPV and WACC. It follows accounting style: brackets for negatives, a rule above totals and a double rule under net income.',
+        uses: 'Nothing real: figures for a made-up company',
+        ships: 'New <code>FinancialModelBackground.tsx</code> (an HTML grid with a CSS 3D tilt, about 150 lines). Same <code>App.tsx</code> and <code>index.css</code> swap.',
+        motion: 'The cell cursor jumps between cells every 2.4 s and shows the formula behind each one.',
+      },
+      {
+        file: '9-boardroom.html', n: '9', name: 'Boardroom',
+        meaning: 'An architect\'s floor plan of a board meeting, with the homepage sitting on the table. The chair leads from the head. Our side (CFO, CMO, COO, HR, Strategy) faces the other side (client, legal, investor, banker, analyst, advisor). Leadership, negotiation and networking in one room.',
+        uses: 'Nothing dynamic: role names only',
+        ships: 'New <code>BoardroomBackground.tsx</code> (SVG drawn in code, about 140 lines). Same <code>App.tsx</code> and <code>index.css</code> swap.',
+        motion: 'Every 1.7 s someone speaks: a dashed line runs across the table from one seat to another.',
+      },
+      {
+        file: '10-growth-dashboard.html', n: '10', name: 'Growth Dashboard',
+        meaning: 'Marketing and analytics screens angled in on both sides like monitors on a desk: an AIDA funnel, market share, CAC and CLV, revenue CAGR, year-on-year quarterly sales and a price-elasticity regression, all on graph paper.',
+        uses: 'Nothing real: example figures',
+        ships: 'New <code>GrowthDashboardBackground.tsx</code> (HTML and SVG with a CSS 3D tilt, about 160 lines). Same <code>App.tsx</code> and <code>index.css</code> swap.',
+        motion: 'Charts draw in on load; both stacks float gently and the revenue line pulses.',
+      },
+    ];
+
+    const SET3 = [
+      {
+        file: '11-corporate-skyline.html', n: '11', name: 'Corporate Skyline',
+        meaning: 'Office towers at night that double as a bar chart. Heights climb from left to right, a trend line with data points runs over the rooftops, lit windows flicker and aviation lights blink on the antennas.',
+        phone: 'Sits in the bottom band behind the logos and the Join button, and scales with screen height so the towers stay big.',
+        uses: 'Nothing dynamic: generated once', ships: 'New <code>CorporateSkylineBackground.tsx</code> (one SVG, about 120 lines). Swap the two orbit divs in <code>App.tsx</code>, drop <code>.celestial-orbit-*</code> from <code>index.css</code>.',
+        motion: 'Window flicker, blinking beacons, trend line draws in. CSS only.',
+      },
+      {
+        file: '12-ticker-tapes.html', n: '12', name: 'Ticker Tapes',
+        meaning: 'Four slanted LED-style tapes, one per subject: finance (EPS, P/E, ROE, WACC, IRR, NPV), accounting (current ratio, D/E, margins, DSO), marketing (CTR, CAC, CLV, NPS, ROAS) and economics (GDP, inflation, policy rate, remittance). A fall in a cost or risk shows in the good colour.',
+        phone: 'Full-width bands work at any size; the slant is steeper on phones.',
+        uses: 'Illustrative ratios, not market data', ships: 'New <code>TickerTapesBackground.tsx</code> (HTML and CSS, about 70 lines). Same swap.',
+        motion: 'Tapes scroll in alternating directions (transform only).',
+      },
+      {
+        file: '13-compound-growth.html', n: '13', name: 'Compound Growth',
+        meaning: '৳1 growing at 12% a year for 40 years on graph paper: FV = PV(1 + r)ⁿ. Each doubling is marked (Rule of 72: roughly every 6 years), ending at ×59.',
+        phone: 'The chart stretches to any screen shape, and the formulas run up the 16px side margins, so nothing sits under the content.',
+        uses: 'Pure maths', ships: 'New <code>CompoundGrowthBackground.tsx</code> (SVG and a few dots, about 70 lines). Same swap.',
+        motion: 'The curve draws in, then a light pulse runs along it.',
+      },
+      {
+        file: '14-guilloche.html', n: '14', name: 'Guilloché',
+        meaning: 'The fine engraving of banknotes, cheques and share certificates: a rosette with a microprint ring (Institute of Business Administration · University of Rajshahi), woven border bands, and the serial Nº 000349, the directory\'s people count.',
+        phone: 'The rosette is sized to the screen\'s short side and centred behind the hero; the woven frame hugs the edges.',
+        uses: 'People total, for the serial number', ships: 'New <code>GuillocheBackground.tsx</code> (canvas drawn once, about 110 lines). Same swap.',
+        motion: 'The rosette turns very slowly. It is drawn once, so phones do no per-frame drawing.',
+      },
+      {
+        file: '15-bid-ask.html', n: '15', name: 'Bid & Ask',
+        meaning: 'An exchange order book: buyers\' bids down the left edge, sellers\' asks down the right, and a depth chart along the bottom where the two meet at the spread. Every price is a negotiation.',
+        phone: 'The book sits on the screen edges, the depth chart in the bottom band, and the spread label in the gap under the stats.',
+        uses: 'Simulated order book', ships: 'New <code>BidAskBackground.tsx</code> (HTML rows and an SVG depth chart, about 120 lines). Same swap.',
+        motion: 'Sizes change and levels flash as trades happen.',
+      },
+      {
+        file: '16-org-chart.html', n: '16', name: 'Org Chart',
+        meaning: 'Leadership as an org chart: Board, CEO, four functions (Finance, Marketing, Operations, People) and their teams. Decisions flow down in each function\'s colour and reports flow back up in amber.',
+        phone: 'Each level sits in a gap between homepage blocks, with separate positions for phone and desktop.',
+        uses: 'Role names only', ships: 'New <code>OrgChartBackground.tsx</code> (SVG lines and HTML labels, about 90 lines). Same swap.',
+        motion: 'Pulses travel along the connectors.',
+      },
+      {
+        file: '17-business-cycle.html', n: '17', name: 'Business Cycle',
+        meaning: 'The business cycle from macroeconomics as aurora ribbons: expansion, peak, contraction and trough, with contractions shaded the way recessions are on economics charts, over a long-run trend line.',
+        phone: 'Runs through the gap under the stats panel, and rebuilds only when the width changes.',
+        uses: 'Pure shape', ships: 'New <code>BusinessCycleBackground.tsx</code> (SVG strip, about 80 lines). Same swap.',
+        motion: 'The cycle drifts sideways (one translate animation).',
+      },
+      {
+        file: '18-sales-funnel.html', n: '18', name: 'Sales Funnel',
+        meaning: 'The AIDA funnel standing upright like a phone. Leads fall in at the top, some drop out through the walls at each stage, and the few that reach the spout turn amber as customers: 100% → 58% → 27% → 11%.',
+        phone: 'Made for portrait screens; the stage labels sit in the gaps between homepage blocks.',
+        uses: 'Illustrative rates', ships: 'New <code>SalesFunnelBackground.tsx</code> (SVG walls and a small canvas, about 130 lines). Same swap.',
+        motion: 'About 70 tiny leads in flight at a time.',
+      },
+      {
+        file: '19-market-heatmap.html', n: '19', name: 'Market Heatmap',
+        meaning: 'The whole screen as a stock exchange sector treemap (Telecom, Pharma, Banks, Food & Allied, Fuel & Power and more), sized by weight and coloured by the day\'s move. It is the first chart an analyst checks each morning.',
+        phone: 'The treemap fills any screen shape. Top-row labels are hidden on phones so they never sit under the logo.',
+        uses: 'Sector names only; tiles unnamed, moves simulated', ships: 'New <code>MarketHeatmapBackground.tsx</code> (HTML tiles, about 110 lines). Same swap.',
+        motion: 'A few tiles change colour every 1.2 seconds.',
+      },
+      {
+        file: '20-ledger.html', n: '20', name: 'Ledger',
+        meaning: 'Page one of BBA accounting: a journal handwritten in the Bangladesh textbook form (Cash A/c … Dr., To Capital A/c, and the narration "(Being capital introduced)"), amounts in lakh grouping such as 5,00,000, and totals with a double rule.',
+        phone: 'Phones show Particulars, Dr and Cr; desktop adds Date and L.F. columns. The hero area is hushed, so the ink shows at the edges and below.',
+        uses: 'Example entries', ships: 'New <code>LedgerBackground.tsx</code> (HTML and CSS, about 90 lines) plus the Caveat font. Same swap.',
+        motion: 'Each line writes itself in, once.',
+      },
+    ];
+
+    const card = (t) => `
+      <article class="card${t.current ? ' current' : ''}">
+        <a class="shot" href="${t.file}" aria-label="Open ${t.name}">
+          <iframe src="${t.file}?embed=1" title="${t.name} preview" loading="lazy" tabindex="-1"></iframe>
+        </a>
+        <div class="body">
+          <div class="title"><span class="num">${t.n}</span><h2>${t.name}</h2></div>
+          <p class="meaning">${t.meaning}</p>
+          <dl>
+            ${t.phone ? `<dt>On phones</dt><dd>${t.phone}</dd>` : ''}
+            <dt>Data</dt><dd>${t.uses}</dd>
+            <dt>To build</dt><dd>${t.ships}</dd>
+            <dt>Motion</dt><dd>${t.motion}</dd>
+          </dl>
+        </div>
+      </article>`;
+    document.getElementById('grid').innerHTML = TEMPLATES.map(card).join('');
+    document.getElementById('grid2').innerHTML = SET2.map(card).join('');
+    document.getElementById('grid3').innerHTML = SET3.map(card).join('');
+
+    // Scale each preview (390×844 phone or 1440×900 desktop) to fit its card.
+    const fit = (shot) => {
+      const frame = shot.querySelector('iframe');
+      frame.style.transform = `scale(${shot.clientWidth / frame.offsetWidth})`;
+    };
+    const ro = new ResizeObserver((entries) => entries.forEach((e) => fit(e.target)));
+    document.querySelectorAll('.shot').forEach((s) => ro.observe(s));
+
+    const setView = (view) => {
+      document.body.classList.toggle('view-phone', view === 'phone');
+      document.querySelectorAll('.view button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
+      document.querySelectorAll('.shot').forEach(fit);
+      try { localStorage.setItem('bg-gallery-view', view); } catch (e) {}
+    };
+    document.querySelectorAll('.view button').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+    let saved = 'phone';
+    try { saved = localStorage.getItem('bg-gallery-view') || 'phone'; } catch (e) {}
+    setView(saved);
+  </script>
+</body>
+</html>
