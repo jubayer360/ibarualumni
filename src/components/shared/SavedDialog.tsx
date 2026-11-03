@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
+import { ModalPortal } from './ModalPortal';
 
 interface SavedDialogProps {
   title?: string;
@@ -33,7 +33,8 @@ export const SavedDialog: React.FC<SavedDialogProps> = ({
     };
   }, [autoCloseMs]);
 
-  return createPortal(
+  return (
+    <ModalPortal>
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-overlay-fade"
       onClick={onClose}
@@ -78,7 +79,7 @@ export const SavedDialog: React.FC<SavedDialogProps> = ({
           Done
         </button>
       </div>
-    </div>,
-    document.body
+    </div>
+    </ModalPortal>
   );
 };

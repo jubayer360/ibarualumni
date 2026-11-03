@@ -21,6 +21,8 @@ import { organizationService } from '../../services/organization-service';
 import { profileService } from '../../services/profile-service';
 import { Organization} from '../../types/database.types';
 import { CompanyLogo } from '../shared/CompanyLogo';
+import { ModalPortal } from '../shared/ModalPortal';
+import { SavedDialog } from '../shared/SavedDialog';
 
 export const AdminCompaniesView: React.FC<{
   /** When set, the Add Company form opens with this name filled in. */
@@ -51,6 +53,7 @@ export const AdminCompaniesView: React.FC<{
   const [actionError, setActionError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [uploadSuccessMessage, setUploadSuccessMessage] = useState('');
+  const [savedNote, setSavedNote] = useState<{ title: string; message: string } | null>(null);
 
   // Quick Logo Modal State
   const [quickLogoInput, setQuickLogoInput] = useState('');
@@ -185,8 +188,16 @@ export const AdminCompaniesView: React.FC<{
       return;
     }
 
-    const slug = formSlug.trim() || formName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    
+    // Same rule Supabase applies, so "Bkash" and "bkash" count as one slug.
+    const slug = (formSlug.trim() || formName)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+
+    // Check against Supabase, not this browser's cache, so a deleted company never blocks its slug.
+    setIsSaving(true);
+    await organizationService.refreshFromSupabase();
+    setIsSaving(false);
     const existing = organizationService.getAllOrganizations().find((org) => org.slug === slug);
     if (existing && (!editingOrg || existing.id !== editingOrg.id)) {
       setFormError(`A company with slug "${slug}" already exists.`);
@@ -233,6 +244,10 @@ export const AdminCompaniesView: React.FC<{
       setEditingOrg(null);
       setIsAddModalOpen(false);
       setRequestsTick((tick) => tick + 1);
+      setSavedNote({
+        title: createdNew ? 'Company added' : 'Changes saved',
+        message: `${formName.trim()} is up to date.`,
+      });
     } catch (err: any) {
       if (createdNew && savedId) organizationService.discardLocal(savedId);
       setFormError(err?.message || 'Could not upload the company to Supabase.');
@@ -254,6 +269,7 @@ export const AdminCompaniesView: React.FC<{
     try {
       await organizationService.whenSettled(quickLogoOrg.id);
       setQuickLogoOrg(null);
+      setSavedNote({ title: 'Logo updated', message: `${quickLogoOrg.name} now shows the new logo.` });
     } catch (err: any) {
       setQuickLogoError(err?.message || 'Could not upload the logo to Supabase.');
     } finally {
@@ -263,10 +279,12 @@ export const AdminCompaniesView: React.FC<{
 
   const handleDeleteCompany = async (id: string) => {
     setActionError('');
+    const name = organizationService.getOrganizationById(id)?.name || 'The company';
     organizationService.deleteOrganization(id);
     try {
       await organizationService.whenSettled(id);
       setDeleteConfirmId(null);
+      setSavedNote({ title: 'Company deleted', message: `${name} was removed from the directory.` });
     } catch (err: any) {
       setActionError(err?.message || 'Could not delete the company from Supabase.');
       setDeleteConfirmId(null);
@@ -470,8 +488,9 @@ export const AdminCompaniesView: React.FC<{
 
       {/* ADD / EDIT COMPANY MODAL WITH LOGO UPLOAD */}
       {(isAddModalOpen || editingOrg) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-[#070D1F] border border-blue-500/30 rounded-2xl w-full max-w-lg p-6 shadow-2xl animate-in zoom-in-95 duration-150 max-h-[92vh] overflow-y-auto">
+        <ModalPortal>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-overlay-fade">
+          <div className="bg-[#070D1F] border border-blue-500/30 rounded-2xl w-full max-w-lg p-6 shadow-2xl animate-pop-in max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between pb-4 border-b border-slate-800">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/30 flex items-center justify-center text-blue-400">
@@ -728,12 +747,14 @@ export const AdminCompaniesView: React.FC<{
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* QUICK UPLOAD LOGO MODAL */}
       {quickLogoOrg && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-[#070D1F] border border-blue-500/30 rounded-2xl w-full max-w-md p-6 shadow-2xl animate-in zoom-in-95 duration-150">
+        <ModalPortal>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-overlay-fade">
+          <div className="bg-[#070D1F] border border-blue-500/30 rounded-2xl w-full max-w-md p-6 shadow-2xl animate-pop-in">
             <div className="flex items-center justify-between pb-4 border-b border-slate-800">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/30 flex items-center justify-center text-blue-400">
@@ -869,12 +890,14 @@ export const AdminCompaniesView: React.FC<{
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* DELETE CONFIRMATION DIALOG */}
       {deleteConfirmId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-[#070D1F] border border-red-500/30 rounded-2xl w-full max-w-sm p-6 shadow-2xl animate-in zoom-in-95 duration-150 text-center">
+        <ModalPortal>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-overlay-fade">
+          <div className="bg-[#070D1F] border border-red-500/30 rounded-2xl w-full max-w-sm p-6 shadow-2xl animate-pop-in text-center">
             <div className="w-12 h-12 rounded-2xl bg-red-500/10 border border-red-500/25 flex items-center justify-center text-red-400 mx-auto mb-4">
               <Trash2 className="w-6 h-6" />
             </div>
@@ -900,6 +923,11 @@ export const AdminCompaniesView: React.FC<{
             </div>
           </div>
         </div>
+        </ModalPortal>
+      )}
+
+      {savedNote && (
+        <SavedDialog title={savedNote.title} message={savedNote.message} onClose={() => setSavedNote(null)} />
       )}
     </div>
   );

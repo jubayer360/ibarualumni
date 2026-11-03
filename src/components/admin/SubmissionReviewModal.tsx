@@ -14,6 +14,8 @@ import { adminProfileService } from '../../services/admin-profile-service';
 import { profilePhotoPublicUrl } from '../../lib/supabase';
 import { publicBatchName } from '../../lib/batch-label';
 import { useConfirm } from '../shared/ConfirmDialog';
+import { ModalPortal } from '../shared/ModalPortal';
+import { SavedDialog } from '../shared/SavedDialog';
 import { AdminProfileEditor } from './AdminProfileEditor';
 
 export interface SubmissionReviewTarget {
@@ -74,6 +76,7 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({ ta
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
+  const [savedOpen, setSavedOpen] = useState(false);
   const [confirm, confirmDialog] = useConfirm();
 
   const profileId = target?.profileId || null;
@@ -94,14 +97,6 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({ ta
     setBusy(false);
     load();
   }, [target?.submissionId, load]);
-
-  const isOpen = Boolean(target);
-  useEffect(() => {
-    if (!isOpen) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = previous; };
-  }, [isOpen]);
 
   if (!target) return null;
 
@@ -159,8 +154,9 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({ ta
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center bg-black/85 backdrop-blur-md sm:p-4">
-      <div className="w-full sm:max-w-3xl bg-[#070D1F] sm:border border-blue-500/30 sm:rounded-3xl shadow-2xl flex flex-col max-h-[100dvh] sm:max-h-[92vh]">
+    <ModalPortal>
+    <div className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center bg-black/85 backdrop-blur-md sm:p-4 animate-overlay-fade">
+      <div className="w-full sm:max-w-3xl bg-[#070D1F] sm:border border-blue-500/30 sm:rounded-3xl shadow-2xl flex flex-col max-h-[100dvh] sm:max-h-[90dvh] animate-pop-in">
         {/* Header */}
         <div className="flex items-start justify-between gap-3 px-4 sm:px-6 pt-4 sm:pt-5 pb-3 border-b border-slate-800/80">
           <div className="min-w-0">
@@ -213,6 +209,7 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({ ta
                 setEditing(false);
                 setPayload(null);
                 load();
+                setSavedOpen(true);
                 onDone(`Changes to ${name}'s submission were saved.`);
               }}
             />
@@ -382,6 +379,10 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({ ta
         )}
       </div>
       {confirmDialog}
+      {savedOpen && (
+        <SavedDialog title="Changes saved" message={`${name}'s profile is up to date.`} onClose={() => setSavedOpen(false)} />
+      )}
     </div>
+    </ModalPortal>
   );
 };

@@ -5,6 +5,8 @@ import { publicBatchName } from '../../lib/batch-label';
 import { AdminProfileEditor } from './AdminProfileEditor';
 import { CompanyRequestsPanel } from './CompanyRequestsPanel';
 import { useConfirm } from '../shared/ConfirmDialog';
+import { ModalPortal } from '../shared/ModalPortal';
+import { SavedDialog } from '../shared/SavedDialog';
 import { profileService } from '../../services/profile-service';
 
 function statusLabel(person: AdminProfileRow): string {
@@ -21,6 +23,7 @@ export const AdminPeopleView: React.FC = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [sendingId, setSendingId] = useState<string | null>(null);
+  const [savedName, setSavedName] = useState<string | null>(null);
   const [confirm, confirmDialog] = useConfirm();
 
   const load = () => {
@@ -188,15 +191,26 @@ export const AdminPeopleView: React.FC = () => {
       </div>
 
       {editingId && (
-        <AdminProfileEditor
-          profileId={editingId}
-          canResendEmail={people.some((person) => person.id === editingId && person.publication_status === 'published')}
-          onClose={() => setEditingId(null)}
-          onSaved={() => {
-            setEditingId(null);
-            load();
-          }}
-        />
+        <ModalPortal>
+          <div className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center bg-black/85 backdrop-blur-md sm:p-4 animate-overlay-fade font-[Arial,Helvetica,sans-serif]">
+            <div className="w-full sm:max-w-3xl max-h-[100dvh] sm:max-h-[90dvh] overflow-y-auto bg-[#070D1F] sm:border border-blue-500/30 sm:rounded-3xl shadow-2xl px-3 sm:px-5 pb-4 animate-pop-in">
+              <AdminProfileEditor
+                profileId={editingId}
+                canResendEmail={people.some((person) => person.id === editingId && person.publication_status === 'published')}
+                onClose={() => setEditingId(null)}
+                onSaved={() => {
+                  const person = people.find((row) => row.id === editingId);
+                  setSavedName(person?.full_name || person?.student_id || 'This profile');
+                  setEditingId(null);
+                  load();
+                }}
+              />
+            </div>
+          </div>
+        </ModalPortal>
+      )}
+      {savedName && (
+        <SavedDialog title="Changes saved" message={`${savedName} is up to date.`} onClose={() => setSavedName(null)} />
       )}
       {confirmDialog}
     </div>

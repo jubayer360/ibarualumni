@@ -5,6 +5,7 @@ import { organizationService } from '../../services/organization-service';
 import { adminAuthService } from '../../services/admin-auth-service';
 import { Industry, JobRole } from '../../types/database.types';
 import { useConfirm } from '../shared/ConfirmDialog';
+import { SavedDialog } from '../shared/SavedDialog';
 
 interface CatalogForm {
   id: string | null;
@@ -42,6 +43,7 @@ const CatalogEditor: React.FC<CatalogEditorProps> = ({ title, noun, icon, items,
   const [form, setForm] = useState<CatalogForm>(emptyForm);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [savedNote, setSavedNote] = useState<{ title: string; message: string } | null>(null);
   const [confirm, confirmDialog] = useConfirm();
 
   const visible = items.filter((item) => {
@@ -87,6 +89,10 @@ const CatalogEditor: React.FC<CatalogEditorProps> = ({ title, noun, icon, items,
     setSaving(true);
     try {
       await onSave({ ...form, name, slug });
+      setSavedNote({
+        title: form.id ? 'Changes saved' : `${noun} added`,
+        message: `${name} is up to date.`,
+      });
       setForm(emptyForm());
     } catch (err: any) {
       setError(err?.message || `Could not save the ${noun.toLowerCase()}.`);
@@ -229,6 +235,9 @@ const CatalogEditor: React.FC<CatalogEditorProps> = ({ title, noun, icon, items,
           <li className="py-6 text-center text-xs text-slate-500">No {title.toLowerCase()} match that search.</li>
         )}
       </ul>
+      {savedNote && (
+        <SavedDialog title={savedNote.title} message={savedNote.message} onClose={() => setSavedNote(null)} />
+      )}
       {confirmDialog}
     </section>
   );

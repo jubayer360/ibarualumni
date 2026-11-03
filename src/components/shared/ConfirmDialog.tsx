@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
+import { ModalPortal } from './ModalPortal';
 
 export interface ConfirmOptions {
   title: string;
@@ -65,15 +66,16 @@ const ConfirmDialog: React.FC<ConfirmOptions & { onClose: (confirmed: boolean) =
   }, [onClose]);
 
   return (
+    <ModalPortal>
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-overlay-fade"
       onClick={() => onClose(false)}
     >
       <div
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"
-        className="w-full max-w-md bg-[#070D1F] border border-slate-700 rounded-2xl p-5 shadow-2xl font-[Arial,Helvetica,sans-serif]"
+        className="w-full max-w-md bg-[#070D1F] border border-slate-700 rounded-2xl p-5 shadow-2xl font-[Arial,Helvetica,sans-serif] animate-pop-in"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start gap-3">
@@ -104,5 +106,6 @@ const ConfirmDialog: React.FC<ConfirmOptions & { onClose: (confirmed: boolean) =
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 };

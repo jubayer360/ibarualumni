@@ -1,4 +1,4 @@
-import { generateUUID, isValidUUID } from '../lib/uuid';
+import { generateUUID } from '../lib/uuid';
 import { Organization, Industry, OrganizationAlias } from '../types/database.types';
 import { supabaseDataService } from './supabase-data-service';
 
@@ -46,8 +46,10 @@ class OrganizationService {
       const remoteCompanies = await supabaseDataService.fetchCompanies();
       if (remoteCompanies.ok) {
         const remoteBySlug = new Map(remoteCompanies.data.map((org) => [org.slug, org]));
+        // Keep only companies whose upload is still in flight. Anything else
+        // missing from Supabase was deleted, so a cached copy must not linger.
         const pendingUploads = this.organizations.filter(
-          (org) => isValidUUID(org.id) && !remoteBySlug.has(org.slug)
+          (org) => this.uploads.has(org.id) && !remoteBySlug.has(org.slug)
         );
         const next = [...remoteCompanies.data, ...pendingUploads];
         if (!this.sameBySlug(this.organizations, next)) {

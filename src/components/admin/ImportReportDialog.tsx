@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Copy, X, XCircle } from 'lucide-react';
 import { StudentIdImportReport } from '../../services/staging-service';
+import { ModalPortal } from '../shared/ModalPortal';
 
 interface ImportReportDialogProps {
   report: StudentIdImportReport;
@@ -76,15 +77,16 @@ export const ImportReportDialog: React.FC<ImportReportDialogProps> = ({ report, 
   ];
 
   return (
+    <ModalPortal>
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-overlay-fade"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="import-report-title"
-        className="w-full max-w-2xl max-h-[85vh] flex flex-col bg-[#070D1F] border border-slate-700 rounded-2xl shadow-2xl font-[Arial,Helvetica,sans-serif]"
+        className="w-full max-w-2xl max-h-[85dvh] flex flex-col bg-[#070D1F] border border-slate-700 rounded-2xl shadow-2xl font-[Arial,Helvetica,sans-serif] animate-pop-in"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3 border-b border-slate-800 px-5 py-4">
@@ -199,5 +201,6 @@ export const ImportReportDialog: React.FC<ImportReportDialogProps> = ({ report, 
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 };

@@ -7,6 +7,7 @@ import { Batch } from '../../types/database.types';
 import { RosterStudentEditor } from './RosterStudentEditor';
 import { ImportReportDialog } from './ImportReportDialog';
 import { useConfirm } from '../shared/ConfirmDialog';
+import { SavedDialog } from '../shared/SavedDialog';
 import { profileService } from '../../services/profile-service';
 import {
   Upload,
@@ -49,6 +50,7 @@ export const SeedStagingManager: React.FC = () => {
   const [registryError, setRegistryError] = useState<string | null>(null);
   const [rosterSearch, setRosterSearch] = useState('');
   const [editingRoster, setEditingRoster] = useState<RegistryRow | null>(null);
+  const [savedStudentId, setSavedStudentId] = useState<string | null>(null);
   const [busyRegistryId, setBusyRegistryId] = useState<string | null>(null);
 
   const loadRegistry = async () => {
@@ -456,6 +458,7 @@ export const SeedStagingManager: React.FC = () => {
               batchId={editingRoster.batch_id}
               onClose={() => setEditingRoster(null)}
               onSaved={() => {
+                setSavedStudentId(editingRoster.student_id);
                 setEditingRoster(null);
                 setFeedback('Student record updated.');
                 void loadRegistry();
@@ -466,6 +469,13 @@ export const SeedStagingManager: React.FC = () => {
       )}
       {showImportReport && importReport && (
         <ImportReportDialog report={importReport} onClose={() => setShowImportReport(false)} />
+      )}
+      {savedStudentId && (
+        <SavedDialog
+          title="Changes saved"
+          message={`Student record ${savedStudentId} is up to date.`}
+          onClose={() => setSavedStudentId(null)}
+        />
       )}
       {confirmDialog}
     </div>

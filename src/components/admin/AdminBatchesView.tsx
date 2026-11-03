@@ -7,6 +7,7 @@ import { parseStudentIdList } from '../../lib/student-id';
 import { ExistingRosterEntry, StudentIdImportReport, buildStudentIdImportReport } from '../../services/staging-service';
 import { Batch } from '../../types/database.types';
 import { useConfirm } from '../shared/ConfirmDialog';
+import { SavedDialog } from '../shared/SavedDialog';
 import { ImportReportDialog } from './ImportReportDialog';
 
 interface RosterStudent {
@@ -48,6 +49,7 @@ export const AdminBatchesView: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [confirm, confirmDialog] = useConfirm();
   const [saving, setSaving] = useState(false);
+  const [savedNote, setSavedNote] = useState<{ title: string; message: string } | null>(null);
   const [importReport, setImportReport] = useState<StudentIdImportReport | null>(null);
 
   const loadBatches = async () => {
@@ -111,6 +113,7 @@ export const AdminBatchesView: React.FC = () => {
       return;
     }
     setMessage(editingId ? `${name.trim()} updated.` : `${name.trim()} added.`);
+    setSavedNote({ title: editingId ? 'Changes saved' : 'Batch added', message: `${name.trim()} is up to date.` });
     resetForm();
     await loadBatches();
   };
@@ -370,6 +373,9 @@ export const AdminBatchesView: React.FC = () => {
         })}
       </div>
       {importReport && <ImportReportDialog report={importReport} onClose={() => setImportReport(null)} />}
+      {savedNote && (
+        <SavedDialog title={savedNote.title} message={savedNote.message} onClose={() => setSavedNote(null)} />
+      )}
       {confirmDialog}
     </div>
   );

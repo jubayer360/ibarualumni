@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { publicBatchName } from '../../lib/batch-label';
 import { BatchSearchField } from '../shared/BatchSearchField';
+import { ModalPortal } from '../shared/ModalPortal';
 import { directoryAccountService, DirectoryBatch } from '../../services/directory-account-service';
 import { organizationService } from '../../services/organization-service';
 import { emptyRole, RoleDraft, RoleHistoryFields } from '../submission/RoleHistoryFields';
@@ -1366,6 +1367,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       {/* Welcome Popup Modal after successful lookup */}
       <AnimatePresence>
         {welcomeModal?.isOpen && (
+          <ModalPortal>
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
             <motion.div
               className="relative w-full max-w-md rounded-2xl bg-[#0b1224] border border-blue-500/30 p-6 sm:p-8 text-center shadow-2xl overflow-hidden"
@@ -1425,6 +1427,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
               </motion.button>
             </motion.div>
           </div>
+          </ModalPortal>
         )}
       </AnimatePresence>
     </div>
