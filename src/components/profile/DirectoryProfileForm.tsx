@@ -11,7 +11,7 @@ import { BangladeshGeoDropdown } from '../shared/BangladeshGeoDropdown';
 import { ProfilePhotoField } from './ProfilePhotoField';
 import { SavedDialog } from '../shared/SavedDialog';
 import { normalizePhoneNumber } from '../../lib/phone-utils';
-import { normalizeEmail, validateEmail } from '../../lib/email-utils';
+import { normalizeEmail, verifyEmail } from '../../lib/email-utils';
 
 interface DirectoryProfileFormProps {
   mode: 'signup' | 'alumni' | 'edit';
@@ -100,7 +100,7 @@ export const DirectoryProfileForm: React.FC<DirectoryProfileFormProps> = ({
       setErrorMessage(phoneCheck.error || 'Enter a valid phone number.');
       return;
     }
-    const emailError = validateEmail(email);
+    const emailError = await verifyEmail(email);
     if (emailError) {
       setErrorMessage(emailError);
       return;

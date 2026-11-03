@@ -31,7 +31,7 @@ import { StudentSession } from '../../lib/session';
 import { BangladeshGeoDropdown, BangladeshGeoSelection } from '../shared/BangladeshGeoDropdown';
 import { ProfilePhotoField } from '../profile/ProfilePhotoField';
 import { normalizePhoneNumber } from '../../lib/phone-utils';
-import { normalizeEmail, validateEmail } from '../../lib/email-utils';
+import { normalizeEmail, verifyEmail } from '../../lib/email-utils';
 
 /* ─── Types ─── */
 interface OnboardingWizardProps {
@@ -632,6 +632,8 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   const [facebookUrl, setFacebookUrl] = useState(session?.facebookUrl || '');
   const [phoneWarning, setPhoneWarning] = useState<string | null>(null);
   const [emailWarning, setEmailWarning] = useState<string | null>(null);
+  const emailRef = React.useRef(email);
+  emailRef.current = email;
   const [linkedinWarning, setLinkedinWarning] = useState<string | null>(null);
   const [facebookWarning, setFacebookWarning] = useState<string | null>(null);
   const [welcomeModal, setWelcomeModal] = useState<{ isOpen: boolean; name: string } | null>(null);
@@ -714,8 +716,12 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     if (emailWarning) setEmailWarning(null);
   };
 
-  const handleEmailBlur = () => {
-    if (email.trim()) setEmailWarning(validateEmail(email));
+  const handleEmailBlur = async () => {
+    const value = email;
+    if (!value.trim()) return;
+    const warning = await verifyEmail(value);
+    // Ignore a slow domain lookup for an address the user has since changed.
+    if (emailRef.current === value) setEmailWarning(warning);
   };
 
   const handleLinkedinBlur = () => {
@@ -726,7 +732,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     setFacebookWarning(validateFacebookUrl(facebookUrl));
   };
 
-  const handleIdentityContinue = () => {
+  const handleIdentityContinue = async () => {
     setErrorMessage('');
 
     if (!fullName.trim()) {
@@ -751,7 +757,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       return;
     }
 
-    const eWarn = validateEmail(email);
+    const eWarn = await verifyEmail(email);
     if (eWarn) {
       setEmailWarning(eWarn);
       return;
@@ -837,7 +843,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       setPhoneWarning(phoneCheck.error || 'Enter a valid 11-digit phone number after +88.');
       return;
     }
-    const emailCheck = validateEmail(email);
+    const emailCheck = await verifyEmail(email);
     if (emailCheck) {
       setCurrentStep('identity');
       setEmailWarning(emailCheck);
@@ -1171,7 +1177,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                       onBlur={handleEmailBlur}
                       warning={emailWarning}
                       placeholder="name@gmail.com"
-                      hint="Used to notify you when your profile is approved. Not shown publicly."
+                      hint="We email you here when your profile is approved, so check it carefully. Not shown publicly."
                     />
                     <div>
                       <label className="block text-xs font-semibold text-slate-300">

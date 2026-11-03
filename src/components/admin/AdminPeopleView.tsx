@@ -154,6 +154,7 @@ export const AdminPeopleView: React.FC = () => {
       {editingId && (
         <AdminProfileEditor
           profileId={editingId}
+          canResendEmail={people.some((person) => person.id === editingId && person.publication_status === 'published')}
           onClose={() => setEditingId(null)}
           onSaved={() => {
             setEditingId(null);

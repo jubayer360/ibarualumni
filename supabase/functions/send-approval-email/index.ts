@@ -1,19 +1,30 @@
 // Sends the "profile approved" welcome email through the Gmail API as the
 // directory's Gmail account. Called by the admin panel right after
-// admin_decide_submission approves a submission.
+// admin_decide_submission approves a submission, and again from the profile
+// editor when an admin resends it (after fixing an address, or when Gmail
+// bounced the first one).
 //
-// Request:  POST { submission_id: string } with the admin's session JWT.
+// Request:  POST { submission_id: string }
+//           or   { profile_id: string, resend: true }, with the admin's session JWT.
 // Response: { status: 'sent' | 'already_sent' | 'no_email', to?: string }
 //
 // Gmail OAuth credentials live in Supabase Vault and are read through
 // public.get_gmail_credentials(), which only the service role may call.
+//
+// The message is kept plain on purpose. Gmail's outgoing filter blocked the
+// earlier designed version ("appears suspicious and wasn't delivered"):
+// hidden preview text, a "Verified" badge over a table with the student ID,
+// a remote logo and seven links to a free-hosting domain read as phishing.
+// Keep it to readable text, two links that show their own address, and a
+// plain-text part that says the same thing as the HTML.
 
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
 import { APPROVAL_TEMPLATE } from './template.ts';
 
 const SITE_URL = 'https://ibarualumni.vercel.app';
 const SENDER_NAME = 'IBA RU Alumni Directory';
-const SUBJECT = 'Your IBA RU Alumni profile is approved';
+/** A resend within this window is treated as a double click. */
+const RESEND_GAP_MS = 2 * 60 * 1000;
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -70,26 +81,30 @@ function fillTemplate(values: Record<string, string>): string {
   );
 }
 
+/** Same wording as the HTML template; Gmail compares the two parts. */
 function plainText(values: Record<string, string>): string {
   return [
     `Dear ${values.full_name},`,
     '',
-    'We are pleased to let you know that the directory administration has reviewed and approved your student ID. Your profile is now published in the official IBA RU Alumni Directory, where your fellow graduates can find and connect with you.',
+    'Your profile has been reviewed and is now published in the IBA RU Alumni Directory, where your fellow graduates can find and connect with you.',
     '',
-    'Thank you for being part of the IBA RU Alumni Network. We look forward to working together with you for the betterment of the whole IBA network.',
-    '',
-    `Student ID: ${values.student_id}`,
     `Batch: ${values.batch_name}`,
-    `Approved on: ${values.approved_date}`,
+    `Published on: ${values.approved_date}`,
     '',
-    `View your profile: ${values.profile_url}`,
+    'You can see your profile here:',
+    values.profile_url,
     '',
-    'Keep your profile current: add your current role, organization, and location so batchmates can reach you. Whenever there is an update in your professional life, you are requested to edit your profile:',
+    'Please keep it current. Add your current role, organization and location so batchmates can reach you, and edit your profile whenever there is an update in your professional life:',
     `${values.site_url}/profile`,
+    '',
+    'Thank you for being part of the IBA RU Alumni Network. We look forward to working together with you for the betterment of the whole IBA RU network.',
     '',
     'With warm regards,',
     'IBA RU Alumni Directory',
     'Institute of Business Administration, University of Rajshahi',
+    '',
+    '--',
+    'You are receiving this one-time message because you created a profile in the IBA RU Alumni Directory.',
   ].join('\r\n');
 }
 
@@ -109,12 +124,18 @@ function encodeHeader(text: string): string {
   return `=?UTF-8?B?${base64(new TextEncoder().encode(text))}?=`;
 }
 
-function buildMessage(from: string, to: string, html: string, text: string): string {
+interface Recipient {
+  email: string;
+  name: string;
+}
+
+function buildMessage(from: string, to: Recipient, subject: string, html: string, text: string): string {
   const boundary = `iba-ru-${crypto.randomUUID()}`;
   const message = [
     `From: "${SENDER_NAME}" <${from}>`,
-    `To: <${to}>`,
-    `Subject: ${encodeHeader(SUBJECT)}`,
+    to.name ? `To: ${encodeHeader(to.name)} <${to.email}>` : `To: <${to.email}>`,
+    `Subject: ${encodeHeader(subject)}`,
+    `Date: ${new Date().toUTCString()}`,
     'MIME-Version: 1.0',
     `Content-Type: multipart/alternative; boundary="${boundary}"`,
     '',
@@ -141,7 +162,7 @@ interface GmailCredentials {
   gmail_sender?: string;
 }
 
-async function sendGmail(credentials: GmailCredentials, to: string, html: string, text: string): Promise<void> {
+async function sendGmail(credentials: GmailCredentials, to: Recipient, subject: string, html: string, text: string): Promise<void> {
   const { gmail_client_id, gmail_client_secret, gmail_refresh_token, gmail_sender } = credentials;
   if (!gmail_client_id || !gmail_client_secret || !gmail_refresh_token || !gmail_sender) {
     throw new Error('Gmail credentials are not configured in Vault');
@@ -168,7 +189,7 @@ async function sendGmail(credentials: GmailCredentials, to: string, html: string
       Authorization: `Bearer ${token.access_token}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ raw: buildMessage(gmail_sender, to, html, text) }),
+    body: JSON.stringify({ raw: buildMessage(gmail_sender, to, subject, html, text) }),
   });
   if (!sendResponse.ok) {
     const detail = await sendResponse.text();
@@ -194,69 +215,83 @@ Deno.serve(async (req) => {
   }
 
   let submissionId = '';
+  let profileId = '';
+  let resend = false;
   try {
-    submissionId = String((await req.json())?.submission_id || '');
+    const body = await req.json();
+    submissionId = String(body?.submission_id || '');
+    profileId = String(body?.profile_id || '');
+    resend = body?.resend === true;
   } catch {
     // handled below
   }
-  if (!submissionId) return json({ error: 'submission_id is required' }, 400);
+  if (!submissionId && !(profileId && resend)) {
+    return json({ error: 'submission_id, or profile_id with resend, is required' }, 400);
+  }
 
   const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
 
-  const { data: submission, error: submissionError } = await db
-    .from('submissions')
-    .select('status, profile_id')
-    .eq('id', submissionId)
-    .maybeSingle();
-  if (submissionError) return json({ error: submissionError.message }, 500);
-  if (!submission?.profile_id) return json({ error: 'Submission not found' }, 404);
-  if (submission.status !== 'approved') return json({ error: 'Submission is not approved' }, 409);
+  if (submissionId) {
+    const { data: submission, error: submissionError } = await db
+      .from('submissions')
+      .select('status, profile_id')
+      .eq('id', submissionId)
+      .maybeSingle();
+    if (submissionError) return json({ error: submissionError.message }, 500);
+    if (!submission?.profile_id) return json({ error: 'Submission not found' }, 404);
+    if (submission.status !== 'approved') return json({ error: 'Submission is not approved' }, 409);
+    profileId = submission.profile_id;
+  }
 
   const { data: profile, error: profileError } = await db
     .from('alumni_profiles')
-    .select('id, full_name, preferred_name, contact_email, student_id_registry_id, public_uid, publication_status, published_at, approval_email_sent_at, batches(display_name)')
-    .eq('id', submission.profile_id)
+    .select('id, full_name, preferred_name, contact_email, public_uid, publication_status, published_at, approval_email_sent_at, batches(display_name)')
+    .eq('id', profileId)
     .maybeSingle();
   if (profileError) return json({ error: profileError.message }, 500);
   if (!profile) return json({ error: 'Profile not found' }, 404);
   if (profile.publication_status !== 'published') return json({ error: 'Profile is not published' }, 409);
-  if (profile.approval_email_sent_at) return json({ status: 'already_sent' });
+  if (profile.approval_email_sent_at && !resend) return json({ status: 'already_sent' });
   if (!profile.contact_email) return json({ status: 'no_email' });
 
   // Claim the send first so two clicks cannot both email the same person.
-  const { data: claimed, error: claimError } = await db
+  // A resend may replace an earlier send, but not one from the last two minutes.
+  const previousSentAt: string | null = profile.approval_email_sent_at;
+  let claim = db
     .from('alumni_profiles')
     .update({ approval_email_sent_at: new Date().toISOString() })
-    .eq('id', profile.id)
-    .is('approval_email_sent_at', null)
-    .select('id');
+    .eq('id', profile.id);
+  claim = previousSentAt
+    ? claim.eq('approval_email_sent_at', previousSentAt).lt('approval_email_sent_at', new Date(Date.now() - RESEND_GAP_MS).toISOString())
+    : claim.is('approval_email_sent_at', null);
+  const { data: claimed, error: claimError } = await claim.select('id');
   if (claimError) return json({ error: claimError.message }, 500);
   if (!claimed?.length) return json({ status: 'already_sent' });
-
-  // The student ID goes only into this private email; the profile link uses the public ID.
-  const { data: roster } = profile.student_id_registry_id
-    ? await db.from('student_id_registry').select('student_id').eq('id', profile.student_id_registry_id).maybeSingle()
-    : { data: null };
 
   const name = (profile.preferred_name || profile.full_name || '').trim();
   const batch = Array.isArray(profile.batches) ? profile.batches[0] : profile.batches;
   const values: Record<string, string> = {
     first_name: firstName(name),
     full_name: name,
-    student_id: roster?.student_id || '—',
     batch_name: publicBatchName(batch?.display_name || '') || '—',
     approved_date: formatDate(profile.published_at),
     profile_url: `${SITE_URL}/profile/${encodeURIComponent(profile.public_uid)}`,
     site_url: SITE_URL,
-    year: String(new Date().getFullYear()),
   };
+  const subject = `Welcome to the IBA RU Alumni Directory, ${values.first_name}`;
 
   try {
     const { data: credentials, error: credentialsError } = await db.rpc('get_gmail_credentials');
     if (credentialsError) throw new Error(credentialsError.message);
-    await sendGmail(credentials as GmailCredentials, profile.contact_email, fillTemplate(values), plainText(values));
+    await sendGmail(
+      credentials as GmailCredentials,
+      { email: profile.contact_email, name },
+      subject,
+      fillTemplate(values),
+      plainText(values)
+    );
   } catch (error) {
-    await db.from('alumni_profiles').update({ approval_email_sent_at: null }).eq('id', profile.id);
+    await db.from('alumni_profiles').update({ approval_email_sent_at: previousSentAt }).eq('id', profile.id);
     const message = error instanceof Error ? error.message : String(error);
     console.error('approval email failed', profile.id, message);
     return json({ error: message }, 502);

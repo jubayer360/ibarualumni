@@ -88,11 +88,18 @@ export const adminProfileService = {
 
   /** Sends the approval welcome email for an approved submission. Never throws; returns a status sentence. */
   async sendApprovalEmail(submissionId: string): Promise<string> {
+    return adminProfileService.invokeApprovalEmail({ submission_id: submissionId });
+  },
+
+  /** Sends the welcome email again to a published profile's current address. Never throws; returns a status sentence. */
+  async resendApprovalEmail(profileId: string): Promise<string> {
+    return adminProfileService.invokeApprovalEmail({ profile_id: profileId, resend: true });
+  },
+
+  async invokeApprovalEmail(body: Record<string, unknown>): Promise<string> {
     try {
       const client = await asAdmin();
-      const { data, error } = await client.functions.invoke('send-approval-email', {
-        body: { submission_id: submissionId },
-      });
+      const { data, error } = await client.functions.invoke('send-approval-email', { body });
       if (error) {
         let detail = error.message;
         const response = (error as { context?: Response }).context;
@@ -104,7 +111,11 @@ export const adminProfileService = {
       }
       const result = (data || {}) as { status?: string; to?: string };
       if (result.status === 'sent') return `Welcome email sent to ${result.to}.`;
-      if (result.status === 'already_sent') return 'The welcome email was already sent earlier.';
+      if (result.status === 'already_sent') {
+        return body.resend
+          ? 'The welcome email was sent less than two minutes ago. Wait a little before sending it again.'
+          : 'The welcome email was already sent earlier.';
+      }
       if (result.status === 'no_email') return 'This profile has no email, so no welcome email was sent.';
       return 'The welcome email status is unknown.';
     } catch (err) {

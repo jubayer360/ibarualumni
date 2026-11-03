@@ -9,16 +9,20 @@ import { AchievementDraft, AchievementFields, emptyAchievement } from '../profil
 import { ProfilePhotoField } from '../profile/ProfilePhotoField';
 import { BangladeshGeoDropdown } from '../shared/BangladeshGeoDropdown';
 import { profilePhotoPublicUrl } from '../../lib/supabase';
+import { verifyEmail } from '../../lib/email-utils';
 
 export const AdminProfileEditor: React.FC<{
   profileId: string;
+  /** Shows "Resend welcome email"; only for published profiles. */
+  canResendEmail?: boolean;
   onClose: () => void;
   onSaved: () => void;
-}> = ({ profileId, onClose, onSaved }) => {
+}> = ({ profileId, canResendEmail = false, onClose, onSaved }) => {
   const [batches, setBatches] = useState<DirectoryBatch[]>([]);
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
+  const [savedEmail, setSavedEmail] = useState('');
   const [batchId, setBatchId] = useState('');
   const [graduationYear, setGraduationYear] = useState('');
   const [headline, setHeadline] = useState('');
@@ -36,6 +40,8 @@ export const AdminProfileEditor: React.FC<{
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendNote, setResendNote] = useState('');
   const organizations = organizationService.getAllOrganizations();
 
   useEffect(() => {
@@ -46,6 +52,7 @@ export const AdminProfileEditor: React.FC<{
       setFullName(String(data.full_name || ''));
       setPhone(String(data.phone || ''));
       setEmail(String(data.email || ''));
+      setSavedEmail(String(data.email || ''));
       setBatchId(String(data.batch_id || ''));
       setGraduationYear(data.graduation_year ? String(data.graduation_year) : '');
       setHeadline(String(data.headline || ''));
@@ -99,8 +106,15 @@ export const AdminProfileEditor: React.FC<{
 
   const handleSave = async (event: React.FormEvent) => {
     event.preventDefault();
-    setSaving(true);
     setError('');
+    if (email.trim()) {
+      const emailError = await verifyEmail(email);
+      if (emailError) {
+        setError(emailError);
+        return;
+      }
+    }
+    setSaving(true);
     try {
       await adminProfileService.save(profileId, {
         fullName,
@@ -123,6 +137,7 @@ export const AdminProfileEditor: React.FC<{
       } else if (removePhoto) {
         await adminProfileService.setPhoto(profileId, null);
       }
+      setSavedEmail(email.trim().toLowerCase());
       onSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save this profile.');
@@ -130,6 +145,15 @@ export const AdminProfileEditor: React.FC<{
       setSaving(false);
     }
   };
+
+  const handleResend = async () => {
+    setResending(true);
+    setResendNote('');
+    setResendNote(await adminProfileService.resendApprovalEmail(profileId));
+    setResending(false);
+  };
+
+  const emailUnsaved = email.trim().toLowerCase() !== savedEmail;
 
   if (loading) return <p className="text-xs text-slate-400 py-4">Loading profile...</p>;
 
@@ -225,9 +249,25 @@ export const AdminProfileEditor: React.FC<{
         onAdd={(kind) => setAchievements((prev) => [emptyAchievement(kind), ...prev])}
       />
       {error && <p className="text-xs text-rose-300">{error}</p>}
-      <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold disabled:opacity-50">
-        {saving ? 'Saving...' : 'Save profile'}
-      </button>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold disabled:opacity-50">
+          {saving ? 'Saving...' : 'Save profile'}
+        </button>
+        {canResendEmail && savedEmail && (
+          <button
+            type="button"
+            onClick={handleResend}
+            disabled={resending || emailUnsaved}
+            className="px-4 py-2 rounded-xl border border-slate-700 text-slate-200 text-xs font-semibold hover:border-slate-500 disabled:opacity-50"
+          >
+            {resending ? 'Sending...' : 'Resend welcome email'}
+          </button>
+        )}
+      </div>
+      {canResendEmail && savedEmail && emailUnsaved && (
+        <p className="text-[11px] text-slate-400">Save the new email address before resending the welcome email.</p>
+      )}
+      {resendNote && <p className="text-xs text-slate-300">{resendNote}</p>}
     </form>
   );
 };
