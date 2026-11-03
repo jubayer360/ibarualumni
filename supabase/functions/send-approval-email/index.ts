@@ -11,12 +11,12 @@
 // Gmail OAuth credentials live in Supabase Vault and are read through
 // public.get_gmail_credentials(), which only the service role may call.
 //
-// The message is kept plain on purpose. Gmail's outgoing filter blocked the
-// earlier designed version ("appears suspicious and wasn't delivered"):
-// hidden preview text, a "Verified" badge over a table with the student ID,
-// a remote logo and seven links to a free-hosting domain read as phishing.
-// Keep it to readable text, two links that show their own address, and a
-// plain-text part that says the same thing as the HTML.
+// Gmail's outgoing filter once blocked this email ("appears suspicious and
+// wasn't delivered"). The design stays, but these were taken out and should
+// stay out: hidden preview text, a "Verified" badge and a verification table
+// with the student ID, a logo hosted on Google Drive, a remote web font, extra
+// footer links and an "if you did not request this" line. The logo is served
+// from the site itself, and the plain-text part says what the HTML says.
 
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
 import { APPROVAL_TEMPLATE } from './template.ts';
@@ -86,24 +86,27 @@ function plainText(values: Record<string, string>): string {
   return [
     `Dear ${values.full_name},`,
     '',
-    'Your profile has been reviewed and is now published in the IBA RU Alumni Directory, where your fellow graduates can find and connect with you.',
-    '',
-    `Batch: ${values.batch_name}`,
-    `Published on: ${values.approved_date}`,
-    '',
-    'You can see your profile here:',
-    values.profile_url,
-    '',
-    'Please keep it current. Add your current role, organization and location so batchmates can reach you, and edit your profile whenever there is an update in your professional life:',
-    `${values.site_url}/profile`,
+    'We are pleased to let you know that your profile is now published in the official IBA RU Alumni Directory, where your fellow graduates can find and connect with you.',
     '',
     'Thank you for being part of the IBA RU Alumni Network. We look forward to working together with you for the betterment of the whole IBA RU network.',
+    '',
+    'Your profile',
+    `Name: ${values.full_name}`,
+    `Batch: ${values.batch_name}`,
+    `Approved on: ${values.approved_date}`,
+    '',
+    `View your profile: ${values.profile_url}`,
+    '',
+    'A request from us: keep your profile current. Add your current role, organization, and location so batchmates can reach you. Whenever there is an update in your professional life, you are requested to edit your profile:',
+    `${values.site_url}/profile`,
     '',
     'With warm regards,',
     'IBA RU Alumni Directory',
     'Institute of Business Administration, University of Rajshahi',
     '',
     '--',
+    'Institute of Business Administration (IBA)',
+    'University of Rajshahi, Rajshahi-6205, Bangladesh',
     'You are receiving this one-time message because you created a profile in the IBA RU Alumni Directory.',
   ].join('\r\n');
 }
@@ -277,6 +280,7 @@ Deno.serve(async (req) => {
     approved_date: formatDate(profile.published_at),
     profile_url: `${SITE_URL}/profile/${encodeURIComponent(profile.public_uid)}`,
     site_url: SITE_URL,
+    year: String(new Date().getFullYear()),
   };
   const subject = `Welcome to the IBA RU Alumni Directory, ${values.first_name}`;
 
