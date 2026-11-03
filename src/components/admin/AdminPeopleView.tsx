@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pencil, Search, Trash2 } from 'lucide-react';
+import { Mail, Pencil, Search, Trash2 } from 'lucide-react';
 import { adminProfileService, AdminProfileRow } from '../../services/admin-profile-service';
 import { publicBatchName } from '../../lib/batch-label';
 import { AdminProfileEditor } from './AdminProfileEditor';
@@ -20,6 +20,7 @@ export const AdminPeopleView: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [sendingId, setSendingId] = useState<string | null>(null);
   const [confirm, confirmDialog] = useConfirm();
 
   const load = () => {
@@ -70,6 +71,24 @@ export const AdminPeopleView: React.FC = () => {
     }
   };
 
+  const handleResendEmail = async (person: AdminProfileRow) => {
+    const displayName = person.full_name || person.student_id || 'this profile';
+    const confirmed = await confirm({
+      title: `Send the welcome email to "${displayName}" again?`,
+      message: 'It goes to the email address saved on their profile. Use this when they did not receive it, or after correcting their address.',
+      confirmLabel: 'Send email',
+      danger: false,
+    });
+    if (!confirmed) return;
+    setError('');
+    setMessage('');
+    setSendingId(person.id);
+    const note = await adminProfileService.resendApprovalEmail(person.id);
+    if (note.startsWith('Welcome email sent')) setMessage(`${displayName}: ${note}`);
+    else setError(`${displayName}: ${note}`);
+    setSendingId(null);
+  };
+
   return (
     <div className="bg-[#070D1F]/90 border border-blue-500/20 rounded-2xl p-6 backdrop-blur-md shadow-lg font-[Arial,Helvetica,sans-serif]">
       <CompanyRequestsPanel onOpenProfile={setEditingId} />
@@ -101,9 +120,9 @@ export const AdminPeopleView: React.FC = () => {
           <thead>
             <tr className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
               <th className="py-3 px-3">Name</th>
-              <th className="py-3 px-3">Student ID</th>
-              <th className="py-3 px-3">Batch</th>
-              <th className="py-3 px-3">Status</th>
+              <th className="hidden sm:table-cell py-3 px-3">Student ID</th>
+              <th className="hidden sm:table-cell py-3 px-3">Batch</th>
+              <th className="hidden sm:table-cell py-3 px-3">Status</th>
               <th className="py-3 px-3 text-right">Actions</th>
             </tr>
           </thead>
@@ -119,12 +138,17 @@ export const AdminPeopleView: React.FC = () => {
               <tr key={person.id} className="hover:bg-slate-900/40">
                 <td className="py-3 px-3 font-semibold text-white">
                   {person.full_name || '—'}
+                  <div className="sm:hidden mt-1 text-[11px] leading-4 font-normal text-slate-400">
+                    <span className="font-mono text-slate-300">{person.student_id || '—'}</span>
+                    {' · '}{publicBatchName(person.batch_name) || '—'}
+                    {' · '}{statusLabel(person)}
+                  </div>
                 </td>
-                <td className="py-3 px-3 text-slate-300 font-mono">{person.student_id || '—'}</td>
-                <td className="py-3 px-3 text-slate-300">{publicBatchName(person.batch_name) || '—'}</td>
-                <td className="py-3 px-3 text-slate-400">{statusLabel(person)}</td>
+                <td className="hidden sm:table-cell py-3 px-3 text-slate-300 font-mono">{person.student_id || '—'}</td>
+                <td className="hidden sm:table-cell py-3 px-3 text-slate-300">{publicBatchName(person.batch_name) || '—'}</td>
+                <td className="hidden sm:table-cell py-3 px-3 text-slate-400">{statusLabel(person)}</td>
                 <td className="py-3 px-3 text-right">
-                  <div className="inline-flex items-center justify-end gap-1.5">
+                  <div className="flex flex-col items-stretch gap-1.5 sm:inline-flex sm:flex-row sm:items-center sm:justify-end [&>button]:justify-center">
                     <button
                       type="button"
                       onClick={() => setEditingId(person.id)}
@@ -133,6 +157,18 @@ export const AdminPeopleView: React.FC = () => {
                       <Pencil className="w-3 h-3" />
                       Edit
                     </button>
+                    {person.signed_up && person.publication_status === 'published' && (
+                      <button
+                        type="button"
+                        disabled={sendingId === person.id}
+                        onClick={() => void handleResendEmail(person)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600/15 text-emerald-200 border border-emerald-500/30 cursor-pointer disabled:opacity-50 hover:bg-emerald-600/25 transition-colors whitespace-nowrap"
+                        title="Send the welcome email again"
+                      >
+                        <Mail className="w-3 h-3" />
+                        {sendingId === person.id ? 'Sending...' : 'Resend email'}
+                      </button>
+                    )}
                     <button
                       type="button"
                       disabled={busyId === person.id}
