@@ -105,6 +105,13 @@ export default function App() {
     goTo('update_profile');
   };
 
+  // Logging in lands on the directory; signing up still opens the new profile.
+  const openLoginSession = (session: StudentSession) => {
+    setStudentSession(session);
+    setStudentSessionState(session);
+    goTo('directory');
+  };
+
   // A saved edit keeps the page where it is; the form shows its own confirmation.
   const refreshSession = (session: StudentSession) => {
     setStudentSession(session);
@@ -287,7 +294,7 @@ export default function App() {
 
         {currentTab === 'login' && (
           <LoginView
-            onSuccess={openSession}
+            onSuccess={openLoginSession}
             onNavigateToSignUp={() => goTo('alumni_link')}
           />
         )}

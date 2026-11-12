@@ -890,6 +890,7 @@ export class SupabaseDataService {
       is_email_public: false,
       is_phone_public: false,
       is_directory_visible: row.is_verified === false || (row.profile_state === 'active' && row.publication_status === 'published'),
+      contact_hidden: row.contact_visible === false,
       private_email: row.contact_email || undefined,
       phone: row.phone_local || undefined,
 

@@ -9,6 +9,7 @@ import { AchievementDraft, AchievementFields, emptyAchievement } from './Achieve
 import { StudentSession } from '../../lib/session';
 import { BangladeshGeoDropdown } from '../shared/BangladeshGeoDropdown';
 import { ProfilePhotoField } from './ProfilePhotoField';
+import { ContactVisibilityToggle } from './ContactVisibilityToggle';
 import { SavedDialog } from '../shared/SavedDialog';
 import { normalizePhoneNumber } from '../../lib/phone-utils';
 import { normalizeEmail, verifyEmail } from '../../lib/email-utils';
@@ -41,6 +42,7 @@ export const DirectoryProfileForm: React.FC<DirectoryProfileFormProps> = ({
   const [studentId, setStudentId] = useState(session?.studentId || '');
   const [phone, setPhone] = useState(session?.phone || '');
   const [email, setEmail] = useState(session?.email || '');
+  const [contactVisible, setContactVisible] = useState(session?.contactVisible !== false);
   const [batchId, setBatchId] = useState(session?.batchId || '');
   const [graduationYear, setGraduationYear] = useState(session?.graduationYear ? String(session.graduationYear) : '');
   const [headline, setHeadline] = useState(session?.headline || '');
@@ -130,6 +132,7 @@ export const DirectoryProfileForm: React.FC<DirectoryProfileFormProps> = ({
       division,
       upazila,
       photo,
+      contactVisible,
       employment: roles,
       achievements,
     };
@@ -256,6 +259,9 @@ export const DirectoryProfileForm: React.FC<DirectoryProfileFormProps> = ({
             Email <span className="text-blue-400">*</span>
             <input required type="email" inputMode="email" value={email} onChange={(event) => setEmail(event.target.value.replace(/\s/g, ''))} placeholder="name@gmail.com" className="mt-1 w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white" />
           </label>
+          <div className="sm:col-span-2">
+            <ContactVisibilityToggle visible={contactVisible} onChange={setContactVisible} />
+          </div>
           <label className="block text-xs font-semibold text-slate-300">
             Batch
             {mode === 'signup' ? (

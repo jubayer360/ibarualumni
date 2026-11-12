@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   ArrowRight, 
   Menu, 
@@ -26,6 +26,33 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [notifMenuOpen, setNotifMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
+  const notifMenuRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+
+  // A click or tap anywhere outside an open menu, or Escape, closes it.
+  useEffect(() => {
+    if (!accountMenuOpen && !notifMenuOpen && !mobileMenuOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (accountMenuOpen && !accountMenuRef.current?.contains(target)) setAccountMenuOpen(false);
+      if (notifMenuOpen && !notifMenuRef.current?.contains(target)) setNotifMenuOpen(false);
+      if (mobileMenuOpen && !headerRef.current?.contains(target)) setMobileMenuOpen(false);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setAccountMenuOpen(false);
+        setNotifMenuOpen(false);
+        setMobileMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [accountMenuOpen, notifMenuOpen, mobileMenuOpen]);
 
   // Active user session (reactive to profileService updates)
   const [, setTick] = useState(0);
@@ -54,14 +81,14 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
     { id: 'analytics', label: 'Analytics' }
   ];
 
-  const handleExitToPublicMode = () => {
+  const handleLogOut = () => {
     setAccountMenuOpen(false);
     setMobileMenuOpen(false);
     onSignOut();
   };
 
   return (
-    <header className="relative z-40 w-full bg-transparent">
+    <header ref={headerRef} className="relative z-40 w-full bg-transparent">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-20">
           {/* Brand Logo */}
@@ -116,7 +143,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
               /* Authenticated User Mode */
               <div className="flex items-center gap-3">
                 {/* Notification Bell */}
-                <div className="relative">
+                <div className="relative" ref={notifMenuRef}>
                   <button
                     onClick={() => {
                       setNotifMenuOpen(!notifMenuOpen);
@@ -150,12 +177,14 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
                 </div>
 
                 {/* Authenticated User Capsule & Dropdown */}
-                <div className="relative">
+                <div className="relative" ref={accountMenuRef}>
                   <button
                     onClick={() => {
                       setAccountMenuOpen(!accountMenuOpen);
                       setNotifMenuOpen(false);
                     }}
+                    aria-haspopup="menu"
+                    aria-expanded={accountMenuOpen}
                     className="flex items-center gap-2.5 pl-2 pr-3 py-1.5 rounded-full bg-slate-900/90 border border-slate-800 hover:border-blue-500/40 text-slate-200 transition-all cursor-pointer group"
                   >
                     <div className="w-7 h-7 rounded-full overflow-hidden bg-slate-800 border border-blue-500/40 flex items-center justify-center text-xs font-bold font-mono text-white flex-shrink-0">
@@ -225,10 +254,10 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
                       <div className="my-1 border-t border-slate-800/80" />
 
                       <button
-                        onClick={handleExitToPublicMode}
+                        onClick={handleLogOut}
                         className="w-full text-left px-3 py-2 rounded-xl text-xs text-red-400 hover:bg-red-500/10 flex items-center justify-between transition-colors cursor-pointer"
                       >
-                        <span>Exit to Public Mode</span>
+                        <span>Log out</span>
                         <LogOut className="w-3.5 h-3.5 text-red-400" />
                       </button>
                     </div>
@@ -325,7 +354,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
                   Submit Alumni Data
                 </button>
                 <button
-                  onClick={handleExitToPublicMode}
+                  onClick={handleLogOut}
                   className="w-full text-center text-xs text-red-400 py-1"
                 >
                   Log out

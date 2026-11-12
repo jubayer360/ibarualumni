@@ -31,6 +31,7 @@ import { AchievementDraft, AchievementFields, emptyAchievement } from '../profil
 import { StudentSession } from '../../lib/session';
 import { BangladeshGeoDropdown, BangladeshGeoSelection } from '../shared/BangladeshGeoDropdown';
 import { ProfilePhotoField } from '../profile/ProfilePhotoField';
+import { ContactVisibilityToggle } from '../profile/ContactVisibilityToggle';
 import { normalizePhoneNumber } from '../../lib/phone-utils';
 import { normalizeEmail, verifyEmail } from '../../lib/email-utils';
 
@@ -622,6 +623,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     (session?.phone || '').replace(/^\+88/, '')
   );
   const [email, setEmail] = useState(session?.email || '');
+  const [contactVisible, setContactVisible] = useState(session?.contactVisible !== false);
   const [batchId, setBatchId] = useState(session?.batchId || '');
   const [batchName, setBatchName] = useState(session?.batchName || '');
   const [graduationYear, setGraduationYear] = useState(
@@ -876,6 +878,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       division,
       upazila,
       photo,
+      contactVisible,
       employment: roles,
       achievements,
     };
@@ -1164,7 +1167,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                       ) : null}
                       <div className="flex items-center space-x-3 mt-2 text-slate-400 text-[10px]">
                         <div className="w-1.5 h-1.5 rounded-full bg-green-500"></div>
-                        <p>Visible to alumni only, not public</p>
+                        <p>Never shown to the public</p>
                       </div>
                     </label>
                     <FormInput
@@ -1180,6 +1183,9 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                       placeholder="name@gmail.com"
                       hint="We email you here when your profile is approved, so check it carefully. Not shown publicly."
                     />
+                    <div className="sm:col-span-2">
+                      <ContactVisibilityToggle visible={contactVisible} onChange={setContactVisible} />
+                    </div>
                     <div>
                       <label className="block text-xs font-semibold text-slate-300">
                         <span className="flex items-center gap-1.5 mb-1.5">
