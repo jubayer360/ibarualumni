@@ -1,5 +1,5 @@
 import React from 'react';
-import { Contact, EyeOff, Lock, Mail, Phone } from 'lucide-react';
+import { Contact, Lock, Mail, Phone } from 'lucide-react';
 import { AppTab, linkProps } from '../../lib/router';
 import { getStudentSession } from '../../lib/session';
 
@@ -13,10 +13,6 @@ interface ContactInfoProps {
   notSignedUp?: boolean;
   /** The member check or the member records are still loading: show placeholders, not a prompt. */
   loading?: boolean;
-  /** The member chose not to share their phone and email with other members. */
-  hidden?: boolean;
-  /** This profile belongs to the signed-in member. */
-  isOwn?: boolean;
   onNavigate: (tab: AppTab, param?: string) => void;
 }
 
@@ -41,7 +37,7 @@ const SignInButtons: React.FC<{ onNavigate: ContactInfoProps['onNavigate'] }> = 
  * Contact card under a profile's header. Members see the phone and email;
  * visitors see them blurred with a prompt to log in or join.
  */
-export const ContactInfo: React.FC<ContactInfoProps> = ({ name, email, phone, canSee, notSignedUp = false, loading = false, hidden = false, isOwn = false, onNavigate }) => {
+export const ContactInfo: React.FC<ContactInfoProps> = ({ name, email, phone, canSee, notSignedUp = false, loading = false, onNavigate }) => {
   const signedIn = Boolean(getStudentSession());
 
   let body: React.ReactNode;
@@ -60,22 +56,6 @@ export const ContactInfo: React.FC<ContactInfoProps> = ({ name, email, phone, ca
         </p>
         {!signedIn && <SignInButtons onNavigate={onNavigate} />}
       </>
-    );
-  } else if (canSee && hidden && !email && !phone) {
-    body = (
-      <p className="inline-flex items-start gap-1.5 text-xs text-slate-300 leading-relaxed">
-        <EyeOff className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-slate-500" />
-        {isOwn ? (
-          <span>
-            You hid your phone and email from other members.{' '}
-            <a {...linkProps('update_profile', onNavigate)} className="text-blue-300 underline underline-offset-2 hover:text-blue-200">
-              Change in Edit Profile
-            </a>
-          </span>
-        ) : (
-          <span>{name} keeps their contact details private.</span>
-        )}
-      </p>
     );
   } else if (canSee) {
     body = email || phone ? (

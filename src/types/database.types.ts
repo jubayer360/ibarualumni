@@ -302,8 +302,6 @@ export interface AlumniProfile {
   is_email_public: boolean;
   is_phone_public: boolean;
   is_directory_visible: boolean;
-  /** The member turned off contact sharing: other members do not get their phone or email. */
-  contact_hidden?: boolean;
   
   // Sensitive contact
   private_email?: string;

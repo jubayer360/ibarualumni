@@ -39,8 +39,6 @@ export interface StudentSession {
   division?: string;
   upazila?: string;
   photoUrl?: string;
-  /** Other members see this person's phone and email. Missing on older saved sessions: treat as true. */
-  contactVisible?: boolean;
 }
 
 export function getActiveProfileId(): string | null {

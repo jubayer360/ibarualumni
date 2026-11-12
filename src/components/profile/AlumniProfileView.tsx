@@ -16,7 +16,6 @@ import { useCheckingMemberAccess, useFullDirectory } from '../../lib/directory-a
 import { AlumniProfileDisplay } from './AlumniProfileDisplay';
 import { ContactInfo } from './ContactInfo';
 import { AppTab } from '../../lib/router';
-import { getStudentSession } from '../../lib/session';
 
 interface AlumniProfileViewProps {
   slug: string;
@@ -172,8 +171,6 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
             email={profile.private_email}
             phone={profile.phone}
             canSee={fullDirectory}
-            hidden={profile.contact_hidden}
-            isOwn={getStudentSession()?.profileId === profile.id}
             loading={contactLoading}
             onNavigate={onNavigate}
           />

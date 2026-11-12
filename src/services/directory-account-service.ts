@@ -26,8 +26,6 @@ export interface ProfileInput {
   division?: string;
   upazila?: string;
   photo?: Blob | null;
-  /** Let other members see the phone number and email. */
-  contactVisible?: boolean;
   employment: RoleDraft[];
   achievements: AchievementDraft[];
 }
@@ -83,7 +81,6 @@ function asSession(
     division: String(data.division || ''),
     upazila: String(data.upazila || ''),
     photoUrl: profilePhotoPublicUrl(String(data.profile_photo_path || '')),
-    contactVisible: data.contact_visible !== false,
     employment: employment.map((role) => {
       const row = role as Record<string, unknown>;
       return {
@@ -205,7 +202,6 @@ class DirectoryAccountService {
       const saved = await this.save(studentId, input.phone, input);
       if (saved.ok) return saved;
     }
-    await this.applyContactVisibility(session, input.phone, input.contactVisible);
     return { ok: true, session };
   }
 
@@ -249,7 +245,6 @@ class DirectoryAccountService {
       const uploaded = await this.uploadProfilePhoto(session.profileId, phone, input.photo);
       if (uploaded) session.photoUrl = uploaded;
     }
-    await this.applyContactVisibility(session, phone, input.contactVisible);
     return { ok: true, session };
   }
 
@@ -281,26 +276,7 @@ class DirectoryAccountService {
       const uploaded = await this.uploadProfilePhoto(session.profileId, input.phone, input.photo);
       if (uploaded) session.photoUrl = uploaded;
     }
-    await this.applyContactVisibility(session, input.phone, input.contactVisible);
     return { ok: true, session };
-  }
-
-  /** Saves the contact sharing choice when it differs from what the account has, and updates the session. */
-  private async applyContactVisibility(session: StudentSession, phone: string, visible?: boolean): Promise<void> {
-    if (visible === undefined || !session.profileId || session.contactVisible === visible) return;
-    const client = getSupabase();
-    if (!client) return;
-    const { data, error } = await client.rpc('set_contact_visibility', {
-      p_profile_id: session.profileId,
-      p_phone: phone,
-      p_visible: visible,
-    });
-    const row = (data || null) as Record<string, unknown> | null;
-    if (error || !row?.success) {
-      console.warn('Could not save contact sharing:', error?.message || row?.status);
-      return;
-    }
-    session.contactVisible = row.contact_visible !== false;
   }
 
   public async uploadProfilePhoto(profileId: string, phone: string, photo: Blob): Promise<string | null> {
