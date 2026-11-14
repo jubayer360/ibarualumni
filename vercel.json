@@ -5,6 +5,6 @@
   },
   "rewrites": [
     { "source": "/profile/:uid", "destination": "/api/profile?uid=:uid" },
-    { "source": "/((?!api/).*)", "destination": "/index.html" }
+    { "source": "/((?!api/|_vercel/).*)", "destination": "/index.html" }
   ]
 }
