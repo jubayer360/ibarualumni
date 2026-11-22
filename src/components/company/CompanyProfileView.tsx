@@ -22,6 +22,7 @@ import { useFullDirectory } from '../../lib/directory-access';
 import { AppTab } from '../../lib/router';
 import { MembersOnlyCard } from '../shared/MembersOnlyGate';
 import { EMPLOYMENT_TYPE_LABELS } from '../../types/database.types';
+import { CompanyInternships } from '../guidebook/CompanyInternships';
 
 interface CompanyProfileViewProps {
   selectedSlug?: string;
@@ -29,6 +30,7 @@ interface CompanyProfileViewProps {
   onSelectProfile: (slug: string) => void;
   onSelectBatch: (code: string) => void;
   onBackToDirectory: () => void;
+  onSelectInternship: (id: string) => void;
   onNavigate: (tab: AppTab, param?: string) => void;
 }
 
@@ -38,6 +40,7 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
   onSelectProfile,
   onSelectBatch,
   onBackToDirectory,
+  onSelectInternship,
   onNavigate
 }) => {
   const [sortBy, setSortBy] = useState<'batch_desc' | 'batch_asc' | 'name' | 'role'>('batch_desc');
@@ -275,6 +278,16 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Guidebook programmes at this company are public, like the company itself. */}
+      <div className="mb-6 sm:mb-8">
+        <CompanyInternships
+          companyId={org.id}
+          companyName={org.name}
+          onSelectInternship={onSelectInternship}
+          onBrowseAll={() => onNavigate('guidebook')}
+        />
       </div>
 
       {/* Visitors see the company itself; its IBA alumni and counts are for members. */}

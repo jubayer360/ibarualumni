@@ -31,6 +31,9 @@ const BatchDirectoryView = lazy(() =>
 const AnalyticsView = lazy(() =>
   import('./components/analytics/AnalyticsView').then((module) => ({ default: module.AnalyticsView }))
 );
+const GuidebookView = lazy(() =>
+  import('./components/guidebook/GuidebookView').then((module) => ({ default: module.GuidebookView }))
+);
 const LoginView = lazy(() =>
   import('./components/auth/LoginView').then((module) => ({ default: module.LoginView }))
 );
@@ -62,6 +65,9 @@ export default function App() {
   const activeBatchCode = currentTab === 'batches' ? route.param : '';
   const activeRoleSlug = currentTab === 'roles' ? route.param : '';
   const directorySearchQuery = currentTab === 'directory' ? route.param : '';
+  const guidebookParam = currentTab === 'guidebook' ? route.param : '';
+  const guidebookTab = guidebookParam === 'campus-ambassador' ? 'campus_ambassador' : guidebookParam === 'resources' ? 'resources' : 'internships';
+  const guidebookInternshipId = guidebookParam.startsWith('internships/') ? guidebookParam.slice('internships/'.length) : null;
 
   // Normalize aliases and trailing slashes (e.g. /directory → /directories) and keep state in sync with back/forward.
   useEffect(() => {
@@ -240,6 +246,7 @@ export default function App() {
               onSelectCompany={(slug) => goTo('companies', slug)}
               onSelectProfile={(slug) => goTo('alumni', slug)}
               onSelectBatch={(code) => goTo('batches', code)}
+              onSelectInternship={(id) => goTo('guidebook', `internships/${id}`)}
               onNavigate={handleNavigate}
             />
           ) : (
@@ -272,6 +279,19 @@ export default function App() {
             onSelectCompany={(slug) => goTo('companies', slug)}
             onNavigateToDirectory={(query) => goTo('directory', query || '')}
             onSelectProfile={(slug) => goTo('alumni', slug)}
+          />
+        )}
+
+        {/* The guidebook is public; who works at each company is for members (inside the view). */}
+        {currentTab === 'guidebook' && (
+          <GuidebookView
+            activeTab={guidebookTab}
+            selectedInternshipId={guidebookInternshipId}
+            onSelectInternship={(id) => goTo('guidebook', id ? `internships/${id}` : '')}
+            onChangeTab={(tab) => goTo('guidebook', tab === 'campus_ambassador' ? 'campus-ambassador' : tab === 'resources' ? 'resources' : '', { scroll: false })}
+            onNavigateCompany={(slug) => goTo('companies', slug)}
+            onSelectProfile={(slug) => goTo('alumni', slug)}
+            onNavigate={handleNavigate}
           />
         )}
 

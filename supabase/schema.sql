@@ -7802,3 +7802,82 @@ NOTIFY pgrst, 'reload schema';
 -- ==============================================================================
 
 DROP POLICY IF EXISTS "Public read profile photos" ON storage.objects;
+
+-- ==============================================================================
+-- Guidebook: internship and campus ambassador programmes students can browse
+-- at /guidebook, plus the shared playbook and research queue.
+-- Public read for active rows; only admins write. A programme links to a
+-- directory company by company_id, so its page can show the IBA alumni there.
+-- ==============================================================================
+
+CREATE TABLE IF NOT EXISTS public.guidebook_programmes (
+    id TEXT PRIMARY KEY CHECK (id ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
+    kind TEXT NOT NULL DEFAULT 'internship' CHECK (kind IN ('internship', 'campus_ambassador')),
+    company_name TEXT NOT NULL,
+    company_id UUID REFERENCES public.companies(id) ON DELETE SET NULL,
+    org_type TEXT,
+    industry TEXT,
+    programme TEXT NOT NULL,
+    flagship BOOLEAN NOT NULL DEFAULT false,
+    majors TEXT[] NOT NULL DEFAULT '{}',
+    functions TEXT[] NOT NULL DEFAULT '{}',
+    duration_months NUMERIC(4,1) CHECK (duration_months IS NULL OR duration_months > 0),
+    duration_text TEXT,
+    intakes TEXT[] NOT NULL DEFAULT '{}',
+    last_deadline TEXT,
+    work_setting TEXT NOT NULL DEFAULT 'Unknown' CHECK (work_setting IN ('HQ', 'Field', 'Plant', 'Mixed', 'Virtual', 'Unknown')),
+    hq_location TEXT,
+    work_locations TEXT[] NOT NULL DEFAULT '{}',
+    stipend_bdt INTEGER CHECK (stipend_bdt IS NULL OR stipend_bdt >= 0),
+    stipend_text TEXT,
+    cgpa_min NUMERIC(3,2) CHECK (cgpa_min IS NULL OR (cgpa_min >= 0 AND cgpa_min <= 4)),
+    eligibility TEXT,
+    stages TEXT[] NOT NULL DEFAULT '{}',
+    tips TEXT[] NOT NULL DEFAULT '{}',
+    conversion TEXT,
+    applicants TEXT,
+    reviews TEXT[] NOT NULL DEFAULT '{}',
+    sources TEXT[] NOT NULL DEFAULT '{}',
+    verified BOOLEAN NOT NULL DEFAULT false,
+    last_checked DATE,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    is_active BOOLEAN NOT NULL DEFAULT true,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS guidebook_programmes_company_idx ON public.guidebook_programmes (company_id);
+CREATE INDEX IF NOT EXISTS guidebook_programmes_kind_idx ON public.guidebook_programmes (kind, sort_order);
+
+CREATE TABLE IF NOT EXISTS public.guidebook_settings (
+    key TEXT PRIMARY KEY,
+    value JSONB NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.guidebook_programmes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.guidebook_settings ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Active guidebook programmes are readable" ON public.guidebook_programmes;
+CREATE POLICY "Active guidebook programmes are readable" ON public.guidebook_programmes
+    FOR SELECT USING (is_active = true OR public.is_admin_or_super());
+
+DROP POLICY IF EXISTS "Admins manage guidebook programmes" ON public.guidebook_programmes;
+CREATE POLICY "Admins manage guidebook programmes" ON public.guidebook_programmes
+    FOR ALL TO authenticated
+    USING (public.is_admin_or_super())
+    WITH CHECK (public.is_admin_or_super());
+
+DROP POLICY IF EXISTS "Guidebook settings are readable" ON public.guidebook_settings;
+CREATE POLICY "Guidebook settings are readable" ON public.guidebook_settings
+    FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Admins manage guidebook settings" ON public.guidebook_settings;
+CREATE POLICY "Admins manage guidebook settings" ON public.guidebook_settings
+    FOR ALL TO authenticated
+    USING (public.is_admin_or_super())
+    WITH CHECK (public.is_admin_or_super());
+
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.guidebook_programmes, public.guidebook_settings FROM anon;
+GRANT SELECT ON public.guidebook_programmes, public.guidebook_settings TO anon, authenticated;
+GRANT INSERT, UPDATE, DELETE ON public.guidebook_programmes, public.guidebook_settings TO authenticated;

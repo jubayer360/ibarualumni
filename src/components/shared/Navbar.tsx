@@ -78,7 +78,8 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
     { id: 'directory', label: 'Directory' },
     { id: 'companies', label: 'Companies' },
     { id: 'batches', label: 'Batches' },
-    { id: 'analytics', label: 'Analytics' }
+    { id: 'analytics', label: 'Analytics' },
+    { id: 'guidebook', label: 'Guidebook' }
   ];
 
   const handleLogOut = () => {

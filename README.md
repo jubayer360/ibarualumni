@@ -42,6 +42,12 @@ Profile URLs: every roster student gets a random 4-character public ID
 appear in a URL. Roster names are listed in the directory right away; a name
 gets the verified badge and the member's details once their profile is approved.
 
+Guidebook: `/guidebook` lists internship and campus ambassador programmes
+from `guidebook_programmes`, plus the playbook and research queue from
+`guidebook_settings` (migration `043`). Both are public read, admin write.
+A programme's `company_id` links it to a directory company, so its page and
+the company page show each other; who works there stays members-only.
+
 ## Deploy
 
 Vercel builds with `npm run build` and serves `dist/`. `vercel.json` sends

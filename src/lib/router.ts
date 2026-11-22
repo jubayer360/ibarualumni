@@ -12,6 +12,7 @@ export type AppTab =
   | 'batches'
   | 'roles'
   | 'analytics'
+  | 'guidebook'
   | 'login'
   | 'alumni_link'
   | 'claim'
@@ -21,7 +22,10 @@ export type AppTab =
 
 export interface AppRoute {
   tab: AppTab;
-  /** Public profile ID, slug, batch code, or directory search text, depending on the tab. */
+  /**
+   * Public profile ID, slug, batch code, or directory search text, depending on the tab.
+   * For the guidebook it is the sub-path: '', 'campus-ambassador', 'resources' or 'internships/<id>'.
+   */
   param: string;
 }
 
@@ -37,6 +41,7 @@ const TAB_PATHS: Record<AppTab, string> = {
   batches: '/batches',
   roles: '/roles',
   analytics: '/analytics',
+  guidebook: '/guidebook',
   login: '/login',
   alumni_link: '/join',
   claim: '/signup',
@@ -55,7 +60,18 @@ const PATH_ALIASES: Record<string, AppTab> = {
   'sign-in': 'login',
   signin: 'login',
   'privacy-policy': 'privacy',
+  guide: 'guidebook',
+  knowledge: 'guidebook',
+  internships: 'guidebook',
 };
+
+/** Guidebook sub-paths, so /guidebook/<section> and /guidebook/internships/<id> resolve. */
+function guidebookParam(segments: string[]): string {
+  const [section, id] = segments.map((s) => safeDecode(s).toLowerCase());
+  if (section === 'campus-ambassador' || section === 'resources') return section;
+  if (section === 'internships' && id && /^[a-z0-9-]+$/.test(id)) return `internships/${id}`;
+  return '';
+}
 
 const SEGMENT_TO_TAB: Record<string, AppTab> = Object.fromEntries(
   (Object.entries(TAB_PATHS) as Array<[AppTab, string]>)
@@ -68,6 +84,7 @@ export function pathForRoute(tab: AppTab, param = ''): string {
   const value = param.trim();
   if (!value) return base;
   if (tab === 'directory') return `${base}?q=${encodeURIComponent(value)}`;
+  if (tab === 'guidebook') return `${base}/${value.split('/').map(encodeURIComponent).join('/')}`;
   if (tab === 'alumni' || tab === 'companies' || tab === 'batches' || tab === 'roles') {
     return `${base}/${encodeURIComponent(value)}`;
   }
@@ -76,7 +93,7 @@ export function pathForRoute(tab: AppTab, param = ''): string {
 
 /** Tabs that keep their param in the route state. */
 export function tabHasParam(tab: AppTab): boolean {
-  return tab === 'directory' || tab === 'alumni' || tab === 'companies' || tab === 'batches' || tab === 'roles';
+  return tab === 'directory' || tab === 'alumni' || tab === 'companies' || tab === 'batches' || tab === 'roles' || tab === 'guidebook';
 }
 
 function safeDecode(value: string): string {
@@ -104,6 +121,11 @@ export function parseLocation(loc: Pick<Location, 'pathname' | 'search'> = windo
   if (tab === 'update_profile') {
     // /profile/<public_uid> is a public profile; /profile is the member's own editor.
     return segments[1] ? { tab: 'alumni', param: safeDecode(segments[1]).toLowerCase() } : { tab, param: '' };
+  }
+  if (tab === 'guidebook') {
+    // Old /internships/<id> and /knowledge/internships/<id> links keep working.
+    const rest = head === 'internships' ? segments : segments.slice(1);
+    return { tab, param: guidebookParam(rest) };
   }
   if (tab === 'companies' || tab === 'batches' || tab === 'roles') {
     return { tab, param: segments[1] ? safeDecode(segments[1]) : '' };
