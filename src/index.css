@@ -91,32 +91,54 @@
   font-family: var(--font-sans) !important;
 }
 
-/* ───────────────────────── Chart-paper backdrop ─────────────────────────
-   Fixed, monochrome plot area behind every page: fine grid, heavier major
-   lines every fifth cell, and one thin grey trend line along the bottom.
-   No colour, no looping motion. */
+/* ───────────────────────── Business backdrop ─────────────────────────
+   Fixed scenery behind every page: graphite vignette, chart-paper grid,
+   faint business sketches and tiny floating marks in the brand gradient.
+   Layers move by their own depth (--d) with scroll (--sy) and the mouse
+   (--mx/--my), set from MarketBackdrop. Kept close to invisible. */
 .market-bg {
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
-  background: var(--bg-page);
+  background:
+    radial-gradient(90% 70% at 50% 0%, #26262b 0%, rgba(26, 26, 30, 0.6) 40%, rgba(10, 10, 11, 0) 80%),
+    radial-gradient(60% 50% at 50% 100%, #17171a 0%, rgba(10, 10, 11, 0) 70%),
+    var(--bg-page);
 }
 
 .market-bg__grid {
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.016) 1px, transparent 1px),
-    linear-gradient(rgba(255, 255, 255, 0.016) 1px, transparent 1px);
-  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 44px 44px;
   background-position: -1px -1px;
-  mask-image: radial-gradient(ellipse 85% 75% at 50% 40%, #000 25%, transparent 90%);
-  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 40%, #000 25%, transparent 90%);
+  mask-image: radial-gradient(ellipse 95% 80% at 50% 30%, #000 30%, transparent 95%);
+  -webkit-mask-image: radial-gradient(ellipse 95% 80% at 50% 30%, #000 30%, transparent 95%);
 }
+
+/* Shared parallax: each layer drifts with the pointer and scrolls slower than the page */
+.market-bg__viz,
+.market-bg__mark {
+  position: absolute;
+  transform: translate3d(
+    calc(var(--mx, 0) * var(--d, 1) * 22px),
+    calc(var(--my, 0) * var(--d, 1) * 22px - var(--sy, 0) * var(--d, 1) * 0.08px),
+    0
+  );
+  transition: transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform;
+}
+
+.market-bg__viz { opacity: 0.09; }
+.market-bg__viz svg { width: 100%; height: 100%; overflow: visible; }
+.market-bg__viz--funnel { top: 13%; left: 5%; width: clamp(70px, 9vw, 130px); aspect-ratio: 120 / 110; }
+.market-bg__viz--donut { top: 9%; right: 6%; width: clamp(64px, 8vw, 120px); aspect-ratio: 1; }
+.market-bg__viz--bars { top: 52%; left: 3%; width: clamp(80px, 10vw, 150px); aspect-ratio: 120 / 80; }
+.market-bg__viz--matrix { top: 46%; right: 4%; width: clamp(70px, 9vw, 130px); aspect-ratio: 1; }
 
 .market-bg__chart {
   position: absolute;
@@ -124,7 +146,7 @@
   right: 0;
   bottom: 0;
   width: 100%;
-  height: 42vh;
+  height: 40vh;
   min-height: 220px;
   mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
   -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
@@ -138,6 +160,53 @@
 }
 @keyframes chart-draw {
   to { stroke-dashoffset: 0; }
+}
+
+/* Tiny floating marks */
+.market-bg__mark { opacity: 0.26; }
+.market-bg__mark--g { color: #34b874; }
+.market-bg__mark--b { color: #5b9cf8; }
+.market-bg__float {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  animation: mark-float 16s ease-in-out infinite;
+}
+.market-bg__float svg { width: 100%; height: 100%; }
+.market-bg__char { font-weight: 700; line-height: 1; }
+.market-bg__dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+@keyframes mark-float {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(6px, -14px); }
+  50% { transform: translate(-4px, -24px); }
+  75% { transform: translate(-8px, -10px); }
+}
+
+/* Phones: keep the sketches small and fewer marks, so text stays clean */
+@media (max-width: 639px) {
+  .market-bg__viz { opacity: 0.07; }
+  .market-bg__viz--bars,
+  .market-bg__viz--matrix { top: 64%; }
+  .market-bg__mark:nth-child(3n) { display: none; }
+}
+
+/* Glass surface: translucent, blurred, with a light top edge. Applied to
+   large panels (rounded-2xl/3xl on the main surface colour) so long lists of
+   small cards stay translucent without paying for a blur each. */
+.glass,
+.rounded-3xl[class*="bg-[#"],
+.rounded-2xl[class*="bg-[#141416]/"],
+.rounded-2xl[class*="bg-[#18181B]/"] {
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
 /* Scroll progress hairline at the very top of the page */
@@ -173,6 +242,8 @@
   background:
     radial-gradient(420px circle at 0% 0%, var(--brand-glow), transparent 62%),
     linear-gradient(160deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.015));
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
   transition: border-color 0.3s ease, transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.35s ease;
 }
 .surface-card--blue {
@@ -374,8 +445,8 @@
 
 /* Glassmorphic utilities */
 .glass-panel {
-  background: linear-gradient(160deg, rgba(24, 24, 27, 0.82), rgba(17, 17, 19, 0.82));
-  backdrop-filter: blur(14px);
+  background: linear-gradient(160deg, rgba(30, 30, 34, 0.6), rgba(17, 17, 19, 0.55));
+  backdrop-filter: blur(14px) saturate(140%);
   -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--hairline);
 }
@@ -504,6 +575,16 @@
   .market-bg__line {
     animation: none;
     stroke-dashoffset: 0;
+  }
+
+  .market-bg__float {
+    animation: none;
+  }
+
+  .market-bg__viz,
+  .market-bg__mark {
+    transform: none;
+    transition: none;
   }
 
   .sweep-line {

@@ -109,7 +109,7 @@ export const AdminPeopleView: React.FC = () => {
             placeholder="Search by name, student ID, or batch"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
-            className="w-full bg-[#141416] border border-slate-800 focus:border-brand-500 rounded-xl pl-10 pr-4 py-2 text-xs text-white placeholder-slate-500 focus:outline-none font-[Arial,Helvetica,sans-serif]"
+            className="w-full bg-[#141416]/70 border border-slate-800 focus:border-brand-500 rounded-xl pl-10 pr-4 py-2 text-xs text-white placeholder-slate-500 focus:outline-none font-[Arial,Helvetica,sans-serif]"
           />
         </div>
       </div>
@@ -193,7 +193,7 @@ export const AdminPeopleView: React.FC = () => {
       {editingId && (
         <ModalPortal>
           <div className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center bg-black/85 backdrop-blur-md sm:p-4 animate-overlay-fade font-[Arial,Helvetica,sans-serif]">
-            <div className="w-full sm:max-w-3xl max-h-[100dvh] sm:max-h-[90dvh] overflow-y-auto bg-[#0F0F11] sm:border border-brand-500/30 sm:rounded-3xl shadow-2xl px-3 sm:px-5 pb-4 animate-pop-in">
+            <div className="w-full sm:max-w-3xl max-h-[100dvh] sm:max-h-[90dvh] overflow-y-auto bg-[#0F0F11]/75 sm:border border-brand-500/30 sm:rounded-3xl shadow-2xl px-3 sm:px-5 pb-4 animate-pop-in">
               <AdminProfileEditor
                 profileId={editingId}
                 canResendEmail={people.some((person) => person.id === editingId && person.publication_status === 'published')}

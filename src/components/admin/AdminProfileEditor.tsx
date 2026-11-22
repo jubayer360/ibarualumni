@@ -158,7 +158,7 @@ export const AdminProfileEditor: React.FC<{
   if (loading) return <p className="text-xs text-slate-400 py-4">Loading profile...</p>;
 
   return (
-    <form onSubmit={handleSave} className="mt-4 rounded-2xl border border-brand-500/30 bg-[#141416] p-5 space-y-4">
+    <form onSubmit={handleSave} className="mt-4 rounded-2xl border border-brand-500/30 bg-[#141416]/70 p-5 space-y-4">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-bold text-white">Edit profile</h3>
         <button type="button" onClick={onClose} className="text-xs text-slate-400 hover:text-white">Close</button>

@@ -94,7 +94,7 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as any)}
-              className="appearance-none bg-[#141416] border border-slate-700/80 hover:border-slate-600 rounded-lg pl-3 pr-8 py-2 text-xs font-medium text-white focus:outline-none focus:border-brand-500 cursor-pointer transition-colors shadow-sm"
+              className="appearance-none bg-[#141416]/70 border border-slate-700/80 hover:border-slate-600 rounded-lg pl-3 pr-8 py-2 text-xs font-medium text-white focus:outline-none focus:border-brand-500 cursor-pointer transition-colors shadow-sm"
             >
               <option value="batch_asc">Batch (Earliest)</option>
               <option value="batch_desc">Batch (Latest)</option>
@@ -119,7 +119,7 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
           onChange={(event) => updateSearch(event.target.value)}
           placeholder="Search by name, company, role, or place"
           aria-label="Search the directory"
-          className="w-full rounded-xl border border-slate-700/80 bg-[#141416] py-2.5 pl-10 pr-10 text-sm text-white placeholder-slate-500 shadow-sm transition-colors focus:border-brand-500 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+          className="w-full rounded-xl border border-slate-700/80 bg-[#141416]/70 py-2.5 pl-10 pr-10 text-sm text-white placeholder-slate-500 shadow-sm transition-colors focus:border-brand-500 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
         />
         {searchText && (
           <button

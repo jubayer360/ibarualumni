@@ -127,7 +127,7 @@ export const CountryAlumniDirectoryView: React.FC<CountryAlumniDirectoryViewProp
             </div>
           </div>
 
-          <div className="bg-[#0F0F11] border border-cyan-400/30 rounded-2xl px-5 py-2.5 flex items-center gap-3 flex-shrink-0">
+          <div className="bg-[#0F0F11]/75 border border-cyan-400/30 rounded-2xl px-5 py-2.5 flex items-center gap-3 flex-shrink-0">
             <Users className="w-5 h-5 text-cyan-400" />
             <div>
               <div className="text-xl sm:text-2xl font-black text-white font-mono leading-none">
@@ -152,7 +152,7 @@ export const CountryAlumniDirectoryView: React.FC<CountryAlumniDirectoryViewProp
               placeholder="Search alumni by name, role or company..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-[#141416] border border-slate-800 focus:border-brand-500 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none transition-colors"
+              className="w-full bg-[#141416]/70 border border-slate-800 focus:border-brand-500 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none transition-colors"
             />
           </div>
 
@@ -161,7 +161,7 @@ export const CountryAlumniDirectoryView: React.FC<CountryAlumniDirectoryViewProp
             <select
               value={selectedBatch}
               onChange={(e) => setSelectedBatch(e.target.value)}
-              className="w-full bg-[#141416] border border-slate-800 text-slate-300 rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:border-brand-500 cursor-pointer"
+              className="w-full bg-[#141416]/70 border border-slate-800 text-slate-300 rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:border-brand-500 cursor-pointer"
             >
               <option value="all">All Batches</option>
               {sortByLabel(batches, (b) => b.name).map(b => (
@@ -175,7 +175,7 @@ export const CountryAlumniDirectoryView: React.FC<CountryAlumniDirectoryViewProp
             <select
               value={selectedOrg}
               onChange={(e) => setSelectedOrg(e.target.value)}
-              className="w-full bg-[#141416] border border-slate-800 text-slate-300 rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:border-brand-500 cursor-pointer"
+              className="w-full bg-[#141416]/70 border border-slate-800 text-slate-300 rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:border-brand-500 cursor-pointer"
             >
               <option value="all">All Organizations</option>
               {sortByLabel(allOrgs, (o) => o.name).map(o => (
@@ -189,7 +189,7 @@ export const CountryAlumniDirectoryView: React.FC<CountryAlumniDirectoryViewProp
             <select
               value={selectedCity}
               onChange={(e) => setSelectedCity(e.target.value)}
-              className="w-full bg-[#141416] border border-slate-800 text-slate-300 rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:border-brand-500 cursor-pointer"
+              className="w-full bg-[#141416]/70 border border-slate-800 text-slate-300 rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:border-brand-500 cursor-pointer"
             >
               <option value="all">All Cities</option>
               {cityOptions.map(city => (
@@ -241,7 +241,7 @@ export const CountryAlumniDirectoryView: React.FC<CountryAlumniDirectoryViewProp
               <div
                 key={person.id}
                 onClick={() => onSelectProfile(person.slug)}
-                className="bg-[#0F0F11]/90 border border-brand-500/20 hover:border-brand-500/50 rounded-2xl p-5 hover:bg-[#141416] transition-all cursor-pointer group flex flex-col justify-between shadow-[0_4px_20px_-5px_rgba(0,0,0,0.5)] backdrop-blur-md"
+                className="bg-[#0F0F11]/90 border border-brand-500/20 hover:border-brand-500/50 rounded-2xl p-5 hover:bg-[#141416]/70 transition-all cursor-pointer group flex flex-col justify-between shadow-[0_4px_20px_-5px_rgba(0,0,0,0.5)] backdrop-blur-md"
               >
                 <div>
                   {/* Top: Avatar, Name, Batch, LinkedIn */}

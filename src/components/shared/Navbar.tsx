@@ -181,7 +181,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
                   </button>
 
                   {notifMenuOpen && (
-                    <div className="absolute right-0 top-full mt-2 w-72 rounded-2xl bg-[#0F0F11] border border-slate-800 shadow-2xl p-3 z-50 animate-in fade-in zoom-in-95 duration-150">
+                    <div className="absolute right-0 top-full mt-2 w-72 rounded-2xl bg-[#0F0F11]/75 border border-slate-800 shadow-2xl p-3 z-50 animate-in fade-in zoom-in-95 duration-150">
                       <div className="flex items-center justify-between pb-2 border-b border-slate-800/80 mb-2">
                         <span className="text-xs font-bold text-white">Alumni Notifications</span>
                         <span className="text-[10px] font-mono text-brand-400">2 New</span>
@@ -232,7 +232,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
 
                   {/* Account Menu */}
                   {accountMenuOpen && (
-                    <div className="absolute right-0 top-full mt-2 w-56 rounded-2xl bg-[#0F0F11] border border-slate-800 shadow-2xl p-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
+                    <div className="absolute right-0 top-full mt-2 w-56 rounded-2xl bg-[#0F0F11]/75 border border-slate-800 shadow-2xl p-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
                       <div className="p-2.5 border-b border-slate-800/80 mb-1">
                         <p className="text-xs font-bold text-white truncate">{signedInName}</p>
                         <p className="text-[11px] font-mono text-purple-300">{signedInBatch || 'Student'} · Signed in</p>

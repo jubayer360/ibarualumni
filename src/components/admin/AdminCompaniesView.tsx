@@ -325,7 +325,7 @@ export const AdminCompaniesView: React.FC<{
           <select
             value={selectedIndustry}
             onChange={(e) => setSelectedIndustry(e.target.value)}
-            className="bg-[#141416] border border-slate-800 text-xs text-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-brand-500 cursor-pointer"
+            className="bg-[#141416]/70 border border-slate-800 text-xs text-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-brand-500 cursor-pointer"
           >
             <option value="all">All Industries ({orgs.length})</option>
             {sortByLabel(industries, (ind) => ind.name).map(ind => (
@@ -343,7 +343,7 @@ export const AdminCompaniesView: React.FC<{
               placeholder="Search organizations..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-[#141416] border border-slate-800 focus:border-brand-500 rounded-xl pl-10 pr-4 py-2 text-xs text-white placeholder-slate-500 focus:outline-none transition-colors"
+              className="w-full bg-[#141416]/70 border border-slate-800 focus:border-brand-500 rounded-xl pl-10 pr-4 py-2 text-xs text-white placeholder-slate-500 focus:outline-none transition-colors"
             />
           </div>
 
@@ -490,7 +490,7 @@ export const AdminCompaniesView: React.FC<{
       {(isAddModalOpen || editingOrg) && (
         <ModalPortal>
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-overlay-fade">
-          <div className="bg-[#0F0F11] border border-brand-500/30 rounded-2xl w-full max-w-lg p-6 shadow-2xl animate-pop-in max-h-[90dvh] overflow-y-auto">
+          <div className="bg-[#0F0F11]/75 border border-brand-500/30 rounded-2xl w-full max-w-lg p-6 shadow-2xl animate-pop-in max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between pb-4 border-b border-slate-800">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 flex items-center justify-center icon-tile icon-tile--brand">
@@ -532,7 +532,7 @@ export const AdminCompaniesView: React.FC<{
 
             <form onSubmit={handleSaveCompany} className="mt-4 space-y-4">
               {/* COMPANY LOGO UPLOAD SECTION */}
-              <div className="p-3.5 rounded-xl bg-[#141416] border border-brand-500/20">
+              <div className="p-3.5 rounded-xl bg-[#141416]/70 border border-brand-500/20">
                 <div className="flex items-center justify-between mb-2">
                   <label className="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
                     <ImageIcon className="w-3.5 h-3.5 text-brand-400" />
@@ -608,7 +608,7 @@ export const AdminCompaniesView: React.FC<{
                             placeholder="https://example.com/logo.png"
                             value={formLogoUrl}
                             onChange={(e) => setFormLogoUrl(e.target.value)}
-                            className="w-full bg-[#0F0F11] border border-slate-800 focus:border-brand-500 rounded-xl pl-9 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none"
+                            className="w-full bg-[#0F0F11]/75 border border-slate-800 focus:border-brand-500 rounded-xl pl-9 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none"
                           />
                         </div>
                         <p className="text-[10px] text-slate-500 mt-1">
@@ -630,7 +630,7 @@ export const AdminCompaniesView: React.FC<{
                   placeholder="e.g. British American Tobacco, Unilever"
                   value={formName}
                   onChange={(e) => handleNameChange(e.target.value)}
-                  className="w-full bg-[#141416] border border-slate-800 focus:border-brand-500 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"
+                  className="w-full bg-[#141416]/70 border border-slate-800 focus:border-brand-500 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"
                 />
               </div>
 
@@ -648,7 +648,7 @@ export const AdminCompaniesView: React.FC<{
                       setIsSlugManuallyEdited(true);
                       setFormSlug(e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, '-'));
                     }}
-                    className="w-full bg-[#141416] border border-slate-800 focus:border-brand-500 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none font-mono"
+                    className="w-full bg-[#141416]/70 border border-slate-800 focus:border-brand-500 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none font-mono"
                   />
                 </div>
 
@@ -660,7 +660,7 @@ export const AdminCompaniesView: React.FC<{
                     required
                     value={formIndustryId}
                     onChange={(e) => setFormIndustryId(e.target.value)}
-                    className="w-full bg-[#141416] border border-slate-800 focus:border-brand-500 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none cursor-pointer"
+                    className="w-full bg-[#141416]/70 border border-slate-800 focus:border-brand-500 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none cursor-pointer"
                   >
                     <option value="" disabled>Select Industry</option>
                     {sortByLabel(industries, (ind) => ind.name).map(ind => (
@@ -681,7 +681,7 @@ export const AdminCompaniesView: React.FC<{
                   placeholder="e.g. Bangladesh"
                   value={formCountry}
                   onChange={(e) => setFormCountry(e.target.value)}
-                  className="w-full bg-[#141416] border border-slate-800 focus:border-brand-500 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"
+                  className="w-full bg-[#141416]/70 border border-slate-800 focus:border-brand-500 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"
                 />
               </div>
 
@@ -694,7 +694,7 @@ export const AdminCompaniesView: React.FC<{
                   placeholder="https://example.com"
                   value={formWebsite}
                   onChange={(e) => setFormWebsite(e.target.value)}
-                  className="w-full bg-[#141416] border border-slate-800 focus:border-brand-500 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"
+                  className="w-full bg-[#141416]/70 border border-slate-800 focus:border-brand-500 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"
                 />
               </div>
 
@@ -707,7 +707,7 @@ export const AdminCompaniesView: React.FC<{
                   placeholder="Brief organizational summary and career overview..."
                   value={formDescription}
                   onChange={(e) => setFormDescription(e.target.value)}
-                  className="w-full bg-[#141416] border border-slate-800 focus:border-brand-500 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none resize-none"
+                  className="w-full bg-[#141416]/70 border border-slate-800 focus:border-brand-500 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none resize-none"
                 />
               </div>
 
@@ -717,7 +717,7 @@ export const AdminCompaniesView: React.FC<{
                     type="checkbox"
                     checked={formIsActive}
                     onChange={(e) => setFormIsActive(e.target.checked)}
-                    className="w-4 h-4 rounded bg-[#141416] border-slate-700 text-brand-600 focus:ring-0 focus:ring-offset-0 cursor-pointer"
+                    className="w-4 h-4 rounded bg-[#141416]/70 border-slate-700 text-brand-600 focus:ring-0 focus:ring-offset-0 cursor-pointer"
                   />
                   <span>Active & Verified in Directory</span>
                 </label>
@@ -754,7 +754,7 @@ export const AdminCompaniesView: React.FC<{
       {quickLogoOrg && (
         <ModalPortal>
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-overlay-fade">
-          <div className="bg-[#0F0F11] border border-brand-500/30 rounded-2xl w-full max-w-md p-6 shadow-2xl animate-pop-in">
+          <div className="bg-[#0F0F11]/75 border border-brand-500/30 rounded-2xl w-full max-w-md p-6 shadow-2xl animate-pop-in">
             <div className="flex items-center justify-between pb-4 border-b border-slate-800">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 flex items-center justify-center icon-tile icon-tile--brand">
@@ -786,7 +786,7 @@ export const AdminCompaniesView: React.FC<{
 
             <form onSubmit={handleSaveQuickLogo} className="mt-5 space-y-4">
               {/* Preview Box */}
-              <div className="flex flex-col items-center justify-center p-5 rounded-2xl bg-[#141416] border border-brand-500/20 text-center">
+              <div className="flex flex-col items-center justify-center p-5 rounded-2xl bg-[#141416]/70 border border-brand-500/20 text-center">
                 <div className="w-20 h-20 rounded-2xl bg-white p-2 flex items-center justify-center shadow-lg border border-slate-300 mb-3 relative">
                   <CompanyLogo companyName={quickLogoOrg.name} logoUrl={quickLogoInput} size="lg" />
                   {quickLogoInput && (
@@ -864,7 +864,7 @@ export const AdminCompaniesView: React.FC<{
                       placeholder="https://example.com/logo.png"
                       value={quickLogoInput}
                       onChange={(e) => setQuickLogoInput(e.target.value)}
-                      className="w-full bg-[#141416] border border-slate-800 focus:border-brand-500 rounded-xl pl-10 pr-4 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"
+                      className="w-full bg-[#141416]/70 border border-slate-800 focus:border-brand-500 rounded-xl pl-10 pr-4 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"
                     />
                   </div>
                 </div>
@@ -897,7 +897,7 @@ export const AdminCompaniesView: React.FC<{
       {deleteConfirmId && (
         <ModalPortal>
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-overlay-fade">
-          <div className="bg-[#0F0F11] border border-red-500/30 rounded-2xl w-full max-w-sm p-6 shadow-2xl animate-pop-in text-center">
+          <div className="bg-[#0F0F11]/75 border border-red-500/30 rounded-2xl w-full max-w-sm p-6 shadow-2xl animate-pop-in text-center">
             <div className="w-12 h-12 flex items-center justify-center mx-auto mb-4 icon-tile icon-tile--red">
               <Trash2 className="w-6 h-6" />
             </div>

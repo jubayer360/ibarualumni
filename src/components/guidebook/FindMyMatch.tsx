@@ -193,13 +193,13 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
               onChange={(e) => updateField('major', e.target.value)}
               className="bg-transparent text-xs md:text-sm font-medium text-white focus:outline-none mt-0.5 cursor-pointer w-full"
             >
-              <option value="All" className="bg-[#141416] text-white">
+              <option value="All" className="bg-[#141416]/70 text-white">
                 Any Major
               </option>
               {allMajors
                 .filter((m) => m !== 'ANY')
                 .map((m) => (
-                  <option key={m} value={m} className="bg-[#141416] text-white">
+                  <option key={m} value={m} className="bg-[#141416]/70 text-white">
                     {MAJOR_LABELS[m] || m}
                   </option>
                 ))}
@@ -223,7 +223,7 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
             </button>
 
             {showIndustryMenu && (
-              <div className="absolute left-0 top-full mt-1.5 z-30 w-64 max-h-60 overflow-y-auto rounded-xl bg-[#141416] border border-[#27272A] shadow-2xl p-2 space-y-1">
+              <div className="absolute left-0 top-full mt-1.5 z-30 w-64 max-h-60 overflow-y-auto rounded-xl bg-[#141416]/70 border border-[#27272A] shadow-2xl p-2 space-y-1">
                 <div className="flex items-center justify-between px-2 py-1 border-b border-[#27272A] mb-1">
                   <span className="text-[11px] font-semibold text-slate-400">
                     Select industries
@@ -271,22 +271,22 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
               onChange={(e) => updateField('workSetting', e.target.value)}
               className="bg-transparent text-xs md:text-sm font-medium text-white focus:outline-none mt-0.5 cursor-pointer w-full"
             >
-              <option value="All" className="bg-[#141416] text-white">
+              <option value="All" className="bg-[#141416]/70 text-white">
                 Any Setting
               </option>
-              <option value="HQ" className="bg-[#141416] text-white">
+              <option value="HQ" className="bg-[#141416]/70 text-white">
                 HQ
               </option>
-              <option value="Field" className="bg-[#141416] text-white">
+              <option value="Field" className="bg-[#141416]/70 text-white">
                 Field
               </option>
-              <option value="Plant" className="bg-[#141416] text-white">
+              <option value="Plant" className="bg-[#141416]/70 text-white">
                 Plant
               </option>
-              <option value="Mixed" className="bg-[#141416] text-white">
+              <option value="Mixed" className="bg-[#141416]/70 text-white">
                 Mixed
               </option>
-              <option value="Virtual" className="bg-[#141416] text-white">
+              <option value="Virtual" className="bg-[#141416]/70 text-white">
                 Virtual
               </option>
             </select>
@@ -306,28 +306,28 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
               onChange={(e) => updateField('seasonAvailable', e.target.value)}
               className="bg-transparent text-xs md:text-sm font-medium text-white focus:outline-none mt-0.5 cursor-pointer w-full"
             >
-              <option value="All" className="bg-[#141416] text-white">
+              <option value="All" className="bg-[#141416]/70 text-white">
                 Any Season
               </option>
-              <option value="Spring" className="bg-[#141416] text-white">
+              <option value="Spring" className="bg-[#141416]/70 text-white">
                 Spring
               </option>
-              <option value="Summer" className="bg-[#141416] text-white">
+              <option value="Summer" className="bg-[#141416]/70 text-white">
                 Summer
               </option>
-              <option value="Fall" className="bg-[#141416] text-white">
+              <option value="Fall" className="bg-[#141416]/70 text-white">
                 Fall
               </option>
-              <option value="Rolling" className="bg-[#141416] text-white">
+              <option value="Rolling" className="bg-[#141416]/70 text-white">
                 Rolling
               </option>
-              <option value="Q1" className="bg-[#141416] text-white">
+              <option value="Q1" className="bg-[#141416]/70 text-white">
                 Q1
               </option>
-              <option value="Q2" className="bg-[#141416] text-white">
+              <option value="Q2" className="bg-[#141416]/70 text-white">
                 Q2
               </option>
-              <option value="Q3" className="bg-[#141416] text-white">
+              <option value="Q3" className="bg-[#141416]/70 text-white">
                 Q3
               </option>
             </select>
@@ -361,22 +361,22 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
               onChange={(e) => updateField('orgType', e.target.value)}
               className="bg-transparent text-xs font-medium text-slate-200 focus:outline-none mt-0.5 cursor-pointer w-full"
             >
-              <option value="All" className="bg-[#141416] text-white">
+              <option value="All" className="bg-[#141416]/70 text-white">
                 Any Org Type
               </option>
-              <option value="MNC" className="bg-[#141416] text-white">
+              <option value="MNC" className="bg-[#141416]/70 text-white">
                 MNC
               </option>
-              <option value="Local" className="bg-[#141416] text-white">
+              <option value="Local" className="bg-[#141416]/70 text-white">
                 Local
               </option>
-              <option value="Local conglomerate" className="bg-[#141416] text-white">
+              <option value="Local conglomerate" className="bg-[#141416]/70 text-white">
                 Local conglomerate
               </option>
-              <option value="NBFI" className="bg-[#141416] text-white">
+              <option value="NBFI" className="bg-[#141416]/70 text-white">
                 NBFI
               </option>
-              <option value="NGO" className="bg-[#141416] text-white">
+              <option value="NGO" className="bg-[#141416]/70 text-white">
                 NGO
               </option>
             </select>
@@ -401,19 +401,19 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
               }
               className="bg-transparent text-xs font-medium text-slate-200 focus:outline-none mt-0.5 cursor-pointer w-full"
             >
-              <option value="" className="bg-[#141416] text-white">
+              <option value="" className="bg-[#141416]/70 text-white">
                 Any Duration
               </option>
-              <option value="3" className="bg-[#141416] text-white">
+              <option value="3" className="bg-[#141416]/70 text-white">
                 Up to 3 months
               </option>
-              <option value="4" className="bg-[#141416] text-white">
+              <option value="4" className="bg-[#141416]/70 text-white">
                 Up to 4 months
               </option>
-              <option value="5" className="bg-[#141416] text-white">
+              <option value="5" className="bg-[#141416]/70 text-white">
                 Up to 5 months
               </option>
-              <option value="6" className="bg-[#141416] text-white">
+              <option value="6" className="bg-[#141416]/70 text-white">
                 Up to 6 months
               </option>
             </select>
@@ -433,19 +433,19 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
               onChange={(e) => updateField('location', e.target.value)}
               className="bg-transparent text-xs font-medium text-slate-200 focus:outline-none mt-0.5 cursor-pointer w-full"
             >
-              <option value="All" className="bg-[#141416] text-white">
+              <option value="All" className="bg-[#141416]/70 text-white">
                 Any Location
               </option>
-              <option value="Dhaka" className="bg-[#141416] text-white">
+              <option value="Dhaka" className="bg-[#141416]/70 text-white">
                 Dhaka
               </option>
-              <option value="Chattogram" className="bg-[#141416] text-white">
+              <option value="Chattogram" className="bg-[#141416]/70 text-white">
                 Chattogram
               </option>
-              <option value="Remote" className="bg-[#141416] text-white">
+              <option value="Remote" className="bg-[#141416]/70 text-white">
                 Remote
               </option>
-              <option value="Nationwide" className="bg-[#141416] text-white">
+              <option value="Nationwide" className="bg-[#141416]/70 text-white">
                 Nationwide
               </option>
             </select>
@@ -470,22 +470,22 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
               }
               className="bg-transparent text-xs font-medium text-slate-200 focus:outline-none mt-0.5 cursor-pointer w-full tabular-nums"
             >
-              <option value="" className="bg-[#141416] text-white">
+              <option value="" className="bg-[#141416]/70 text-white">
                 Any / Unknown OK
               </option>
-              <option value="8000" className="bg-[#141416] text-white">
+              <option value="8000" className="bg-[#141416]/70 text-white">
                 BDT 8,000+/mo
               </option>
-              <option value="10000" className="bg-[#141416] text-white">
+              <option value="10000" className="bg-[#141416]/70 text-white">
                 BDT 10,000+/mo
               </option>
-              <option value="15000" className="bg-[#141416] text-white">
+              <option value="15000" className="bg-[#141416]/70 text-white">
                 BDT 15,000+/mo
               </option>
-              <option value="18000" className="bg-[#141416] text-white">
+              <option value="18000" className="bg-[#141416]/70 text-white">
                 BDT 18,000+/mo
               </option>
-              <option value="20000" className="bg-[#141416] text-white">
+              <option value="20000" className="bg-[#141416]/70 text-white">
                 BDT 20,000+/mo
               </option>
             </select>

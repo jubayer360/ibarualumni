@@ -59,7 +59,7 @@ export const RosterStudentEditor: React.FC<RosterStudentEditorProps> = ({
   return (
     <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm font-[Arial,Helvetica,sans-serif] animate-overlay-fade">
-      <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-slate-800 bg-[#141416] shadow-xl animate-pop-in">
+      <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-slate-800 bg-[#141416]/70 shadow-xl animate-pop-in">
         <div className="flex items-center justify-between gap-3 border-b border-slate-800 px-5 py-4">
           <div>
             <h3 className="text-sm font-bold text-white">Edit student record</h3>

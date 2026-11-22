@@ -131,7 +131,7 @@ const CompanySuggestInput: React.FC<{
         <ul
           id={listId}
           role="listbox"
-          className="absolute z-30 mt-1 max-h-52 w-full overflow-auto rounded-lg border border-slate-700 bg-[#141416] py-1 shadow-xl"
+          className="absolute z-30 mt-1 max-h-52 w-full overflow-auto rounded-lg border border-slate-700 bg-[#141416]/70 py-1 shadow-xl"
         >
           {matches.map((org, index) => (
             <li key={org.id} role="option" aria-selected={index === active}>
@@ -261,7 +261,7 @@ const JobRoleSuggestInput: React.FC<{
         <ul
           id={listId}
           role="listbox"
-          className="absolute z-30 mt-1 max-h-52 w-full overflow-auto rounded-lg border border-slate-700 bg-[#141416] py-1 shadow-xl"
+          className="absolute z-30 mt-1 max-h-52 w-full overflow-auto rounded-lg border border-slate-700 bg-[#141416]/70 py-1 shadow-xl"
         >
           {matches.map((role, index) => (
             <li key={role.id} role="option" aria-selected={index === active}>

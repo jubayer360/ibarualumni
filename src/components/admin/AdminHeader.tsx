@@ -53,7 +53,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
           <button
             onClick={onNavigateToDatabase}
             title="Inspect Supabase PostgreSQL Database Status"
-            className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#0F0F11]/90 hover:bg-[#141416] border border-slate-800 hover:border-slate-700 text-xs font-mono text-slate-300 transition-all cursor-pointer shadow-sm group"
+            className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#0F0F11]/90 hover:bg-[#141416]/70 border border-slate-800 hover:border-slate-700 text-xs font-mono text-slate-300 transition-all cursor-pointer shadow-sm group"
           >
             <Database className="w-3.5 h-3.5 text-brand-400 group-hover:text-brand-300" />
             <span className="text-[11px] font-sans">Supabase DB</span>
@@ -65,7 +65,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
         <div className="relative">
         <button
           onClick={() => setDropdownOpen(!dropdownOpen)}
-          className="flex items-center gap-2.5 bg-[#0F0F11]/90 hover:bg-[#141416] border border-slate-800 hover:border-slate-700 py-1.5 pl-2 pr-3.5 rounded-full transition-all cursor-pointer shadow-sm group"
+          className="flex items-center gap-2.5 bg-[#0F0F11]/90 hover:bg-[#141416]/70 border border-slate-800 hover:border-slate-700 py-1.5 pl-2 pr-3.5 rounded-full transition-all cursor-pointer shadow-sm group"
         >
           {/* Avatar circle */}
           <div className="w-8 h-8 rounded-full bg-brand-600/30 border border-brand-500/40 text-brand-300 font-mono text-xs font-bold flex items-center justify-center flex-shrink-0">
@@ -80,7 +80,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
         </button>
 
         {dropdownOpen && (
-          <div className="absolute right-0 top-full mt-2 w-56 bg-[#0F0F11] border border-slate-700/80 rounded-2xl shadow-2xl p-2 z-50 animate-in fade-in zoom-in-95 duration-150">
+          <div className="absolute right-0 top-full mt-2 w-56 bg-[#0F0F11]/75 border border-slate-700/80 rounded-2xl shadow-2xl p-2 z-50 animate-in fade-in zoom-in-95 duration-150">
             <div className="px-3 py-2 border-b border-slate-800 mb-1">
               <div className="text-xs font-bold text-white flex items-center gap-1.5">
                 <Shield className="w-3.5 h-3.5 text-brand-400" />

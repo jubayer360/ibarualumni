@@ -58,7 +58,7 @@ export const CompanyInternships: React.FC<CompanyInternshipsProps> = ({
               key={entry.id}
               type="button"
               onClick={() => onSelectInternship(entry.id)}
-              className="w-full text-left bg-[#141416] hover:bg-white/[0.03] border border-slate-800 hover:border-brand-500/40 rounded-xl p-4 transition-all group flex items-start justify-between gap-3 cursor-pointer"
+              className="w-full text-left bg-[#141416]/70 hover:bg-white/[0.03] border border-slate-800 hover:border-brand-500/40 rounded-xl p-4 transition-all group flex items-start justify-between gap-3 cursor-pointer"
             >
               <div className="flex items-start gap-3 min-w-0">
                 <ProgrammeLogo entry={entry} size="sm" />

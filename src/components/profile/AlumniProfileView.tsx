@@ -185,7 +185,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
       />
 
       {fullDirectory && suggestOpen && (
-        <form onSubmit={submitSuggestion} className="mt-3 rounded-2xl border border-brand-500/30 bg-[#0F0F11] p-5 space-y-3">
+        <form onSubmit={submitSuggestion} className="mt-3 rounded-2xl border border-brand-500/30 bg-[#0F0F11]/75 p-5 space-y-3">
           <h2 className="text-sm font-bold text-white">Suggest a role update</h2>
           <p className="text-[11px] text-slate-400">
             This does not change {profile.display_name}&apos;s profile until an admin approves it. Approved roles appear in their history and on that company profile.

@@ -262,7 +262,7 @@ export const SeedStagingManager: React.FC = () => {
                 id="target-batch"
                 value={importBatchId}
                 onChange={(e) => setImportBatchId(e.target.value)}
-                className="w-full max-w-sm bg-[#0F0F11] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-500 cursor-pointer font-[Arial,Helvetica,sans-serif]"
+                className="w-full max-w-sm bg-[#0F0F11]/75 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-500 cursor-pointer font-[Arial,Helvetica,sans-serif]"
               >
                 {batches.length === 0 && <option value="">No batches yet</option>}
                 {batches.map((batch) => (
@@ -308,7 +308,7 @@ export const SeedStagingManager: React.FC = () => {
                 value={importInput}
                 onChange={(e) => setImportInput(e.target.value)}
                 placeholder={'2113285102\n2113285103, Karim'}
-                className="w-full bg-[#0F0F11] border border-slate-800 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-brand-500 font-[Arial,Helvetica,sans-serif]"
+                className="w-full bg-[#0F0F11]/75 border border-slate-800 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-brand-500 font-[Arial,Helvetica,sans-serif]"
               />
               <p className="text-[11px] text-slate-400 mt-1.5 leading-relaxed">
                 Enter one student ID per line (e.g. <span className="font-mono text-slate-300">1111111111</span>) or with name (e.g. <span className="font-mono text-slate-300">1111111111, Karim</span>). If the student ID is already there, only the name will be taken. If both are already there, it will be flagged as duplicate and rejected.
@@ -360,7 +360,7 @@ export const SeedStagingManager: React.FC = () => {
                 placeholder="Search by student ID, name, or batch"
                 value={rosterSearch}
                 onChange={(e) => setRosterSearch(e.target.value)}
-                className="w-full bg-[#0F0F11] border border-slate-800 rounded-xl pl-9 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-brand-500 font-[Arial,Helvetica,sans-serif]"
+                className="w-full bg-[#0F0F11]/75 border border-slate-800 rounded-xl pl-9 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-brand-500 font-[Arial,Helvetica,sans-serif]"
               />
             </div>
           </div>

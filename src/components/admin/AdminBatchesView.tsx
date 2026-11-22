@@ -272,7 +272,7 @@ export const AdminBatchesView: React.FC = () => {
               : 'Cohort';
 
           return (
-            <div key={batch.id} className="bg-[#141416] border border-slate-800 rounded-xl p-4 flex flex-col gap-3">
+            <div key={batch.id} className="bg-[#141416]/70 border border-slate-800 rounded-xl p-4 flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-base font-bold text-white">{batch.name}</span>
               </div>

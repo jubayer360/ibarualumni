@@ -156,7 +156,7 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({ ta
   return (
     <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center bg-black/85 backdrop-blur-md sm:p-4 animate-overlay-fade">
-      <div className="w-full sm:max-w-3xl bg-[#0F0F11] sm:border border-brand-500/30 sm:rounded-3xl shadow-2xl flex flex-col max-h-[100dvh] sm:max-h-[90dvh] animate-pop-in">
+      <div className="w-full sm:max-w-3xl bg-[#0F0F11]/75 sm:border border-brand-500/30 sm:rounded-3xl shadow-2xl flex flex-col max-h-[100dvh] sm:max-h-[90dvh] animate-pop-in">
         {/* Header */}
         <div className="flex items-start justify-between gap-3 px-4 sm:px-6 pt-4 sm:pt-5 pb-3 border-b border-slate-800/80">
           <div className="min-w-0">
@@ -323,7 +323,7 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({ ta
 
         {/* Footer actions */}
         {!editing && (
-          <div className="border-t border-slate-800/80 px-4 sm:px-6 py-3 space-y-2.5 bg-[#0F0F11] sm:rounded-b-3xl pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="border-t border-slate-800/80 px-4 sm:px-6 py-3 space-y-2.5 bg-[#0F0F11]/75 sm:rounded-b-3xl pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             {actionError && <p className="text-xs text-rose-300">{actionError}</p>}
             {isPending && (
               <input
@@ -331,7 +331,7 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({ ta
                 value={note}
                 onChange={(event) => setNote(event.target.value)}
                 placeholder="Note for the record (optional)"
-                className="w-full bg-[#141416] border border-slate-800 focus:border-brand-500 rounded-xl px-3.5 py-2.5 text-base sm:text-xs text-white placeholder-slate-500 focus:outline-none"
+                className="w-full bg-[#141416]/70 border border-slate-800 focus:border-brand-500 rounded-xl px-3.5 py-2.5 text-base sm:text-xs text-white placeholder-slate-500 focus:outline-none"
               />
             )}
             <div className="flex flex-wrap items-center gap-2">

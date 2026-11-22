@@ -204,7 +204,7 @@ export const GlobalFootprintWorldMap: React.FC<GlobalFootprintWorldMapProps> = (
                     <div
                       className={`bg-[#0F0F11]/90 border rounded-xl px-3 py-2 shadow-2xl backdrop-blur-md text-left transition-all ${
                         isHovered || c.code === 'BD'
-                          ? 'border-cyan-400/60 bg-[#141416] shadow-[0_0_20px_rgba(56,189,248,0.25)]'
+                          ? 'border-cyan-400/60 bg-[#141416]/70 shadow-[0_0_20px_rgba(56,189,248,0.25)]'
                           : 'border-slate-800 hover:border-slate-700'
                       }`}
                     >

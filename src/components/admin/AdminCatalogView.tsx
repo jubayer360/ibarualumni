@@ -121,7 +121,7 @@ const CatalogEditor: React.FC<CatalogEditorProps> = ({ title, noun, icon, items,
               value={form.name}
               onChange={(event) => handleName(event.target.value)}
               placeholder={noun === 'Sector' ? 'Pharmaceuticals' : 'Brand Manager'}
-              className="w-full bg-[#141416] border border-slate-800 focus:border-brand-500 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
+              className="w-full bg-[#141416]/70 border border-slate-800 focus:border-brand-500 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
             />
           </label>
           <label className="text-[11px] text-slate-300 space-y-1">
@@ -131,7 +131,7 @@ const CatalogEditor: React.FC<CatalogEditorProps> = ({ title, noun, icon, items,
               value={form.slug}
               onChange={(event) => setForm((current) => ({ ...current, slug: slugify(event.target.value), slugEdited: true }))}
               placeholder="pharmaceuticals"
-              className="w-full bg-[#141416] border border-slate-800 focus:border-brand-500 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none"
+              className="w-full bg-[#141416]/70 border border-slate-800 focus:border-brand-500 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none"
             />
           </label>
         </div>
@@ -141,7 +141,7 @@ const CatalogEditor: React.FC<CatalogEditorProps> = ({ title, noun, icon, items,
             value={form.description}
             onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))}
             placeholder="Optional"
-            className="w-full bg-[#141416] border border-slate-800 focus:border-brand-500 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
+            className="w-full bg-[#141416]/70 border border-slate-800 focus:border-brand-500 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
           />
         </label>
         <div className="flex items-center justify-between gap-3">
@@ -150,7 +150,7 @@ const CatalogEditor: React.FC<CatalogEditorProps> = ({ title, noun, icon, items,
               type="checkbox"
               checked={form.isActive}
               onChange={(event) => setForm((current) => ({ ...current, isActive: event.target.checked }))}
-              className="w-4 h-4 rounded bg-[#141416] border-slate-700 text-brand-600"
+              className="w-4 h-4 rounded bg-[#141416]/70 border-slate-700 text-brand-600"
             />
             Active in the directory
           </label>
@@ -182,7 +182,7 @@ const CatalogEditor: React.FC<CatalogEditorProps> = ({ title, noun, icon, items,
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         placeholder={`Search ${title.toLowerCase()}...`}
-        className="w-full mb-3 bg-[#141416] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-500"
+        className="w-full mb-3 bg-[#141416]/70 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-500"
       />
 
       <ul className="divide-y divide-slate-800/80 max-h-[420px] overflow-y-auto">

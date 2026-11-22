@@ -128,7 +128,7 @@ export const AdminActivitiesView: React.FC = () => {
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
             placeholder="Search actor, action, or details"
-            className="w-full rounded-xl border border-slate-800 bg-[#0F0F11] py-1.5 pl-9 pr-3 text-xs text-white placeholder:text-slate-500 focus:border-brand-500 focus:outline-none"
+            className="w-full rounded-xl border border-slate-800 bg-[#0F0F11]/75 py-1.5 pl-9 pr-3 text-xs text-white placeholder:text-slate-500 focus:border-brand-500 focus:outline-none"
           />
         </div>
       </div>

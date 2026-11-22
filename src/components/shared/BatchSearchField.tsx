@@ -60,7 +60,7 @@ export const BatchSearchField: React.FC<BatchSearchFieldProps> = ({
         autoComplete="off"
       />
       {open && (
-        <ul className="absolute z-30 mt-1 max-h-52 w-full overflow-auto rounded-lg border border-slate-700 bg-[#141416] py-1 shadow-xl">
+        <ul className="absolute z-30 mt-1 max-h-52 w-full overflow-auto rounded-lg border border-slate-700 bg-[#141416]/70 py-1 shadow-xl">
           {!query.trim() ? (
             <li className="px-3 py-2 text-[11px] text-slate-400">Type to search batches, for example BBA 06 or MBA.</li>
           ) : matches.length === 0 ? (

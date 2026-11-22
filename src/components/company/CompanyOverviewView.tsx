@@ -302,7 +302,7 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
               placeholder="Search companies by name, industry or country..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-[#141416] border border-slate-800 focus:border-brand-500 text-white placeholder-slate-500 rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm focus:outline-none transition-colors"
+              className="w-full bg-[#141416]/70 border border-slate-800 focus:border-brand-500 text-white placeholder-slate-500 rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm focus:outline-none transition-colors"
             />
           </div>
 
@@ -316,7 +316,7 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
               <select
                 value={selectedIndustry}
                 onChange={(e) => setSelectedIndustry(e.target.value)}
-                className="w-full appearance-none bg-[#141416] border border-slate-800 hover:border-slate-700 text-slate-200 text-xs rounded-xl pl-3 pr-8 pt-4 pb-1.5 focus:outline-none focus:border-brand-500 cursor-pointer font-medium"
+                className="w-full appearance-none bg-[#141416]/70 border border-slate-800 hover:border-slate-700 text-slate-200 text-xs rounded-xl pl-3 pr-8 pt-4 pb-1.5 focus:outline-none focus:border-brand-500 cursor-pointer font-medium"
               >
                 <option value="all">All industries</option>
                 {sortByLabel(allIndustries, (ind) => ind.name).map(ind => (
@@ -334,7 +334,7 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
               <select
                 value={selectedRole}
                 onChange={(e) => setSelectedRole(e.target.value)}
-                className="w-full appearance-none bg-[#141416] border border-slate-800 hover:border-slate-700 text-slate-200 text-xs rounded-xl pl-3 pr-8 pt-4 pb-1.5 focus:outline-none focus:border-brand-500 cursor-pointer font-medium"
+                className="w-full appearance-none bg-[#141416]/70 border border-slate-800 hover:border-slate-700 text-slate-200 text-xs rounded-xl pl-3 pr-8 pt-4 pb-1.5 focus:outline-none focus:border-brand-500 cursor-pointer font-medium"
               >
                 <option value="all">All roles</option>
                 {roleOptions.map(role => (
@@ -352,7 +352,7 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
               <select
                 value={effectiveSort}
                 onChange={(e) => setSortBy(e.target.value as any)}
-                className="w-full appearance-none bg-[#141416] border border-slate-800 hover:border-slate-700 text-slate-200 text-xs rounded-xl pl-3 pr-8 pt-4 pb-1.5 focus:outline-none focus:border-brand-500 cursor-pointer font-medium"
+                className="w-full appearance-none bg-[#141416]/70 border border-slate-800 hover:border-slate-700 text-slate-200 text-xs rounded-xl pl-3 pr-8 pt-4 pb-1.5 focus:outline-none focus:border-brand-500 cursor-pointer font-medium"
               >
                 <option value="name_asc">Company name (A–Z)</option>
                 <option value="name_desc">Company name (Z–A)</option>
@@ -362,7 +362,7 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
             </div>
 
             {/* View Mode Toggle Buttons */}
-            <div className="flex items-center bg-[#141416] border border-slate-800 rounded-xl p-1 gap-1 flex-shrink-0">
+            <div className="flex items-center bg-[#141416]/70 border border-slate-800 rounded-xl p-1 gap-1 flex-shrink-0">
               <button
                 onClick={() => setViewMode('grid')}
                 className={`p-2 rounded-lg transition-all cursor-pointer ${
@@ -435,7 +435,7 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
             <div
               key={company.id}
               onClick={() => onSelectCompany(company.slug)}
-              className="bg-[#0F0F11]/90 border border-brand-500/20 hover:border-brand-500/50 rounded-2xl p-5 hover:bg-[#141416] transition-all cursor-pointer group flex flex-col justify-between shadow-[0_4px_20px_-5px_rgba(0,0,0,0.5)] relative overflow-hidden backdrop-blur-md"
+              className="bg-[#0F0F11]/90 border border-brand-500/20 hover:border-brand-500/50 rounded-2xl p-5 hover:bg-[#141416]/70 transition-all cursor-pointer group flex flex-col justify-between shadow-[0_4px_20px_-5px_rgba(0,0,0,0.5)] relative overflow-hidden backdrop-blur-md"
             >
               {/* Top: Logo on left, Name + Industry + Location on right */}
               <div className="flex items-start gap-3.5">
@@ -490,7 +490,7 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
             <div
               key={company.id}
               onClick={() => onSelectCompany(company.slug)}
-              className="p-4 sm:p-5 flex items-center justify-between gap-4 hover:bg-[#141416] transition-colors cursor-pointer group"
+              className="p-4 sm:p-5 flex items-center justify-between gap-4 hover:bg-[#141416]/70 transition-colors cursor-pointer group"
             >
               <div className="flex items-center gap-4 min-w-0">
                 <div className="w-12 h-12 rounded-xl bg-white p-2 flex items-center justify-center flex-shrink-0 shadow-sm border border-slate-200/20">

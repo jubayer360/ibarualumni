@@ -1288,7 +1288,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
           <ModalPortal>
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
             <motion.div
-              className="relative w-full max-w-md rounded-2xl bg-[#141416] border border-brand-500/30 p-6 sm:p-8 text-center shadow-2xl overflow-hidden"
+              className="relative w-full max-w-md rounded-2xl bg-[#141416]/70 border border-brand-500/30 p-6 sm:p-8 text-center shadow-2xl overflow-hidden"
               initial={{ opacity: 0, scale: 0.9, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 20 }}

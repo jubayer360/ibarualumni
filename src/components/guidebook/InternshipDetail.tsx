@@ -408,7 +408,7 @@ export const InternshipDetail: React.FC<InternshipDetailProps> = ({
                     key={alumnus.id}
                     type="button"
                     onClick={() => onSelectProfile(alumnus.slug)}
-                    className="w-full text-left flex items-center justify-between gap-3 bg-[#141416] hover:bg-white/[0.03] border border-slate-800 hover:border-brand-500/40 rounded-xl px-3.5 py-2.5 transition-all cursor-pointer group"
+                    className="w-full text-left flex items-center justify-between gap-3 bg-[#141416]/70 hover:bg-white/[0.03] border border-slate-800 hover:border-brand-500/40 rounded-xl px-3.5 py-2.5 transition-all cursor-pointer group"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="w-9 h-9 rounded-lg overflow-hidden bg-slate-800 border border-slate-700 text-brand-300 font-bold text-xs flex items-center justify-center shrink-0">

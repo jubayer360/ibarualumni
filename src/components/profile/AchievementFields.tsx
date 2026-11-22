@@ -71,7 +71,7 @@ function CompanyField({
         className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-500/50"
       />
       {open && (matches.length > 0 || query.trim()) && (
-        <div className="absolute z-20 mt-1 w-full rounded-lg border border-slate-700 bg-[#0F0F11] shadow-xl max-h-48 overflow-auto">
+        <div className="absolute z-20 mt-1 w-full rounded-lg border border-slate-700 bg-[#0F0F11]/75 shadow-xl max-h-48 overflow-auto">
           {matches.map((name) => (
             <button
               key={name}

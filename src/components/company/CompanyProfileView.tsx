@@ -175,7 +175,7 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
         <div className="relative">
           <button
             onClick={() => setCompanySwitcherOpen(!companySwitcherOpen)}
-            className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-brand-300 bg-[#141416] border border-slate-800 hover:border-slate-700 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-brand-300 bg-[#141416]/70 border border-slate-800 hover:border-slate-700 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
           >
             <Building2 className="w-3.5 h-3.5 text-brand-400" />
             <span>Switch company</span>
@@ -183,7 +183,7 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
           </button>
 
           {companySwitcherOpen && (
-            <div className="absolute right-0 top-full mt-2 w-72 bg-[#0F0F11] border border-slate-700 rounded-xl shadow-2xl p-3 z-50 animate-in fade-in zoom-in-95 duration-150">
+            <div className="absolute right-0 top-full mt-2 w-72 bg-[#0F0F11]/75 border border-slate-700 rounded-xl shadow-2xl p-3 z-50 animate-in fade-in zoom-in-95 duration-150">
               <div className="relative mb-2">
                 <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-500" />
                 <input
@@ -501,7 +501,7 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as any)}
-                className="appearance-none bg-[#141416] border border-slate-700/80 hover:border-slate-600 rounded-lg pl-3 pr-8 py-1.5 text-xs font-medium text-white focus:outline-none focus:border-brand-500 cursor-pointer transition-colors shadow-sm"
+                className="appearance-none bg-[#141416]/70 border border-slate-700/80 hover:border-slate-600 rounded-lg pl-3 pr-8 py-1.5 text-xs font-medium text-white focus:outline-none focus:border-brand-500 cursor-pointer transition-colors shadow-sm"
               >
                 <option value="batch_desc">Batch (Newest)</option>
                 <option value="batch_asc">Batch (Oldest)</option>
