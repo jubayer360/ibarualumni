@@ -50,24 +50,7 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({ onSelectEntity, onNaviga
         <span className="rise" style={{ animationDelay: '180ms' }}>
           <span className="trend-underline">
             <span className="text-shine">IBA people.</span>
-            <svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-              <defs>
-                <linearGradient id="hero-trend" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stopColor="#1c9a5c" />
-                  <stop offset="100%" stopColor="#3b82f6" />
-                </linearGradient>
-              </defs>
-              <path
-                d="M0,8 L18,6.5 L30,7.5 L46,4.5 L58,5.5 L74,2.5 L86,3.5 L100,0.5"
-                pathLength={1}
-                fill="none"
-                stroke="url(#hero-trend)"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                vectorEffect="non-scaling-stroke"
-              />
-            </svg>
+            <span className="sweep-line" aria-hidden="true" />
           </span>
         </span>
       </h1>
