@@ -70,7 +70,7 @@ export const CompanyMarquee: React.FC<CompanyMarqueeProps> = ({ onSelectCompany 
         <h2 className="section-label">IBA alumni work at</h2>
       </div>
 
-      <div className="relative border-y border-white/[0.07] bg-white/[0.015]">
+      <div className="relative">
         <div ref={containerRef} className="overflow-hidden mask-fade-edges py-4">
           <div
             className="animate-marquee flex items-center"
@@ -87,7 +87,7 @@ export const CompanyMarquee: React.FC<CompanyMarqueeProps> = ({ onSelectCompany 
                     type="button"
                     key={`${org.slug}-${setIndex}`}
                     onClick={() => onSelectCompany(org.slug)}
-                    className="flex-shrink-0 flex items-center justify-center gap-2.5 rounded-full border border-white/10 bg-white/[0.04] pl-2 pr-4 py-1.5 transition-colors hover:border-brand-500/50 hover:bg-brand-500/10 cursor-pointer"
+                    className="flex-shrink-0 flex items-center justify-center gap-2.5 pl-2 pr-4 py-1.5 opacity-85 transition-opacity hover:opacity-100 cursor-pointer"
                   >
                     <CompanyLogo companyName={org.name} logoUrl={org.logo_url} size="md" />
                     <span className="font-semibold text-sm text-white/85 tracking-tight whitespace-nowrap">{org.name}</span>

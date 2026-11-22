@@ -91,98 +91,53 @@
   font-family: var(--font-sans) !important;
 }
 
-/* ───────────────────────── Market backdrop ─────────────────────────
-   Fixed, low-contrast business scenery behind every page: a graphite
-   vignette, faint chart-paper grid, two soft auroras, and a slowly
-   drifting candlestick tape with a rising trend line. It sits at z-0 and
-   never takes pointer events. */
+/* ───────────────────────── Chart-paper backdrop ─────────────────────────
+   Fixed, monochrome plot area behind every page: fine grid, heavier major
+   lines every fifth cell, and one thin grey trend line along the bottom.
+   No colour, no looping motion. */
 .market-bg {
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
-  background:
-    radial-gradient(120% 80% at 50% -10%, #19191c 0%, rgba(10, 10, 11, 0) 60%),
-    var(--bg-page);
+  background: var(--bg-page);
 }
 
 .market-bg__grid {
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(90deg, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
-    linear-gradient(rgba(255, 255, 255, 0.028) 1px, transparent 1px);
-  background-size: 44px 44px;
-  mask-image: radial-gradient(ellipse 90% 70% at 50% 35%, #000 30%, transparent 85%);
-  -webkit-mask-image: radial-gradient(ellipse 90% 70% at 50% 35%, #000 30%, transparent 85%);
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.016) 1px, transparent 1px),
+    linear-gradient(rgba(255, 255, 255, 0.016) 1px, transparent 1px);
+  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+  background-position: -1px -1px;
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 40%, #000 25%, transparent 90%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 40%, #000 25%, transparent 90%);
 }
 
-.market-bg__aurora {
-  position: absolute;
-  width: 46vmax;
-  height: 46vmax;
-  border-radius: 50%;
-  filter: blur(60px);
-  opacity: 0.5;
-  animation: aurora-drift 26s ease-in-out infinite alternate;
-}
-.market-bg__aurora--green {
-  top: -22vmax;
-  left: -18vmax;
-  background: radial-gradient(circle at 50% 50%, rgba(28, 154, 92, 0.42), transparent 62%);
-}
-.market-bg__aurora--blue {
-  top: -14vmax;
-  right: -22vmax;
-  background: radial-gradient(circle at 50% 50%, rgba(59, 130, 246, 0.32), transparent 62%);
-  animation-delay: -9s;
-}
-
-.market-bg__tape {
+.market-bg__chart {
   position: absolute;
   left: 0;
+  right: 0;
   bottom: 0;
-  height: 46vh;
-  min-height: 260px;
-  width: 200%;
-  display: flex;
-  opacity: 0.42;
-  mask-image: linear-gradient(to top, #000 10%, transparent 95%);
-  -webkit-mask-image: linear-gradient(to top, #000 10%, transparent 95%);
-  animation: tape-scroll 140s linear infinite;
-}
-.market-bg__tape svg {
-  width: 50%;
-  height: 100%;
-  flex-shrink: 0;
+  width: 100%;
+  height: 42vh;
+  min-height: 220px;
+  mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
 }
 
-.market-bg__nodes {
-  position: absolute;
-  top: 12vh;
-  right: 4vw;
-  width: min(380px, 70vw);
-  opacity: 0.6;
+/* The trend line draws itself once on load, then stays still */
+.market-bg__line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: chart-draw 2.4s cubic-bezier(0.4, 0, 0.2, 1) 0.2s forwards;
 }
-
-.market-bg__pulse {
-  animation: node-pulse 5s ease-in-out infinite;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-@keyframes tape-scroll {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
-}
-@keyframes aurora-drift {
-  from { transform: translate3d(0, 0, 0) scale(1); }
-  to { transform: translate3d(3vmax, 2vmax, 0) scale(1.08); }
-}
-@keyframes node-pulse {
-  0%, 100% { opacity: 0.35; transform: scale(1); }
-  50% { opacity: 1; transform: scale(1.6); }
+@keyframes chart-draw {
+  to { stroke-dashoffset: 0; }
 }
 
 /* Scroll progress hairline at the very top of the page */
@@ -336,6 +291,26 @@
   to { opacity: 1; transform: none; }
 }
 
+/* Rising chart stroke drawn under a headline word */
+.trend-underline {
+  position: relative;
+  display: inline-block;
+  white-space: nowrap;
+}
+.trend-underline svg {
+  position: absolute;
+  left: -2%;
+  bottom: -0.16em;
+  width: 104%;
+  height: 0.32em;
+  overflow: visible;
+}
+.trend-underline path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: chart-draw 1.2s cubic-bezier(0.4, 0, 0.2, 1) 0.35s forwards;
+}
+
 /* Every page fades up a touch when it opens */
 .page-enter {
   animation: page-enter 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -467,9 +442,6 @@
     stroke-dashoffset: 0;
   }
 
-  .market-bg__tape,
-  .market-bg__aurora,
-  .market-bg__pulse,
   .text-shine,
   .page-enter {
     animation: none;
@@ -479,5 +451,11 @@
     animation: none;
     opacity: 1;
     transform: none;
+  }
+
+  .market-bg__line,
+  .trend-underline path {
+    animation: none;
+    stroke-dashoffset: 0;
   }
 }

@@ -51,8 +51,9 @@ export const NetworkMetrics: React.FC<NetworkMetricsProps> = ({ onNavigate }) =>
           <a
             key={item.id}
             {...linkProps(item.tab, onNavigate)}
-            className="surface-card surface-card--interactive group flex flex-col items-center justify-center px-3 py-5 sm:py-6 text-center"
+            className="surface-card surface-card--interactive group flex flex-col items-center justify-center overflow-hidden px-3 py-5 sm:py-6 text-center"
           >
+            <span aria-hidden="true" className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-brand-400/70 to-transparent group-hover:via-[#5b9cf8]/80 transition-colors" />
             <div className={`font-display text-3xl sm:text-4xl font-black leading-none tabular-nums ${item.valueColor}`}>
               {item.value}
             </div>
