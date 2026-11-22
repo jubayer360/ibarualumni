@@ -180,6 +180,7 @@ export default function App() {
               <CompanyMarquee 
                 onSelectCompany={(slug) => goTo('companies', slug)} 
               />
+              {!studentSession && (
               <div className="mt-2 flex flex-col items-center gap-4 px-4 text-center">
                 <p className="font-display text-xl sm:text-2xl font-extrabold text-white">
                   Are you an IBA graduate?
@@ -194,6 +195,7 @@ export default function App() {
                   </a>
                 </div>
               </div>
+              )}
             </div>
           </div>
         )}
