@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Upload } from 'lucide-react';
+import { User, Upload } from 'lucide-react';
 import { compressProfilePhoto } from '../../lib/compress-image';
 
 interface ProfilePhotoFieldProps {
@@ -37,11 +37,13 @@ export const ProfilePhotoField: React.FC<ProfilePhotoFieldProps> = ({ preview, o
         </p>
       </div>
       <div className="flex items-center gap-4">
-        <div className="w-20 h-20 rounded-2xl overflow-hidden bg-slate-800 border border-brand-500/30 flex-shrink-0">
+        <div className="w-20 h-20 rounded-2xl overflow-hidden bg-[#18181b] border border-white/10 flex-shrink-0">
           {preview ? (
             <img src={preview} alt="" className="w-full h-full object-cover object-top" />
           ) : (
-            <div className="w-full h-full bg-gradient-to-tr from-brand-700 to-indigo-600" />
+            <div className="w-full h-full flex items-center justify-center text-slate-600">
+              <User className="w-8 h-8" strokeWidth={1.75} />
+            </div>
           )}
         </div>
         <div>

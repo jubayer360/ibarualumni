@@ -67,7 +67,7 @@ export const MembersOnlyPage: React.FC<MembersOnlyProps> = (props) => {
   return (
     <div className="flex-1 flex items-center justify-center px-4 py-16">
       <div className="w-full max-w-sm rounded-2xl border border-brand-500/30 bg-[#0F0F11]/95 p-6 text-center shadow-2xl shadow-black/60">
-        <div className="w-10 h-10 mx-auto mb-3 rounded-xl bg-brand-500/10 border border-brand-500/25 flex items-center justify-center text-brand-400">
+        <div className="w-10 h-10 mx-auto mb-3 flex items-center justify-center icon-tile icon-tile--brand">
           <Lock className="w-5 h-5" />
         </div>
         <GateContent {...props} />
@@ -81,7 +81,7 @@ export const MembersOnlyCard: React.FC<MembersOnlyProps & { className?: string }
   if (useCheckingMemberAccess()) return <div className={`min-h-[10rem] ${className}`} role="status" aria-label="Loading" />;
   return (
     <div className={`rounded-2xl border border-brand-500/30 bg-[#0F0F11]/95 p-5 sm:p-6 text-center shadow-xl shadow-black/40 ${className}`}>
-      <div className="w-10 h-10 mx-auto mb-3 rounded-xl bg-brand-500/10 border border-brand-500/25 flex items-center justify-center text-brand-400">
+      <div className="w-10 h-10 mx-auto mb-3 flex items-center justify-center icon-tile icon-tile--brand">
         <Lock className="w-5 h-5" />
       </div>
       <div className="mx-auto max-w-sm">

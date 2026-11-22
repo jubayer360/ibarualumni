@@ -25,7 +25,7 @@ export const GlobalFootprintWorldMap: React.FC<GlobalFootprintWorldMapProps> = (
       {/* Header */}
       <div className="flex items-start justify-between gap-4 mb-4 relative z-20">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-teal-600/15 border border-teal-500/30 flex items-center justify-center text-teal-400 flex-shrink-0 shadow-inner">
+          <div className="w-10 h-10 flex items-center justify-center flex-shrink-0 icon-tile icon-tile--teal">
             <MapPin className="w-5 h-5 stroke-[2]" />
           </div>
           <div>

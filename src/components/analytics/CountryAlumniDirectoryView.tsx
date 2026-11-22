@@ -114,7 +114,7 @@ export const CountryAlumniDirectoryView: React.FC<CountryAlumniDirectoryViewProp
       <div className="mb-7">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-2">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-teal-600/15 border border-teal-500/30 flex items-center justify-center text-teal-400 flex-shrink-0 shadow-inner">
+            <div className="w-11 h-11 flex items-center justify-center flex-shrink-0 icon-tile icon-tile--teal">
               <MapPin className="w-6 h-6 stroke-[2]" />
             </div>
             <div>

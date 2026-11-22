@@ -119,13 +119,24 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({ onSelectEntity, onNaviga
                         decoding="async"
                       />
                     ) : (
-                      <div className="p-2 rounded-lg bg-slate-800/70 text-brand-400 flex-shrink-0">
-                        {item.type === 'organization' && <Building2 className="w-4 h-4 text-emerald-400" />}
-                        {item.type === 'batch' && <Layers className="w-4 h-4 text-purple-400" />}
-                        {item.type === 'person' && <User className="w-4 h-4 text-brand-400" />}
-                        {item.type === 'career_role' && <Briefcase className="w-4 h-4 text-amber-400" />}
-                        {item.type === 'student_id' && <Hash className="w-4 h-4 text-cyan-400" />}
-                        {item.type === 'general' && <Search className="w-4 h-4 text-slate-400" />}
+                      <div
+                        className={`icon-tile w-8 h-8 flex items-center justify-center flex-shrink-0 ${
+                          ({
+                            organization: 'icon-tile--teal',
+                            batch: 'icon-tile--purple',
+                            person: 'icon-tile--brand',
+                            career_role: 'icon-tile--amber',
+                            student_id: 'icon-tile--blue',
+                            general: 'icon-tile--slate',
+                          } as Record<string, string>)[item.type] || 'icon-tile--slate'
+                        }`}
+                      >
+                        {item.type === 'organization' && <Building2 className="w-4 h-4" />}
+                        {item.type === 'batch' && <Layers className="w-4 h-4" />}
+                        {item.type === 'person' && <User className="w-4 h-4" />}
+                        {item.type === 'career_role' && <Briefcase className="w-4 h-4" />}
+                        {item.type === 'student_id' && <Hash className="w-4 h-4" />}
+                        {item.type === 'general' && <Search className="w-4 h-4" />}
                       </div>
                     )}
                     <div className="min-w-0">

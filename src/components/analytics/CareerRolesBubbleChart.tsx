@@ -41,7 +41,7 @@ export const CareerRolesBubbleChart: React.FC<CareerRolesBubbleChartProps> = ({
       {/* Header */}
       <div className="flex items-start justify-between gap-4 mb-6 sm:mb-8 relative z-10">
         <div className="flex items-start gap-3">
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-purple-500/10 border border-purple-500/25 flex items-center justify-center text-[#C084FC] flex-shrink-0 mt-0.5">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center flex-shrink-0 mt-0.5 icon-tile icon-tile--purple">
             <Briefcase className="w-5 h-5 sm:w-6 sm:h-6 stroke-[1.8]" />
           </div>
           <div>
@@ -108,7 +108,7 @@ export const CareerRolesBubbleChart: React.FC<CareerRolesBubbleChartProps> = ({
                 </span>
 
                 {/* Role Title Icon Tile */}
-                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-[#C084FC] flex-shrink-0 mr-3 sm:mr-4">
+                <div className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center flex-shrink-0 mr-3 sm:mr-4 icon-tile icon-tile--purple">
                   <Briefcase className="w-4 h-4 sm:w-5 sm:5" />
                 </div>
 

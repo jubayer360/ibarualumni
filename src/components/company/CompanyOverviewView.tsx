@@ -229,7 +229,7 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
         <div className={`grid grid-cols-2 ${fullDirectory ? 'md:grid-cols-4' : 'md:grid-cols-3'} divide-y md:divide-y-0 md:divide-x divide-slate-800/80 gap-3 md:gap-0`}>
           {/* Metric 1: Organizations */}
           <div className="flex items-center gap-3.5 px-2 sm:px-4 py-1.5 md:py-0">
-            <div className="w-11 h-11 rounded-full bg-brand-600/20 border border-brand-500/30 flex items-center justify-center text-[#3B82F6] flex-shrink-0 shadow-inner">
+            <div className="w-11 h-11 flex items-center justify-center flex-shrink-0 icon-tile icon-tile--blue">
               <Building2 className="w-5 h-5 stroke-[2]" />
             </div>
             <div>
@@ -245,7 +245,7 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
           {/* Metric 2: Alumni across organizations (members only) */}
           {fullDirectory && (
           <div className="flex items-center gap-3.5 px-2 sm:px-4 py-1.5 md:py-0">
-            <div className="w-11 h-11 rounded-full bg-teal-600/20 border border-teal-500/30 flex items-center justify-center text-teal-400 flex-shrink-0 shadow-inner">
+            <div className="w-11 h-11 flex items-center justify-center flex-shrink-0 icon-tile icon-tile--teal">
               <Users className="w-5 h-5 stroke-[2]" />
             </div>
             <div>
@@ -261,7 +261,7 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
 
           {/* Metric 3: Industries */}
           <div className="flex items-center gap-3.5 px-2 sm:px-4 py-1.5 md:py-0">
-            <div className="w-11 h-11 rounded-full bg-purple-600/20 border border-purple-500/30 flex items-center justify-center text-purple-400 flex-shrink-0 shadow-inner">
+            <div className="w-11 h-11 flex items-center justify-center flex-shrink-0 icon-tile icon-tile--purple">
               <PieChart className="w-5 h-5 stroke-[2]" />
             </div>
             <div>
@@ -276,7 +276,7 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
 
           {/* Metric 4: Roles */}
           <div className="flex items-center gap-3.5 px-2 sm:px-4 py-1.5 md:py-0">
-            <div className="w-11 h-11 rounded-full bg-amber-600/20 border border-amber-500/30 flex items-center justify-center text-amber-400 flex-shrink-0 shadow-inner">
+            <div className="w-11 h-11 flex items-center justify-center flex-shrink-0 icon-tile icon-tile--amber">
               <Briefcase className="w-5 h-5 stroke-[2]" />
             </div>
             <div>

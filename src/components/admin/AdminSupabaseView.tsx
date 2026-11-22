@@ -55,7 +55,7 @@ export const AdminSupabaseView: React.FC = () => {
       <div className="p-6 rounded-2xl bg-gradient-to-r from-[#0F0F11] via-[#18181B] to-[#0F0F11] border border-brand-500/20 shadow-xl relative overflow-hidden">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
           <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-xl bg-brand-600/20 border border-brand-500/40 flex items-center justify-center flex-shrink-0 text-brand-400">
+            <div className="w-12 h-12 flex items-center justify-center flex-shrink-0 icon-tile icon-tile--brand">
               <Database className="w-6 h-6 stroke-[1.8]" />
             </div>
             <div>
@@ -127,7 +127,7 @@ export const AdminSupabaseView: React.FC = () => {
       {report && report.connectionVerified && report.hasPermissionIssues && (
         <div className="p-6 rounded-2xl bg-slate-950/60 border border-slate-700/80 shadow-xl space-y-3">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-brand-500/15 border border-brand-500/30 flex items-center justify-center flex-shrink-0 text-brand-300">
+            <div className="w-10 h-10 flex items-center justify-center flex-shrink-0 icon-tile icon-tile--brand">
               <ShieldCheck className="w-5 h-5 stroke-[2]" />
             </div>
             <div className="flex-1">

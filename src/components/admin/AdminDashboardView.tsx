@@ -187,7 +187,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       {/* Supabase Status Banner */}
       <div className="p-4 rounded-xl bg-gradient-to-r from-brand-950/40 via-indigo-950/30 to-brand-950/40 border border-brand-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-brand-600/20 border border-brand-500/30 flex items-center justify-center flex-shrink-0 text-brand-400">
+          <div className="w-8 h-8 flex items-center justify-center flex-shrink-0 icon-tile icon-tile--brand">
             <Database className="w-4 h-4" />
           </div>
           <div>

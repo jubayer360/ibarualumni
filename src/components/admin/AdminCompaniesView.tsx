@@ -493,7 +493,7 @@ export const AdminCompaniesView: React.FC<{
           <div className="bg-[#0F0F11] border border-brand-500/30 rounded-2xl w-full max-w-lg p-6 shadow-2xl animate-pop-in max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between pb-4 border-b border-slate-800">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-brand-500/10 border border-brand-500/30 flex items-center justify-center text-brand-400">
+                <div className="w-9 h-9 flex items-center justify-center icon-tile icon-tile--brand">
                   <Building2 className="w-5 h-5" />
                 </div>
                 <div>
@@ -757,7 +757,7 @@ export const AdminCompaniesView: React.FC<{
           <div className="bg-[#0F0F11] border border-brand-500/30 rounded-2xl w-full max-w-md p-6 shadow-2xl animate-pop-in">
             <div className="flex items-center justify-between pb-4 border-b border-slate-800">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-brand-500/10 border border-brand-500/30 flex items-center justify-center text-brand-400">
+                <div className="w-9 h-9 flex items-center justify-center icon-tile icon-tile--brand">
                   <Upload className="w-5 h-5" />
                 </div>
                 <div>
@@ -898,7 +898,7 @@ export const AdminCompaniesView: React.FC<{
         <ModalPortal>
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-overlay-fade">
           <div className="bg-[#0F0F11] border border-red-500/30 rounded-2xl w-full max-w-sm p-6 shadow-2xl animate-pop-in text-center">
-            <div className="w-12 h-12 rounded-2xl bg-red-500/10 border border-red-500/25 flex items-center justify-center text-red-400 mx-auto mb-4">
+            <div className="w-12 h-12 flex items-center justify-center mx-auto mb-4 icon-tile icon-tile--red">
               <Trash2 className="w-6 h-6" />
             </div>
             <h3 className="text-base font-bold text-white mb-1">

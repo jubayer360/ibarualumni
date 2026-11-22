@@ -113,7 +113,7 @@ export const RoleProfileView: React.FC<RoleProfileViewProps> = ({
       </a>
 
       <div className="mb-7 flex items-start gap-3">
-        <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border border-brand-500/30 bg-brand-500/10 text-brand-400">
+        <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center icon-tile icon-tile--brand">
           <Briefcase className="h-5 w-5" />
         </div>
         <div className="min-w-0">

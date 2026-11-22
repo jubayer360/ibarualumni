@@ -66,7 +66,7 @@ export const BatchDirectoryView: React.FC<BatchDirectoryViewProps> = ({
       <div className="bg-[#0F0F11]/80 border border-brand-500/20 rounded-2xl p-4 sm:p-5 mb-6 backdrop-blur-md">
         <div className="grid grid-cols-2 divide-x divide-slate-800/80">
           <div className="flex items-center gap-3.5 px-2 sm:px-4">
-            <div className="w-11 h-11 rounded-full bg-brand-600/20 border border-brand-500/30 flex items-center justify-center text-[#3B82F6]">
+            <div className="w-11 h-11 flex items-center justify-center icon-tile icon-tile--blue">
               <GraduationCap className="w-5 h-5" />
             </div>
             <div>
@@ -75,7 +75,7 @@ export const BatchDirectoryView: React.FC<BatchDirectoryViewProps> = ({
             </div>
           </div>
           <div className="flex items-center gap-3.5 px-2 sm:px-4">
-            <div className="w-11 h-11 rounded-full bg-amber-600/20 border border-amber-500/30 flex items-center justify-center text-amber-400">
+            <div className="w-11 h-11 flex items-center justify-center icon-tile icon-tile--amber">
               <UserCheck className="w-5 h-5" />
             </div>
             <div>

@@ -69,7 +69,7 @@ export const CompanyRequestsPanel: React.FC<{
         <div className="rounded-2xl border border-amber-500/30 bg-gradient-to-br from-amber-500/10 to-orange-500/5 p-4">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-3">
-              <div className="w-8 h-8 rounded-lg bg-amber-500/20 border border-amber-500/30 flex items-center justify-center flex-shrink-0 mt-0.5">
+              <div className="w-8 h-8 flex items-center justify-center flex-shrink-0 mt-0.5 icon-tile icon-tile--amber">
                 <Building2 className="w-4 h-4 text-amber-300" />
               </div>
               <div>
@@ -148,7 +148,7 @@ export const CompanyRequestsPanel: React.FC<{
         <div className="rounded-2xl border border-violet-500/30 bg-gradient-to-br from-violet-500/10 to-purple-500/5 p-4">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-3">
-              <div className="w-8 h-8 rounded-lg bg-violet-500/20 border border-violet-500/30 flex items-center justify-center flex-shrink-0 mt-0.5">
+              <div className="w-8 h-8 flex items-center justify-center flex-shrink-0 mt-0.5 icon-tile icon-tile--purple">
                 <Briefcase className="w-4 h-4 text-violet-300" />
               </div>
               <div>

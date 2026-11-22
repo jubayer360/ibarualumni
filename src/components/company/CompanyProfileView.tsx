@@ -301,7 +301,7 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
       {/* 3. Statistics Cards Row */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4 mb-6 sm:mb-8">
         <div className="bg-[#0F0F11]/80 border border-slate-800/80 rounded-2xl p-4 flex items-center gap-3.5 backdrop-blur-sm shadow-sm">
-          <div className="w-11 h-11 rounded-full bg-brand-500/15 border border-brand-500/30 flex items-center justify-center text-brand-400 flex-shrink-0">
+          <div className="w-11 h-11 flex items-center justify-center flex-shrink-0 icon-tile icon-tile--brand">
             <Users className="w-5 h-5" />
           </div>
           <div>
@@ -315,7 +315,7 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
         </div>
 
         <div className="bg-[#0F0F11]/80 border border-slate-800/80 rounded-2xl p-4 flex items-center gap-3.5 backdrop-blur-sm shadow-sm">
-          <div className="w-11 h-11 rounded-full bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-purple-400 flex-shrink-0">
+          <div className="w-11 h-11 flex items-center justify-center flex-shrink-0 icon-tile icon-tile--purple">
             <GraduationCap className="w-5 h-5" />
           </div>
           <div>
@@ -329,7 +329,7 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
         </div>
 
         <div className="bg-[#0F0F11]/80 border border-slate-800/80 rounded-2xl p-4 flex items-center gap-3.5 backdrop-blur-sm shadow-sm">
-          <div className="w-11 h-11 rounded-full bg-teal-500/15 border border-teal-500/30 flex items-center justify-center text-teal-400 flex-shrink-0">
+          <div className="w-11 h-11 flex items-center justify-center flex-shrink-0 icon-tile icon-tile--teal">
             <Briefcase className="w-5 h-5" />
           </div>
           <div>
