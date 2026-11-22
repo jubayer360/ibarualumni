@@ -27,7 +27,7 @@ function plainClick(event: React.MouseEvent, action: () => void) {
 const ActiveDot: React.FC<{ className?: string }> = ({ className = '' }) => (
   <span className={`absolute flex h-3.5 w-3.5 ${className}`} title="In this role now">
     <span className="absolute inset-0 rounded-full bg-emerald-400/60 animate-ping" />
-    <span className="relative h-3.5 w-3.5 rounded-full border-2 border-[#070D1F] bg-emerald-400" />
+    <span className="relative h-3.5 w-3.5 rounded-full border-2 border-[#0F0F11] bg-emerald-400" />
   </span>
 );
 
@@ -83,16 +83,16 @@ export const RoleProfileView: React.FC<RoleProfileViewProps> = ({
                 key={summary.slug}
                 href={pathForRoute('roles', summary.slug)}
                 onClick={(event) => plainClick(event, () => onSelectRole(summary.slug))}
-                className="group flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-slate-800/80 bg-[#070D1F]/75 p-4 transition-colors hover:border-blue-500/40"
+                className="group flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-slate-800/80 bg-[#0F0F11]/75 p-4 transition-colors hover:border-brand-500/40"
               >
                 <div className="min-w-0">
-                  <h2 className="truncate text-sm sm:text-base font-bold text-white group-hover:text-blue-300">{summary.name}</h2>
+                  <h2 className="truncate text-sm sm:text-base font-bold text-white group-hover:text-brand-300">{summary.name}</h2>
                   <p className="mt-0.5 text-xs text-slate-400">
                     {summary.total} {summary.total === 1 ? 'person' : 'people'}
                     {summary.current > 0 && <span className="text-emerald-400"> · {summary.current} now</span>}
                   </p>
                 </div>
-                <ArrowRight className="h-4 w-4 flex-shrink-0 text-slate-500 group-hover:text-blue-300" />
+                <ArrowRight className="h-4 w-4 flex-shrink-0 text-slate-500 group-hover:text-brand-300" />
               </a>
             ))}
           </div>
@@ -113,7 +113,7 @@ export const RoleProfileView: React.FC<RoleProfileViewProps> = ({
       </a>
 
       <div className="mb-7 flex items-start gap-3">
-        <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border border-blue-500/30 bg-blue-500/10 text-blue-400">
+        <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border border-brand-500/30 bg-brand-500/10 text-brand-400">
           <Briefcase className="h-5 w-5" />
         </div>
         <div className="min-w-0">
@@ -150,14 +150,14 @@ export const RoleProfileView: React.FC<RoleProfileViewProps> = ({
                 key={profile.id}
                 href={pathForRoute('alumni', profile.slug)}
                 onClick={(event) => plainClick(event, () => onSelectProfile(profile.slug))}
-                className="group flex w-full min-w-0 items-center gap-3 sm:gap-4 rounded-2xl border border-slate-800/80 bg-[#070D1F]/75 p-3.5 sm:p-4 transition-colors hover:border-blue-500/40 hover:bg-[#0B1530]/80"
+                className="group flex w-full min-w-0 items-center gap-3 sm:gap-4 rounded-2xl border border-slate-800/80 bg-[#0F0F11]/75 p-3.5 sm:p-4 transition-colors hover:border-brand-500/40 hover:bg-[#18181B]/80"
               >
                 <div className="relative flex-shrink-0">
                   <div className="h-14 w-14 sm:h-16 sm:w-16 overflow-hidden rounded-xl border border-slate-700/60 bg-slate-800">
                     {profile.avatar_url ? (
                       <img src={profile.avatar_url} alt={profile.display_name} className="h-full w-full object-cover object-top" loading="lazy" decoding="async" />
                     ) : (
-                      <div className="flex h-full w-full items-center justify-center bg-gradient-to-tr from-blue-900 to-indigo-900 font-mono text-xl font-bold text-white">
+                      <div className="flex h-full w-full items-center justify-center bg-gradient-to-tr from-brand-900 to-indigo-900 font-mono text-xl font-bold text-white">
                         {profile.display_name.charAt(0)}
                       </div>
                     )}
@@ -167,7 +167,7 @@ export const RoleProfileView: React.FC<RoleProfileViewProps> = ({
 
                 <div className="min-w-0 flex-1 space-y-0.5">
                   <div className="flex min-w-0 items-center gap-1.5">
-                    <h2 className="min-w-0 truncate text-[15px] sm:text-lg font-bold tracking-tight text-white group-hover:text-blue-300">
+                    <h2 className="min-w-0 truncate text-[15px] sm:text-lg font-bold tracking-tight text-white group-hover:text-brand-300">
                       {profile.official_name || profile.display_name}
                     </h2>
                     <VerifiedBadge className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />

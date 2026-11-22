@@ -181,11 +181,11 @@ export const SubmissionsQueue: React.FC = () => {
             className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white border border-slate-700 text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
             title="Refresh submissions from Supabase"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-blue-400' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-brand-400' : ''}`} />
             <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
           </button>
 
-          <span className="text-xs font-mono text-blue-400 px-3 py-1.5 rounded-xl bg-blue-950/50 border border-blue-500/30">
+          <span className="text-xs font-mono text-brand-400 px-3 py-1.5 rounded-xl bg-brand-950/50 border border-brand-500/30">
             {pendingCount} Pending
           </span>
         </div>
@@ -215,13 +215,13 @@ export const SubmissionsQueue: React.FC = () => {
           onClick={() => setFilter('all')}
           className={`px-3.5 py-1.5 rounded-xl font-medium transition-all flex items-center gap-2 cursor-pointer ${
             filter === 'all'
-              ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40 shadow-sm'
+              ? 'bg-brand-600/20 text-brand-300 border border-brand-500/40 shadow-sm'
               : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
           }`}
         >
           <span>All Submissions</span>
           <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
-            filter === 'all' ? 'bg-blue-400/30 text-blue-200' : 'bg-slate-800 text-slate-400'
+            filter === 'all' ? 'bg-brand-400/30 text-brand-200' : 'bg-slate-800 text-slate-400'
           }`}>
             {submissions.length}
           </span>
@@ -265,7 +265,7 @@ export const SubmissionsQueue: React.FC = () => {
       {/* Submissions List */}
       {loading && submissions.length === 0 ? (
         <div className="py-16 text-center space-y-3 bg-slate-900/40 rounded-2xl border border-slate-800">
-          <RefreshCw className="w-7 h-7 text-blue-400 animate-spin mx-auto" />
+          <RefreshCw className="w-7 h-7 text-brand-400 animate-spin mx-auto" />
           <p className="text-xs text-slate-400 font-mono">Loading live submissions from Supabase...</p>
         </div>
       ) : filteredSubmissions.length === 0 ? (
@@ -295,7 +295,7 @@ export const SubmissionsQueue: React.FC = () => {
             return (
               <div
                 key={sub.id}
-                className="p-5 sm:p-6 rounded-2xl bg-[#070D1F]/90 border border-slate-800/90 space-y-3 relative hover:border-slate-700 transition-all shadow-md"
+                className="p-5 sm:p-6 rounded-2xl bg-[#0F0F11]/90 border border-slate-800/90 space-y-3 relative hover:border-slate-700 transition-all shadow-md"
               >
                 {/* Header row */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-slate-800/80 pb-3.5">
@@ -307,7 +307,7 @@ export const SubmissionsQueue: React.FC = () => {
                       </span>
                     )}
                     {sub.student_id && (
-                      <span className="text-[11px] font-mono text-blue-400 px-2 py-0.5 rounded-md bg-blue-950/60 border border-blue-500/30">
+                      <span className="text-[11px] font-mono text-brand-400 px-2 py-0.5 rounded-md bg-brand-950/60 border border-brand-500/30">
                         Roll: {sub.student_id}
                       </span>
                     )}
@@ -384,7 +384,7 @@ export const SubmissionsQueue: React.FC = () => {
                     <ul className="space-y-1">
                       {sub.submission_data.employment!.map((role, index) => (
                         <li key={index} className="flex items-start gap-1.5">
-                          <Building2 className="w-3.5 h-3.5 text-blue-400 flex-shrink-0 mt-0.5" />
+                          <Building2 className="w-3.5 h-3.5 text-brand-400 flex-shrink-0 mt-0.5" />
                           <span className="min-w-0">
                             <span className="text-slate-100 font-semibold">{role.job_title || 'Untitled role'}</span>
                             <span className="text-slate-400"> at {role.organization_name || 'no company'}</span>
@@ -407,7 +407,7 @@ export const SubmissionsQueue: React.FC = () => {
                 )}
 
                 {sub.reviewer_notes && (
-                  <div className="text-[11px] text-blue-300 font-mono bg-blue-950/30 p-2.5 rounded-xl border border-blue-500/20">
+                  <div className="text-[11px] text-brand-300 font-mono bg-brand-950/30 p-2.5 rounded-xl border border-brand-500/20">
                     Reviewer Note: {sub.reviewer_notes}
                   </div>
                 )}
@@ -417,7 +417,7 @@ export const SubmissionsQueue: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleOpenDetails(sub)}
-                    className="px-3.5 py-1.5 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/30 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+                    className="px-3.5 py-1.5 rounded-xl bg-brand-600/20 hover:bg-brand-600/30 text-brand-300 border border-brand-500/30 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
                     <span>Review & Edit</span>

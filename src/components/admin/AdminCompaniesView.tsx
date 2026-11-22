@@ -302,13 +302,13 @@ export const AdminCompaniesView: React.FC<{
   });
 
   return (
-    <div className="bg-[#070D1F]/90 border border-blue-500/20 rounded-2xl p-6 backdrop-blur-md shadow-lg animate-in fade-in duration-200">
+    <div className="bg-[#0F0F11]/90 border border-brand-500/20 rounded-2xl p-6 backdrop-blur-md shadow-lg animate-in fade-in duration-200">
       {/* Header bar with Add Company CTA */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <h2 className="text-xl font-bold text-white tracking-tight flex items-center gap-2">
             <span>Organizations & Employers</span>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 font-mono">
+            <span className="text-xs px-2 py-0.5 rounded-full bg-brand-500/10 text-brand-400 border border-brand-500/20 font-mono">
               Live Dynamic Directory
             </span>
           </h2>
@@ -325,7 +325,7 @@ export const AdminCompaniesView: React.FC<{
           <select
             value={selectedIndustry}
             onChange={(e) => setSelectedIndustry(e.target.value)}
-            className="bg-[#0A1224] border border-slate-800 text-xs text-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-blue-500 cursor-pointer"
+            className="bg-[#141416] border border-slate-800 text-xs text-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-brand-500 cursor-pointer"
           >
             <option value="all">All Industries ({orgs.length})</option>
             {sortByLabel(industries, (ind) => ind.name).map(ind => (
@@ -343,14 +343,14 @@ export const AdminCompaniesView: React.FC<{
               placeholder="Search organizations..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-[#0A1224] border border-slate-800 focus:border-blue-500 rounded-xl pl-10 pr-4 py-2 text-xs text-white placeholder-slate-500 focus:outline-none transition-colors"
+              className="w-full bg-[#141416] border border-slate-800 focus:border-brand-500 rounded-xl pl-10 pr-4 py-2 text-xs text-white placeholder-slate-500 focus:outline-none transition-colors"
             />
           </div>
 
           {/* ADD COMPANY BUTTON */}
           <button
             onClick={handleOpenAddModal}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#0066FF] hover:bg-[#0055DD] text-white shadow-lg shadow-blue-600/30 transition-all hover:scale-105 active:scale-95 cursor-pointer whitespace-nowrap"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#157F4A] hover:bg-[#11663C] text-white shadow-lg shadow-brand-600/30 transition-all hover:scale-105 active:scale-95 cursor-pointer whitespace-nowrap"
           >
             <Plus className="w-4 h-4 stroke-[2.5]" />
             <span>Add Company</span>
@@ -397,7 +397,7 @@ export const AdminCompaniesView: React.FC<{
                         <div 
                           onClick={() => handleOpenQuickLogoModal(o)}
                           title="Click to Upload or Change Company Logo"
-                          className="w-9 h-9 rounded-xl bg-white p-1 flex items-center justify-center flex-shrink-0 shadow-xs border border-slate-200/30 relative cursor-pointer group/logo hover:ring-2 hover:ring-blue-500 transition-all"
+                          className="w-9 h-9 rounded-xl bg-white p-1 flex items-center justify-center flex-shrink-0 shadow-xs border border-slate-200/30 relative cursor-pointer group/logo hover:ring-2 hover:ring-brand-500 transition-all"
                         >
                           <CompanyLogo companyName={o.name} logoUrl={o.logo_url} size="sm" />
                           <div className="absolute inset-0 bg-black/60 rounded-xl flex items-center justify-center opacity-0 group-hover/logo:opacity-100 transition-opacity">
@@ -419,7 +419,7 @@ export const AdminCompaniesView: React.FC<{
                               href={o.website.startsWith('http') ? o.website : `https://${o.website}`}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-[10px] text-blue-400 hover:underline flex items-center gap-0.5 mt-0.5"
+                              className="text-[10px] text-brand-400 hover:underline flex items-center gap-0.5 mt-0.5"
                             >
                               <span>Website</span>
                               <ExternalLink className="w-2.5 h-2.5" />
@@ -440,7 +440,7 @@ export const AdminCompaniesView: React.FC<{
                       </div>
                     </td>
                     <td className="py-3 px-3">
-                      <span className="font-mono text-xs font-semibold text-blue-400">
+                      <span className="font-mono text-xs font-semibold text-brand-400">
                         {count} alumni
                       </span>
                     </td>
@@ -453,7 +453,7 @@ export const AdminCompaniesView: React.FC<{
                         <button
                           onClick={() => handleOpenQuickLogoModal(o)}
                           title="Upload Company Logo"
-                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-slate-400 hover:text-blue-400 hover:bg-blue-500/10 transition-colors cursor-pointer text-xs font-medium"
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-slate-400 hover:text-brand-400 hover:bg-brand-500/10 transition-colors cursor-pointer text-xs font-medium"
                         >
                           <Upload className="w-3.5 h-3.5" />
                           <span className="hidden md:inline">Logo</span>
@@ -490,10 +490,10 @@ export const AdminCompaniesView: React.FC<{
       {(isAddModalOpen || editingOrg) && (
         <ModalPortal>
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-overlay-fade">
-          <div className="bg-[#070D1F] border border-blue-500/30 rounded-2xl w-full max-w-lg p-6 shadow-2xl animate-pop-in max-h-[90dvh] overflow-y-auto">
+          <div className="bg-[#0F0F11] border border-brand-500/30 rounded-2xl w-full max-w-lg p-6 shadow-2xl animate-pop-in max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between pb-4 border-b border-slate-800">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/30 flex items-center justify-center text-blue-400">
+                <div className="w-9 h-9 rounded-xl bg-brand-500/10 border border-brand-500/30 flex items-center justify-center text-brand-400">
                   <Building2 className="w-5 h-5" />
                 </div>
                 <div>
@@ -532,10 +532,10 @@ export const AdminCompaniesView: React.FC<{
 
             <form onSubmit={handleSaveCompany} className="mt-4 space-y-4">
               {/* COMPANY LOGO UPLOAD SECTION */}
-              <div className="p-3.5 rounded-xl bg-[#0A1224] border border-blue-500/20">
+              <div className="p-3.5 rounded-xl bg-[#141416] border border-brand-500/20">
                 <div className="flex items-center justify-between mb-2">
                   <label className="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
-                    <ImageIcon className="w-3.5 h-3.5 text-blue-400" />
+                    <ImageIcon className="w-3.5 h-3.5 text-brand-400" />
                     <span>Company Logo</span>
                   </label>
                   <div className="flex items-center gap-1 bg-slate-900/80 p-0.5 rounded-lg border border-slate-800 text-[10px]">
@@ -543,7 +543,7 @@ export const AdminCompaniesView: React.FC<{
                       type="button"
                       onClick={() => setFormLogoTab('upload')}
                       className={`px-2 py-0.5 rounded-md font-medium transition-colors cursor-pointer ${
-                        formLogoTab === 'upload' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-200'
+                        formLogoTab === 'upload' ? 'bg-brand-600 text-white' : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
                       Upload File
@@ -552,7 +552,7 @@ export const AdminCompaniesView: React.FC<{
                       type="button"
                       onClick={() => setFormLogoTab('url')}
                       className={`px-2 py-0.5 rounded-md font-medium transition-colors cursor-pointer ${
-                        formLogoTab === 'url' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-200'
+                        formLogoTab === 'url' ? 'bg-brand-600 text-white' : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
                       Image URL
@@ -590,7 +590,7 @@ export const AdminCompaniesView: React.FC<{
                         <button
                           type="button"
                           onClick={() => fileInputRef.current?.click()}
-                          className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-xl border border-dashed border-blue-500/40 hover:border-blue-500 bg-blue-500/5 hover:bg-blue-500/10 text-xs font-medium text-blue-300 transition-colors cursor-pointer"
+                          className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-xl border border-dashed border-brand-500/40 hover:border-brand-500 bg-brand-500/5 hover:bg-brand-500/10 text-xs font-medium text-brand-300 transition-colors cursor-pointer"
                         >
                           <Upload className="w-3.5 h-3.5" />
                           <span>{formLogoUrl ? 'Change Uploaded Logo' : 'Upload Logo from Device'}</span>
@@ -608,7 +608,7 @@ export const AdminCompaniesView: React.FC<{
                             placeholder="https://example.com/logo.png"
                             value={formLogoUrl}
                             onChange={(e) => setFormLogoUrl(e.target.value)}
-                            className="w-full bg-[#070D1F] border border-slate-800 focus:border-blue-500 rounded-xl pl-9 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none"
+                            className="w-full bg-[#0F0F11] border border-slate-800 focus:border-brand-500 rounded-xl pl-9 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none"
                           />
                         </div>
                         <p className="text-[10px] text-slate-500 mt-1">
@@ -630,7 +630,7 @@ export const AdminCompaniesView: React.FC<{
                   placeholder="e.g. British American Tobacco, Unilever"
                   value={formName}
                   onChange={(e) => handleNameChange(e.target.value)}
-                  className="w-full bg-[#0A1224] border border-slate-800 focus:border-blue-500 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"
+                  className="w-full bg-[#141416] border border-slate-800 focus:border-brand-500 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"
                 />
               </div>
 
@@ -648,7 +648,7 @@ export const AdminCompaniesView: React.FC<{
                       setIsSlugManuallyEdited(true);
                       setFormSlug(e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, '-'));
                     }}
-                    className="w-full bg-[#0A1224] border border-slate-800 focus:border-blue-500 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none font-mono"
+                    className="w-full bg-[#141416] border border-slate-800 focus:border-brand-500 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none font-mono"
                   />
                 </div>
 
@@ -660,7 +660,7 @@ export const AdminCompaniesView: React.FC<{
                     required
                     value={formIndustryId}
                     onChange={(e) => setFormIndustryId(e.target.value)}
-                    className="w-full bg-[#0A1224] border border-slate-800 focus:border-blue-500 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none cursor-pointer"
+                    className="w-full bg-[#141416] border border-slate-800 focus:border-brand-500 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none cursor-pointer"
                   >
                     <option value="" disabled>Select Industry</option>
                     {sortByLabel(industries, (ind) => ind.name).map(ind => (
@@ -681,7 +681,7 @@ export const AdminCompaniesView: React.FC<{
                   placeholder="e.g. Bangladesh"
                   value={formCountry}
                   onChange={(e) => setFormCountry(e.target.value)}
-                  className="w-full bg-[#0A1224] border border-slate-800 focus:border-blue-500 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"
+                  className="w-full bg-[#141416] border border-slate-800 focus:border-brand-500 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"
                 />
               </div>
 
@@ -694,7 +694,7 @@ export const AdminCompaniesView: React.FC<{
                   placeholder="https://example.com"
                   value={formWebsite}
                   onChange={(e) => setFormWebsite(e.target.value)}
-                  className="w-full bg-[#0A1224] border border-slate-800 focus:border-blue-500 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"
+                  className="w-full bg-[#141416] border border-slate-800 focus:border-brand-500 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"
                 />
               </div>
 
@@ -707,7 +707,7 @@ export const AdminCompaniesView: React.FC<{
                   placeholder="Brief organizational summary and career overview..."
                   value={formDescription}
                   onChange={(e) => setFormDescription(e.target.value)}
-                  className="w-full bg-[#0A1224] border border-slate-800 focus:border-blue-500 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none resize-none"
+                  className="w-full bg-[#141416] border border-slate-800 focus:border-brand-500 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none resize-none"
                 />
               </div>
 
@@ -717,7 +717,7 @@ export const AdminCompaniesView: React.FC<{
                     type="checkbox"
                     checked={formIsActive}
                     onChange={(e) => setFormIsActive(e.target.checked)}
-                    className="w-4 h-4 rounded bg-[#0A1224] border-slate-700 text-blue-600 focus:ring-0 focus:ring-offset-0 cursor-pointer"
+                    className="w-4 h-4 rounded bg-[#141416] border-slate-700 text-brand-600 focus:ring-0 focus:ring-offset-0 cursor-pointer"
                   />
                   <span>Active & Verified in Directory</span>
                 </label>
@@ -738,7 +738,7 @@ export const AdminCompaniesView: React.FC<{
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-semibold bg-[#0066FF] hover:bg-[#0055DD] text-white shadow-lg shadow-blue-600/30 transition-all cursor-pointer disabled:opacity-50"
+                  className="flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-semibold bg-[#157F4A] hover:bg-[#11663C] text-white shadow-lg shadow-brand-600/30 transition-all cursor-pointer disabled:opacity-50"
                 >
                   <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                   <span>{isSaving ? 'Uploading to Supabase...' : editingOrg ? 'Save Changes' : 'Create Company'}</span>
@@ -754,10 +754,10 @@ export const AdminCompaniesView: React.FC<{
       {quickLogoOrg && (
         <ModalPortal>
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-overlay-fade">
-          <div className="bg-[#070D1F] border border-blue-500/30 rounded-2xl w-full max-w-md p-6 shadow-2xl animate-pop-in">
+          <div className="bg-[#0F0F11] border border-brand-500/30 rounded-2xl w-full max-w-md p-6 shadow-2xl animate-pop-in">
             <div className="flex items-center justify-between pb-4 border-b border-slate-800">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/30 flex items-center justify-center text-blue-400">
+                <div className="w-9 h-9 rounded-xl bg-brand-500/10 border border-brand-500/30 flex items-center justify-center text-brand-400">
                   <Upload className="w-5 h-5" />
                 </div>
                 <div>
@@ -786,7 +786,7 @@ export const AdminCompaniesView: React.FC<{
 
             <form onSubmit={handleSaveQuickLogo} className="mt-5 space-y-4">
               {/* Preview Box */}
-              <div className="flex flex-col items-center justify-center p-5 rounded-2xl bg-[#0A1224] border border-blue-500/20 text-center">
+              <div className="flex flex-col items-center justify-center p-5 rounded-2xl bg-[#141416] border border-brand-500/20 text-center">
                 <div className="w-20 h-20 rounded-2xl bg-white p-2 flex items-center justify-center shadow-lg border border-slate-300 mb-3 relative">
                   <CompanyLogo companyName={quickLogoOrg.name} logoUrl={quickLogoInput} size="lg" />
                   {quickLogoInput && (
@@ -814,7 +814,7 @@ export const AdminCompaniesView: React.FC<{
                   type="button"
                   onClick={() => setQuickLogoTab('upload')}
                   className={`flex-1 py-1.5 rounded-lg font-medium transition-colors cursor-pointer ${
-                    quickLogoTab === 'upload' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-200'
+                    quickLogoTab === 'upload' ? 'bg-brand-600 text-white' : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
                   Upload File
@@ -823,7 +823,7 @@ export const AdminCompaniesView: React.FC<{
                   type="button"
                   onClick={() => setQuickLogoTab('url')}
                   className={`flex-1 py-1.5 rounded-lg font-medium transition-colors cursor-pointer ${
-                    quickLogoTab === 'url' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-200'
+                    quickLogoTab === 'url' ? 'bg-brand-600 text-white' : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
                   Direct Image Link
@@ -841,9 +841,9 @@ export const AdminCompaniesView: React.FC<{
                   />
                   <div
                     onClick={() => quickFileInputRef.current?.click()}
-                    className="border-2 border-dashed border-blue-500/40 hover:border-blue-500 bg-blue-500/5 hover:bg-blue-500/10 rounded-2xl p-6 text-center cursor-pointer transition-all group"
+                    className="border-2 border-dashed border-brand-500/40 hover:border-brand-500 bg-brand-500/5 hover:bg-brand-500/10 rounded-2xl p-6 text-center cursor-pointer transition-all group"
                   >
-                    <Upload className="w-8 h-8 text-blue-400 mx-auto mb-2 group-hover:scale-110 transition-transform" />
+                    <Upload className="w-8 h-8 text-brand-400 mx-auto mb-2 group-hover:scale-110 transition-transform" />
                     <p className="text-xs font-semibold text-slate-200">
                       Click to choose an image file
                     </p>
@@ -864,7 +864,7 @@ export const AdminCompaniesView: React.FC<{
                       placeholder="https://example.com/logo.png"
                       value={quickLogoInput}
                       onChange={(e) => setQuickLogoInput(e.target.value)}
-                      className="w-full bg-[#0A1224] border border-slate-800 focus:border-blue-500 rounded-xl pl-10 pr-4 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"
+                      className="w-full bg-[#141416] border border-slate-800 focus:border-brand-500 rounded-xl pl-10 pr-4 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"
                     />
                   </div>
                 </div>
@@ -881,7 +881,7 @@ export const AdminCompaniesView: React.FC<{
                 </button>
                 <button
                   type="submit"
-                  className="flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-semibold bg-[#0066FF] hover:bg-[#0055DD] text-white shadow-lg shadow-blue-600/30 transition-all cursor-pointer"
+                  className="flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-semibold bg-[#157F4A] hover:bg-[#11663C] text-white shadow-lg shadow-brand-600/30 transition-all cursor-pointer"
                 >
                   <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                   <span>Apply Logo</span>
@@ -897,7 +897,7 @@ export const AdminCompaniesView: React.FC<{
       {deleteConfirmId && (
         <ModalPortal>
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-overlay-fade">
-          <div className="bg-[#070D1F] border border-red-500/30 rounded-2xl w-full max-w-sm p-6 shadow-2xl animate-pop-in text-center">
+          <div className="bg-[#0F0F11] border border-red-500/30 rounded-2xl w-full max-w-sm p-6 shadow-2xl animate-pop-in text-center">
             <div className="w-12 h-12 rounded-2xl bg-red-500/10 border border-red-500/25 flex items-center justify-center text-red-400 mx-auto mb-4">
               <Trash2 className="w-6 h-6" />
             </div>

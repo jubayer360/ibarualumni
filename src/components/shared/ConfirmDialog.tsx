@@ -75,7 +75,7 @@ const ConfirmDialog: React.FC<ConfirmOptions & { onClose: (confirmed: boolean) =
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"
-        className="w-full max-w-md bg-[#070D1F] border border-slate-700 rounded-2xl p-5 shadow-2xl font-[Arial,Helvetica,sans-serif] animate-pop-in"
+        className="w-full max-w-md bg-[#0F0F11] border border-slate-700 rounded-2xl p-5 shadow-2xl font-[Arial,Helvetica,sans-serif] animate-pop-in"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start gap-3">
@@ -98,7 +98,7 @@ const ConfirmDialog: React.FC<ConfirmOptions & { onClose: (confirmed: boolean) =
             type="button"
             onClick={() => onClose(true)}
             className={`px-4 py-1.5 rounded-lg text-xs font-bold text-white cursor-pointer ${
-              danger ? 'bg-rose-600 hover:bg-rose-500' : 'bg-blue-600 hover:bg-blue-500'
+              danger ? 'bg-rose-600 hover:bg-rose-500' : 'bg-brand-600 hover:bg-brand-500'
             }`}
           >
             {confirmLabel}

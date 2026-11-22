@@ -16,19 +16,19 @@ export const CareerLandscapeHeatmap: React.FC<CareerLandscapeHeatmapProps> = ({
 
   // Helper to map intensity (0.15 to 1.0) to color
   const getCellColor = (intensity: number) => {
-    if (intensity > 0.85) return 'bg-[#38BDF8] shadow-[0_0_12px_rgba(56,189,248,0.6)] border-cyan-300/60';
+    if (intensity > 0.85) return 'bg-[#3B82F6] shadow-[0_0_12px_rgba(56,189,248,0.6)] border-cyan-300/60';
     if (intensity > 0.65) return 'bg-[#0284C7] shadow-[0_0_8px_rgba(2,132,199,0.4)] border-sky-400/40';
-    if (intensity > 0.45) return 'bg-[#0369A1] border-blue-500/30';
+    if (intensity > 0.45) return 'bg-[#0369A1] border-brand-500/30';
     if (intensity > 0.3) return 'bg-[#1E3A8A] border-indigo-700/30';
-    return 'bg-[#0F172A] border-slate-800/60';
+    return 'bg-[#171717] border-slate-800/60';
   };
 
   return (
-    <div className="bg-[#070D1F]/90 border border-blue-500/20 rounded-2xl p-5 sm:p-6 mb-7 backdrop-blur-md shadow-[0_8px_32px_-10px_rgba(0,0,0,0.6)] relative overflow-hidden group">
+    <div className="bg-[#0F0F11]/90 border border-brand-500/20 rounded-2xl p-5 sm:p-6 mb-7 backdrop-blur-md shadow-[0_8px_32px_-10px_rgba(0,0,0,0.6)] relative overflow-hidden group">
       {/* Header */}
       <div className="flex items-start justify-between gap-4 mb-6">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-blue-600/15 border border-blue-500/30 flex items-center justify-center text-[#38BDF8] flex-shrink-0 shadow-inner">
+          <div className="w-10 h-10 rounded-xl bg-brand-600/15 border border-brand-500/30 flex items-center justify-center text-[#3B82F6] flex-shrink-0 shadow-inner">
             <GraduationCap className="w-5 h-5 stroke-[2]" />
           </div>
           <div>
@@ -44,7 +44,7 @@ export const CareerLandscapeHeatmap: React.FC<CareerLandscapeHeatmapProps> = ({
         {onExploreAll && (
           <button
             onClick={onExploreAll}
-            className="w-8 h-8 rounded-full bg-slate-900 border border-slate-800 text-slate-400 hover:text-white hover:bg-blue-600 hover:border-transparent flex items-center justify-center transition-all cursor-pointer shadow-xs flex-shrink-0"
+            className="w-8 h-8 rounded-full bg-slate-900 border border-slate-800 text-slate-400 hover:text-white hover:bg-brand-600 hover:border-transparent flex items-center justify-center transition-all cursor-pointer shadow-xs flex-shrink-0"
             title="Explore all cohorts"
           >
             <ArrowRight className="w-4 h-4" />
@@ -130,7 +130,7 @@ export const CareerLandscapeHeatmap: React.FC<CareerLandscapeHeatmapProps> = ({
         <div className="hidden lg:flex flex-col items-center justify-between w-28 py-3 text-[10px] text-slate-400 flex-shrink-0 select-none">
           <span className="text-center leading-tight">Higher number of alumni</span>
           
-          <div className="w-3.5 flex-1 my-2 rounded-full bg-gradient-to-b from-[#38BDF8] via-[#0284C7] to-[#0A1836] border border-slate-700/50 shadow-inner" />
+          <div className="w-3.5 flex-1 my-2 rounded-full bg-gradient-to-b from-[#3B82F6] via-[#0284C7] to-[#18181B] border border-slate-700/50 shadow-inner" />
 
           <span className="text-center leading-tight">Lower number of alumni</span>
         </div>
@@ -138,7 +138,7 @@ export const CareerLandscapeHeatmap: React.FC<CareerLandscapeHeatmapProps> = ({
 
       {/* Floating Tooltip Indicator */}
       {hoveredCell && (
-        <div className="mt-3 text-center text-xs text-blue-300 font-medium">
+        <div className="mt-3 text-center text-xs text-brand-300 font-medium">
           <span className="text-white font-bold">{hoveredCell.batch}</span> • {hoveredCell.industry}:{' '}
           <span className="text-cyan-400 font-mono font-bold">{hoveredCell.count} alumni</span> •{' '}
           <span className="text-slate-400 text-[11px]">Click to filter directory →</span>

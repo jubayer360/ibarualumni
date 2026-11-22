@@ -86,7 +86,7 @@ export const ImportReportDialog: React.FC<ImportReportDialogProps> = ({ report, 
         role="dialog"
         aria-modal="true"
         aria-labelledby="import-report-title"
-        className="w-full max-w-2xl max-h-[85dvh] flex flex-col bg-[#070D1F] border border-slate-700 rounded-2xl shadow-2xl font-[Arial,Helvetica,sans-serif] animate-pop-in"
+        className="w-full max-w-2xl max-h-[85dvh] flex flex-col bg-[#0F0F11] border border-slate-700 rounded-2xl shadow-2xl font-[Arial,Helvetica,sans-serif] animate-pop-in"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3 border-b border-slate-800 px-5 py-4">
@@ -194,7 +194,7 @@ export const ImportReportDialog: React.FC<ImportReportDialogProps> = ({ report, 
             ref={closeRef}
             type="button"
             onClick={onClose}
-            className="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white cursor-pointer"
+            className="px-4 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-xs font-bold text-white cursor-pointer"
           >
             Close
           </button>

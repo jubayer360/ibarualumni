@@ -65,15 +65,13 @@ export const CompanyMarquee: React.FC<CompanyMarqueeProps> = ({ onSelectCompany 
   const sets = Array.from({ length: copies * 2 }, (_, index) => index);
 
   return (
-    <div className="w-full pt-10 pb-12 relative z-10">
-      <div className="text-center mb-6">
-        <span className="text-[11px] font-mono uppercase tracking-[0.25em] text-slate-400 font-medium">
-          IBA ALUMNI WORK AT
-        </span>
+    <div className="w-full pt-12 pb-10 relative z-10">
+      <div className="max-w-4xl mx-auto px-4 mb-5">
+        <h2 className="section-label">IBA alumni work at</h2>
       </div>
 
-      <div className="relative max-w-7xl mx-auto px-4 sm:px-6">
-        <div ref={containerRef} className="overflow-hidden mask-fade-edges py-2">
+      <div className="relative border-y border-white/[0.07] bg-white/[0.015]">
+        <div ref={containerRef} className="overflow-hidden mask-fade-edges py-4">
           <div
             className="animate-marquee flex items-center"
             style={{ animationDuration: `${Math.max(copies, 1) * 28}s` }}
@@ -82,17 +80,18 @@ export const CompanyMarquee: React.FC<CompanyMarqueeProps> = ({ onSelectCompany 
               <div
                 key={setIndex}
                 ref={setIndex === 0 ? setRef : undefined}
-                className="flex shrink-0 items-center gap-10 pr-10 sm:gap-14 sm:pr-14"
+                className="flex shrink-0 items-center gap-3 pr-3 sm:gap-4 sm:pr-4"
               >
                 {loopOrgs.map((org) => (
-                  <div
+                  <button
+                    type="button"
                     key={`${org.slug}-${setIndex}`}
                     onClick={() => onSelectCompany(org.slug)}
-                    className="flex-shrink-0 flex items-center justify-center gap-2 px-4 py-2 opacity-85 hover:opacity-100 transition-all hover:scale-105 cursor-pointer"
+                    className="flex-shrink-0 flex items-center justify-center gap-2.5 rounded-full border border-white/10 bg-white/[0.04] pl-2 pr-4 py-1.5 transition-colors hover:border-brand-500/50 hover:bg-brand-500/10 cursor-pointer"
                   >
                     <CompanyLogo companyName={org.name} logoUrl={org.logo_url} size="md" />
-                    <span className="font-semibold text-xs text-white tracking-tight">{org.name}</span>
-                  </div>
+                    <span className="font-semibold text-sm text-white/85 tracking-tight whitespace-nowrap">{org.name}</span>
+                  </button>
                 ))}
               </div>
             ))}

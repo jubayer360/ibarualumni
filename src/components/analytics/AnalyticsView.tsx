@@ -45,7 +45,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
     <div className="w-full max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 animate-in fade-in duration-200">
       {/* 1. Analytics Header */}
       <div className="mb-6">
-        <span className="text-[11px] font-mono font-bold tracking-[0.25em] text-[#38BDF8] uppercase mb-1.5 block">
+        <span className="text-[11px] font-mono font-bold tracking-[0.25em] text-[#3B82F6] uppercase mb-1.5 block">
           ANALYTICS
         </span>
         <h1 className="text-4xl sm:text-5xl font-black text-white tracking-tight mb-2">

@@ -93,7 +93,7 @@ export const AdminPeopleView: React.FC = () => {
   };
 
   return (
-    <div className="bg-[#070D1F]/90 border border-blue-500/20 rounded-2xl p-6 backdrop-blur-md shadow-lg font-[Arial,Helvetica,sans-serif]">
+    <div className="bg-[#0F0F11]/90 border border-brand-500/20 rounded-2xl p-6 backdrop-blur-md shadow-lg font-[Arial,Helvetica,sans-serif]">
       <CompanyRequestsPanel onOpenProfile={setEditingId} />
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
@@ -109,7 +109,7 @@ export const AdminPeopleView: React.FC = () => {
             placeholder="Search by name, student ID, or batch"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
-            className="w-full bg-[#0A1224] border border-slate-800 focus:border-blue-500 rounded-xl pl-10 pr-4 py-2 text-xs text-white placeholder-slate-500 focus:outline-none font-[Arial,Helvetica,sans-serif]"
+            className="w-full bg-[#141416] border border-slate-800 focus:border-brand-500 rounded-xl pl-10 pr-4 py-2 text-xs text-white placeholder-slate-500 focus:outline-none font-[Arial,Helvetica,sans-serif]"
           />
         </div>
       </div>
@@ -155,7 +155,7 @@ export const AdminPeopleView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setEditingId(person.id)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600/20 text-blue-200 border border-blue-500/30 cursor-pointer hover:bg-blue-600/30 transition-colors"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-brand-600/20 text-brand-200 border border-brand-500/30 cursor-pointer hover:bg-brand-600/30 transition-colors"
                     >
                       <Pencil className="w-3 h-3" />
                       Edit
@@ -193,7 +193,7 @@ export const AdminPeopleView: React.FC = () => {
       {editingId && (
         <ModalPortal>
           <div className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center bg-black/85 backdrop-blur-md sm:p-4 animate-overlay-fade font-[Arial,Helvetica,sans-serif]">
-            <div className="w-full sm:max-w-3xl max-h-[100dvh] sm:max-h-[90dvh] overflow-y-auto bg-[#070D1F] sm:border border-blue-500/30 sm:rounded-3xl shadow-2xl px-3 sm:px-5 pb-4 animate-pop-in">
+            <div className="w-full sm:max-w-3xl max-h-[100dvh] sm:max-h-[90dvh] overflow-y-auto bg-[#0F0F11] sm:border border-brand-500/30 sm:rounded-3xl shadow-2xl px-3 sm:px-5 pb-4 animate-pop-in">
               <AdminProfileEditor
                 profileId={editingId}
                 canResendEmail={people.some((person) => person.id === editingId && person.publication_status === 'published')}

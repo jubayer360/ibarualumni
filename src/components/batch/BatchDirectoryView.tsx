@@ -49,7 +49,7 @@ export const BatchDirectoryView: React.FC<BatchDirectoryViewProps> = ({
   return (
     <div className="w-full max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 animate-in fade-in duration-200">
       <div className="mb-6">
-        <span className="text-[11px] font-mono font-bold tracking-[0.25em] text-[#38BDF8] uppercase mb-1.5 block">
+        <span className="text-[11px] font-mono font-bold tracking-[0.25em] text-[#3B82F6] uppercase mb-1.5 block">
           BATCHES
         </span>
         <h1 className="text-4xl sm:text-5xl font-black text-white tracking-tight mb-2">
@@ -63,10 +63,10 @@ export const BatchDirectoryView: React.FC<BatchDirectoryViewProps> = ({
         </p>
       </div>
 
-      <div className="bg-[#070D1F]/80 border border-blue-500/20 rounded-2xl p-4 sm:p-5 mb-6 backdrop-blur-md">
+      <div className="bg-[#0F0F11]/80 border border-brand-500/20 rounded-2xl p-4 sm:p-5 mb-6 backdrop-blur-md">
         <div className="grid grid-cols-2 divide-x divide-slate-800/80">
           <div className="flex items-center gap-3.5 px-2 sm:px-4">
-            <div className="w-11 h-11 rounded-full bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-[#38BDF8]">
+            <div className="w-11 h-11 rounded-full bg-brand-600/20 border border-brand-500/30 flex items-center justify-center text-[#3B82F6]">
               <GraduationCap className="w-5 h-5" />
             </div>
             <div>
@@ -90,7 +90,7 @@ export const BatchDirectoryView: React.FC<BatchDirectoryViewProps> = ({
       </div>
 
       {programGroups.map((group) => (
-      <div key={group.label} className="bg-[#050A18]/70 border border-blue-500/15 rounded-2xl p-5 sm:p-6 mb-6">
+      <div key={group.label} className="bg-[#0A0A0B]/70 border border-brand-500/15 rounded-2xl p-5 sm:p-6 mb-6">
         <div className="flex items-center justify-between gap-4 mb-4">
           <div>
             <h2 className="text-base sm:text-lg font-bold text-white">{group.label} batches</h2>
@@ -113,7 +113,7 @@ export const BatchDirectoryView: React.FC<BatchDirectoryViewProps> = ({
                 key={batch.id}
                 type="button"
                 onClick={() => onSelectBatch(batch.code)}
-                className="bg-[#070D1F]/90 border border-blue-500/20 rounded-xl p-4 text-left hover:border-blue-500/50 cursor-pointer"
+                className="bg-[#0F0F11]/90 border border-brand-500/20 rounded-xl p-4 text-left hover:border-brand-500/50 cursor-pointer"
               >
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <h3 className="font-bold text-slate-100">{batch.name}</h3>
@@ -122,7 +122,7 @@ export const BatchDirectoryView: React.FC<BatchDirectoryViewProps> = ({
                   )}
                 </div>
                 <div className="flex items-center gap-2 text-slate-300">
-                  <Users className="w-3.5 h-3.5 text-blue-300" />
+                  <Users className="w-3.5 h-3.5 text-brand-300" />
                   <span className="text-sm font-mono">{count}</span>
                   <span className="text-[11px] text-slate-400">{count === 1 ? 'person' : 'people'}</span>
                   {signedUp > 0 && (
@@ -139,7 +139,7 @@ export const BatchDirectoryView: React.FC<BatchDirectoryViewProps> = ({
       </div>
       ))}
 
-      <div className="bg-[#070D1F]/90 border border-blue-500/20 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div className="bg-[#0F0F11]/90 border border-brand-500/20 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
         <div>
           <h3 className="text-base sm:text-lg font-bold text-white">Explore alumni by batch</h3>
           <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
@@ -149,7 +149,7 @@ export const BatchDirectoryView: React.FC<BatchDirectoryViewProps> = ({
         <button
           type="button"
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0066FF] hover:bg-blue-600 text-white text-xs sm:text-sm font-semibold cursor-pointer"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#157F4A] hover:bg-brand-600 text-white text-xs sm:text-sm font-semibold cursor-pointer"
         >
           <span>Back to batches</span>
           <ArrowRight className="w-4 h-4" />

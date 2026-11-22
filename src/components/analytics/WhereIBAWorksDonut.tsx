@@ -48,14 +48,14 @@ export const WhereIBAWorksDonut: React.FC<WhereIBAWorksDonutProps> = ({
   };
 
   return (
-    <div className="bg-[#070D1F]/90 border border-slate-800/80 rounded-2xl sm:rounded-3xl p-5 sm:p-7 relative overflow-hidden backdrop-blur-md shadow-2xl transition-all">
+    <div className="bg-[#0F0F11]/90 border border-slate-800/80 rounded-2xl sm:rounded-3xl p-5 sm:p-7 relative overflow-hidden backdrop-blur-md shadow-2xl transition-all">
       {/* Background ambient lighting */}
-      <div className="absolute -top-16 -right-16 w-60 h-60 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute -top-16 -right-16 w-60 h-60 bg-brand-600/10 rounded-full blur-3xl pointer-events-none" />
 
       {/* Header */}
       <div className="flex items-start justify-between gap-4 mb-6 sm:mb-8 relative z-10">
         <div className="flex items-start gap-3">
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-500/10 border border-blue-500/25 flex items-center justify-center text-[#38BDF8] flex-shrink-0 mt-0.5">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-brand-500/10 border border-brand-500/25 flex items-center justify-center text-[#3B82F6] flex-shrink-0 mt-0.5">
             <Building2 className="w-5 h-5 sm:w-6 sm:h-6 stroke-[1.8]" />
           </div>
           <div>
@@ -78,7 +78,7 @@ export const WhereIBAWorksDonut: React.FC<WhereIBAWorksDonutProps> = ({
                 onNavigateToDirectory('organizations');
               }
             }}
-            className="text-[#38BDF8] hover:text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer group flex-shrink-0 pt-1"
+            className="text-[#3B82F6] hover:text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer group flex-shrink-0 pt-1"
           >
             <span>{showAll ? 'Explore All' : 'View all'}</span>
             <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
@@ -98,7 +98,7 @@ export const WhereIBAWorksDonut: React.FC<WhereIBAWorksDonutProps> = ({
           </p>
           <button
             onClick={() => onNavigateToDirectory()}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600/20 text-blue-300 border border-blue-500/30 hover:bg-blue-600/30 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-brand-600/20 text-brand-300 border border-brand-500/30 hover:bg-brand-600/30 transition-colors cursor-pointer"
           >
             <span>Browse Organizations</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -126,7 +126,7 @@ export const WhereIBAWorksDonut: React.FC<WhereIBAWorksDonutProps> = ({
 
                 {/* Company Name */}
                 <div className="w-28 sm:w-44 flex-shrink-0 pr-2">
-                  <span className="font-bold text-white text-sm sm:text-base tracking-tight group-hover:text-[#38BDF8] transition-colors truncate block">
+                  <span className="font-bold text-white text-sm sm:text-base tracking-tight group-hover:text-[#3B82F6] transition-colors truncate block">
                     {org.name}
                   </span>
                 </div>
@@ -135,7 +135,7 @@ export const WhereIBAWorksDonut: React.FC<WhereIBAWorksDonutProps> = ({
                 <div className="flex-1 mx-2 sm:mx-6 min-w-[70px]">
                   <div className="h-1.5 sm:h-2 rounded-full bg-slate-900/90 border border-slate-800/80 overflow-hidden relative">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#0066FF] via-[#0284C7] to-[#38BDF8] shadow-[0_0_10px_rgba(56,189,248,0.5)] transition-all duration-700 ease-out"
+                      className="h-full rounded-full bg-gradient-to-r from-[#157F4A] via-[#0284C7] to-[#3B82F6] shadow-[0_0_10px_rgba(56,189,248,0.5)] transition-all duration-700 ease-out"
                       style={{ width: `${percentage}%` }}
                     />
                   </div>
@@ -147,7 +147,7 @@ export const WhereIBAWorksDonut: React.FC<WhereIBAWorksDonutProps> = ({
                 </span>
 
                 {/* Arrow Icon */}
-                <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-[#38BDF8] group-hover:translate-x-1 transition-all flex-shrink-0 ml-2 sm:ml-3" />
+                <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-[#3B82F6] group-hover:translate-x-1 transition-all flex-shrink-0 ml-2 sm:ml-3" />
               </div>
             );
           })}

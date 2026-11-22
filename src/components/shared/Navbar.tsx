@@ -7,6 +7,7 @@ import {
   ChevronDown, 
   LogOut, 
   ExternalLink,
+  Pencil,
   Mail
 } from 'lucide-react';
 import ruLogo from '../../rulogo.png';
@@ -29,6 +30,17 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
   const accountMenuRef = useRef<HTMLDivElement>(null);
   const notifMenuRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
+
+  // At the top of the page the bar blends into the hero; once the page
+  // scrolls it lifts into a floating, rounded pill.
+  const [scrolled, setScrolled] = useState(() => typeof window !== 'undefined' && window.scrollY > 12);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+  const floating = scrolled || mobileMenuOpen;
 
   // A click or tap anywhere outside an open menu, or Escape, closes it.
   useEffect(() => {
@@ -89,33 +101,47 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
   };
 
   return (
-    <header ref={headerRef} className="relative z-40 w-full bg-transparent">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-20">
+    <header
+      ref={headerRef}
+      data-floating={floating || undefined}
+      className={`sticky top-0 z-40 w-full transition-[padding] duration-500 ease-in-out ${floating ? 'px-3 pt-3 sm:px-4' : 'px-0 pt-0'}`}
+    >
+      <div
+        className={`mx-auto border transition-all duration-500 ease-in-out ${
+          floating
+            ? `max-w-6xl border-white/[0.07] bg-[#111113]/85 backdrop-blur-md shadow-[0_20px_40px_-24px_rgba(0,0,0,0.9)] ${mobileMenuOpen ? 'rounded-3xl' : 'rounded-[28px] lg:rounded-full'}`
+            : 'max-w-7xl border-transparent bg-transparent shadow-none rounded-none'
+        }`}
+      >
+        <div
+          className={`flex items-center justify-between transition-all duration-500 ease-in-out ${
+            floating ? 'h-14 sm:h-16 pl-3 pr-2 sm:pl-5 sm:pr-3' : 'h-16 sm:h-20 px-4 sm:px-6 lg:px-8'
+          }`}
+        >
           {/* Brand Logo */}
           <a
             {...linkProps('home', onNavigate)}
             className="flex items-center gap-3 cursor-pointer group select-none"
           >
-            <div className="w-10 h-10 rounded-lg flex items-center justify-center transition-transform group-hover:scale-105">
+            <div className="w-9 h-9 rounded-lg flex items-center justify-center transition-transform group-hover:scale-105">
               <img 
                 src={ruLogo} 
                 alt="RU Logo" 
-                className="w-10 h-10 object-contain drop-shadow-sm" 
+                className="w-9 h-9 object-contain drop-shadow-sm" 
               />
             </div>
             <div>
-              <div className="font-extrabold text-white tracking-wider text-base leading-tight flex items-center gap-1.5">
+              <div className="font-display font-extrabold text-white tracking-wide text-[15px] leading-tight flex items-center gap-1.5">
                 IBA RU
               </div>
-              <p className="text-[10px] text-slate-400 font-mono tracking-[0.2em] uppercase font-medium">
+              <p className="whitespace-nowrap text-[10px] text-slate-400 font-mono tracking-[0.2em] uppercase font-medium">
                 Alumni Network
               </p>
             </div>
           </a>
 
           {/* Desktop Navigation Links */}
-          <nav className="hidden lg:flex items-center gap-6">
+          <nav className="hidden lg:flex items-center gap-1">
             {navItems.map(item => {
               const isActive = currentTab === item.id;
               return (
@@ -123,16 +149,13 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
                   key={item.id}
                   {...linkProps(item.id, onNavigate)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`text-sm transition-colors cursor-pointer relative py-1 ${
+                  className={`text-sm font-semibold transition-colors cursor-pointer rounded-full px-3.5 py-1.5 ${
                     isActive
-                      ? 'text-white font-medium'
-                      : 'text-slate-300 hover:text-white'
+                      ? 'bg-brand-500/15 text-brand-300'
+                      : 'text-slate-300 hover:text-white hover:bg-white/[0.06]'
                   }`}
                 >
                   <span>{item.label}</span>
-                  {isActive && (
-                    <span className="absolute -bottom-1.5 left-0 right-0 h-[2px] bg-[#38BDF8] rounded-full shadow-[0_0_8px_rgba(56,189,248,0.8)]" />
-                  )}
                 </a>
               );
             })}
@@ -154,14 +177,14 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
                     title="Notifications"
                   >
                     <Bell className="w-4 h-4" />
-                    <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-blue-500 ring-2 ring-[#040711]" />
+                    <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-brand-500 ring-2 ring-[#0A0A0B]" />
                   </button>
 
                   {notifMenuOpen && (
-                    <div className="absolute right-0 top-full mt-2 w-72 rounded-2xl bg-[#070D1F] border border-slate-800 shadow-2xl p-3 z-50 animate-in fade-in zoom-in-95 duration-150">
+                    <div className="absolute right-0 top-full mt-2 w-72 rounded-2xl bg-[#0F0F11] border border-slate-800 shadow-2xl p-3 z-50 animate-in fade-in zoom-in-95 duration-150">
                       <div className="flex items-center justify-between pb-2 border-b border-slate-800/80 mb-2">
                         <span className="text-xs font-bold text-white">Alumni Notifications</span>
-                        <span className="text-[10px] font-mono text-blue-400">2 New</span>
+                        <span className="text-[10px] font-mono text-brand-400">2 New</span>
                       </div>
                       <div className="space-y-2 text-xs">
                         <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800/60">
@@ -186,9 +209,9 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
                     }}
                     aria-haspopup="menu"
                     aria-expanded={accountMenuOpen}
-                    className="flex items-center gap-2.5 pl-2 pr-3 py-1.5 rounded-full bg-slate-900/90 border border-slate-800 hover:border-blue-500/40 text-slate-200 transition-all cursor-pointer group"
+                    className="flex items-center gap-2.5 pl-2 pr-3 py-1.5 rounded-full bg-slate-900/90 border border-slate-800 hover:border-brand-500/40 text-slate-200 transition-all cursor-pointer group"
                   >
-                    <div className="w-7 h-7 rounded-full overflow-hidden bg-slate-800 border border-blue-500/40 flex items-center justify-center text-xs font-bold font-mono text-white flex-shrink-0">
+                    <div className="w-7 h-7 rounded-full overflow-hidden bg-slate-800 border border-brand-500/40 flex items-center justify-center text-xs font-bold font-mono text-white flex-shrink-0">
                       {activeRecord?.profile.avatar_url ? (
                         <img
                           src={activeRecord.profile.avatar_url}
@@ -200,11 +223,8 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
                       )}
                     </div>
                     <div className="text-left text-xs font-medium">
-                      <div className="text-white font-semibold flex items-center gap-1 leading-tight">
-                        <span>{signedInName.split(' ')[0]}</span>
-                        <span className="text-[10px] font-mono px-1 py-0.2 rounded bg-purple-500/20 text-purple-300">
-                          {signedInBatch || 'BBA'}
-                        </span>
+                      <div className="text-white font-semibold leading-tight">
+                        {signedInName.split(' ')[0]}
                       </div>
                     </div>
                     <ChevronDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-white transition-colors" />
@@ -212,7 +232,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
 
                   {/* Account Menu */}
                   {accountMenuOpen && (
-                    <div className="absolute right-0 top-full mt-2 w-56 rounded-2xl bg-[#070D1F] border border-slate-800 shadow-2xl p-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
+                    <div className="absolute right-0 top-full mt-2 w-56 rounded-2xl bg-[#0F0F11] border border-slate-800 shadow-2xl p-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
                       <div className="p-2.5 border-b border-slate-800/80 mb-1">
                         <p className="text-xs font-bold text-white truncate">{signedInName}</p>
                         <p className="text-[11px] font-mono text-purple-300">{signedInBatch || 'Student'} · Signed in</p>
@@ -223,9 +243,10 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
                           setAccountMenuOpen(false);
                           onNavigate('update_profile');
                         }}
-                        className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-blue-300 hover:bg-blue-600/15 flex items-center justify-between transition-colors cursor-pointer"
+                        className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-brand-300 hover:bg-brand-600/15 flex items-center justify-between transition-colors cursor-pointer"
                       >
                         <span>Edit Profile</span>
+                        <Pencil className="w-3 h-3 text-brand-400" />
                       </button>
 
                       {activeRecord?.profile.slug && (
@@ -246,10 +267,10 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
                           setAccountMenuOpen(false);
                           onNavigate('alumni_link');
                         }}
-                        className="w-full text-left px-3 py-2 rounded-xl text-xs text-blue-300 hover:bg-blue-600/15 flex items-center justify-between transition-colors cursor-pointer"
+                        className="w-full text-left px-3 py-2 rounded-xl text-xs text-brand-300 hover:bg-brand-600/15 flex items-center justify-between transition-colors cursor-pointer"
                       >
                         <span>Submit Alumni Data</span>
-                        <Mail className="w-3 h-3 text-blue-400" />
+                        <Mail className="w-3 h-3 text-brand-400" />
                       </button>
 
                       <div className="my-1 border-t border-slate-800/80" />
@@ -265,31 +286,20 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
                   )}
                 </div>
 
-                <button
-                  onClick={() => onNavigate('update_profile')}
-                  className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold transition-all hover:scale-105 active:scale-95 cursor-pointer shadow-md shadow-blue-600/25 ${
-                    currentTab === 'update_profile'
-                      ? 'bg-blue-500 text-white ring-2 ring-blue-400/40'
-                      : 'bg-[#0066FF] hover:bg-blue-600 text-white'
-                  }`}
-                >
-                  <span>Edit Profile</span>
-                  <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
-                </button>
               </div>
             ) : (
               /* Public View Mode (Default) — Two buttons: Join the Network & Log In */
               <div className="flex items-center gap-2 shrink-0">
                 <a
                   {...linkProps('alumni_link', onNavigate)}
-                  className="whitespace-nowrap flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold bg-[#0066FF] hover:bg-[#0055DD] text-white shadow-md shadow-blue-600/25 transition-all cursor-pointer"
+                  className="whitespace-nowrap flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold bg-brand-600 hover:bg-brand-500 text-white shadow-md shadow-brand-600/25 transition-all cursor-pointer"
                 >
                   <span>Join the Network</span>
                   <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
                 </a>
                 <a
                   {...linkProps('login', onNavigate)}
-                  className="whitespace-nowrap flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-slate-300 hover:text-white bg-transparent border border-slate-800 hover:border-slate-600 transition-all cursor-pointer"
+                  className="whitespace-nowrap flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold text-white bg-white/5 border border-white/15 hover:bg-white/10 hover:border-white/25 transition-all cursor-pointer"
                 >
                   <span>Log in</span>
                 </a>
@@ -301,91 +311,93 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
           <div className="lg:hidden flex items-center">
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800/60"
+              aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={mobileMenuOpen}
+              className="p-2.5 rounded-full text-slate-200 hover:text-white hover:bg-white/[0.06]"
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
           </div>
         </div>
-      </div>
 
-      {/* Mobile Drawer */}
-      {mobileMenuOpen && (
-        <div className="lg:hidden glass-panel border-b border-slate-800/80 px-4 pt-3 pb-5 space-y-2">
-          {navItems.map(item => {
-            const isActive = currentTab === item.id;
-            return (
-              <a
-                key={item.id}
-                {...linkProps(item.id, (tab) => {
-                  onNavigate(tab);
-                  setMobileMenuOpen(false);
-                })}
-                aria-current={isActive ? 'page' : undefined}
-                className={`block w-full text-left px-3 py-2 rounded-lg text-sm font-medium ${
-                  isActive
-                    ? 'bg-blue-600/20 text-blue-300'
-                    : 'text-slate-300 hover:text-white hover:bg-slate-800/40'
-                }`}
-              >
-                {item.label}
-              </a>
-            );
-          })}
+        {/* Mobile Drawer */}
+        {mobileMenuOpen && (
+          <div className="lg:hidden border-t border-white/[0.07] px-3 pt-3 pb-4 space-y-1">
+            {navItems.map(item => {
+              const isActive = currentTab === item.id;
+              return (
+                <a
+                  key={item.id}
+                  {...linkProps(item.id, (tab) => {
+                    onNavigate(tab);
+                    setMobileMenuOpen(false);
+                  })}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`block w-full text-left px-4 py-3 rounded-2xl text-[15px] font-semibold ${
+                    isActive
+                      ? 'bg-brand-500/15 text-brand-300'
+                      : 'text-slate-200 hover:text-white hover:bg-white/[0.05]'
+                  }`}
+                >
+                  {item.label}
+                </a>
+              );
+            })}
 
-          <div className="pt-3 border-t border-slate-800 space-y-2">
-            {signedInName ? (
-              <>
-                <button
-                  onClick={() => {
-                    onNavigate('update_profile');
-                    setMobileMenuOpen(false);
-                  }}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-full text-xs font-semibold bg-[#0066FF] text-white"
-                >
-                  Edit Profile
-                </button>
-                <button
-                  onClick={() => {
-                    onNavigate('alumni_link');
-                    setMobileMenuOpen(false);
-                  }}
-                  className="w-full px-4 py-2 rounded-xl text-xs font-medium text-slate-200 bg-slate-900 border border-slate-800"
-                >
-                  Submit Alumni Data
-                </button>
-                <button
-                  onClick={handleLogOut}
-                  className="w-full text-center text-xs text-red-400 py-1"
-                >
-                  Log out
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  onClick={() => {
-                    onNavigate('alumni_link');
-                    setMobileMenuOpen(false);
-                  }}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-full text-xs font-semibold bg-[#0066FF] text-white"
-                >
-                  Join the Network
-                </button>
-                <button
-                  onClick={() => {
-                    onNavigate('login');
-                    setMobileMenuOpen(false);
-                  }}
-                  className="w-full text-center text-xs text-slate-300 hover:text-white py-2"
-                >
-                  Log in
-                </button>
-              </>
-            )}
+            <div className="pt-3 mt-2 border-t border-white/[0.07] space-y-2">
+              {signedInName ? (
+                <>
+                  <button
+                    onClick={() => {
+                      onNavigate('update_profile');
+                      setMobileMenuOpen(false);
+                    }}
+                    className="btn-primary w-full"
+                  >
+                    Edit Profile
+                  </button>
+                  <button
+                    onClick={() => {
+                      onNavigate('alumni_link');
+                      setMobileMenuOpen(false);
+                    }}
+                    className="btn-secondary w-full"
+                  >
+                    Submit Alumni Data
+                  </button>
+                  <button
+                    onClick={handleLogOut}
+                    className="w-full text-center text-sm font-semibold text-red-400 py-2"
+                  >
+                    Log out
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    onClick={() => {
+                      onNavigate('alumni_link');
+                      setMobileMenuOpen(false);
+                    }}
+                    className="btn-primary w-full"
+                  >
+                    Join the Network
+                  </button>
+                  <button
+                    onClick={() => {
+                      onNavigate('login');
+                      setMobileMenuOpen(false);
+                    }}
+                    className="btn-secondary w-full"
+                  >
+                    Log in
+                  </button>
+                </>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </header>
   );
 };

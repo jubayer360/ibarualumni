@@ -21,7 +21,7 @@ export const GlobalFootprintWorldMap: React.FC<GlobalFootprintWorldMapProps> = (
   const handleResetZoom = () => setZoomLevel(1);
 
   return (
-    <div className="bg-[#070D1F]/90 border border-blue-500/20 rounded-2xl p-5 sm:p-6 mb-7 backdrop-blur-md shadow-[0_8px_32px_-10px_rgba(0,0,0,0.6)] relative overflow-hidden group">
+    <div className="bg-[#0F0F11]/90 border border-brand-500/20 rounded-2xl p-5 sm:p-6 mb-7 backdrop-blur-md shadow-[0_8px_32px_-10px_rgba(0,0,0,0.6)] relative overflow-hidden group">
       {/* Header */}
       <div className="flex items-start justify-between gap-4 mb-4 relative z-20">
         <div className="flex items-center gap-3">
@@ -41,7 +41,7 @@ export const GlobalFootprintWorldMap: React.FC<GlobalFootprintWorldMapProps> = (
         {onExploreAll && (
           <button
             onClick={onExploreAll}
-            className="w-8 h-8 rounded-full bg-slate-900 border border-slate-800 text-slate-400 hover:text-white hover:bg-blue-600 hover:border-transparent flex items-center justify-center transition-all cursor-pointer shadow-xs flex-shrink-0"
+            className="w-8 h-8 rounded-full bg-slate-900 border border-slate-800 text-slate-400 hover:text-white hover:bg-brand-600 hover:border-transparent flex items-center justify-center transition-all cursor-pointer shadow-xs flex-shrink-0"
             title="Explore global directory"
           >
             <ArrowRight className="w-4 h-4" />
@@ -50,7 +50,7 @@ export const GlobalFootprintWorldMap: React.FC<GlobalFootprintWorldMapProps> = (
       </div>
 
       {/* World Map Interactive Stage */}
-      <div className="relative w-full h-[400px] sm:h-[480px] lg:h-[540px] rounded-xl overflow-hidden bg-[#040815] border border-slate-800/80 shadow-inner flex items-center justify-center select-none">
+      <div className="relative w-full h-[400px] sm:h-[480px] lg:h-[540px] rounded-xl overflow-hidden bg-[#0A0A0B] border border-slate-800/80 shadow-inner flex items-center justify-center select-none">
         {/* Vector World Map Representation */}
         <div
           className="w-full h-full relative transition-transform duration-300 ease-out flex items-center justify-center"
@@ -65,14 +65,14 @@ export const GlobalFootprintWorldMap: React.FC<GlobalFootprintWorldMapProps> = (
             <defs>
               {/* Radial gradient for Bangladesh superhub */}
               <radialGradient id="bd-glow" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.9" />
+                <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.9" />
                 <stop offset="50%" stopColor="#0284C7" stopOpacity="0.4" />
                 <stop offset="100%" stopColor="#0369A1" stopOpacity="0" />
               </radialGradient>
 
               {/* Grid pattern */}
               <pattern id="map-grid" width="40" height="40" patternUnits="userSpaceOnUse">
-                <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1E293B" strokeWidth="0.5" strokeDasharray="2,3" opacity="0.4" />
+                <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#262626" strokeWidth="0.5" strokeDasharray="2,3" opacity="0.4" />
               </pattern>
             </defs>
 
@@ -80,7 +80,7 @@ export const GlobalFootprintWorldMap: React.FC<GlobalFootprintWorldMapProps> = (
             <rect width="1000" height="500" fill="url(#map-grid)" />
 
             {/* Stylized Vector World Continents */}
-            <g fill="#0B162E" stroke="#1E2D4A" strokeWidth="0.75" opacity="0.95">
+            <g fill="#18181B" stroke="#27272A" strokeWidth="0.75" opacity="0.95">
               {/* North America */}
               <path d="M 120 70 Q 180 50 250 60 Q 320 80 300 130 Q 260 140 280 180 Q 250 220 200 210 Q 180 180 150 170 Q 120 130 110 90 Z" />
               <path d="M 180 160 Q 240 180 230 220 Q 200 240 170 200 Z" />
@@ -123,7 +123,7 @@ export const GlobalFootprintWorldMap: React.FC<GlobalFootprintWorldMapProps> = (
             </g>
 
             {/* Flight Connection Arcs from Bangladesh Hub */}
-            <g stroke="#38BDF8" strokeWidth="0.8" strokeDasharray="3,4" fill="none" opacity="0.35">
+            <g stroke="#3B82F6" strokeWidth="0.8" strokeDasharray="3,4" fill="none" opacity="0.35">
               {/* BD to UK */}
               <path d="M 715 222 Q 580 120 475 137" />
               {/* BD to USA */}
@@ -167,7 +167,7 @@ export const GlobalFootprintWorldMap: React.FC<GlobalFootprintWorldMapProps> = (
 
                   {/* Standard Marker Glow for other countries */}
                   {c.isMajor && c.code !== 'BD' && (
-                    <div className="absolute w-7 h-7 rounded-full bg-blue-500/30 animate-pulse pointer-events-none" />
+                    <div className="absolute w-7 h-7 rounded-full bg-brand-500/30 animate-pulse pointer-events-none" />
                   )}
 
                   {/* Core Node Circle */}
@@ -176,8 +176,8 @@ export const GlobalFootprintWorldMap: React.FC<GlobalFootprintWorldMapProps> = (
                       c.code === 'BD'
                         ? 'w-5 h-5 bg-cyan-400 border-white shadow-[0_0_15px_rgba(56,189,248,1)]'
                         : c.isMajor
-                        ? 'w-3.5 h-3.5 bg-[#38BDF8] border-white/80 shadow-[0_0_10px_rgba(56,189,248,0.7)]'
-                        : 'w-2 h-2 bg-blue-400/80 border-blue-200/50'
+                        ? 'w-3.5 h-3.5 bg-[#3B82F6] border-white/80 shadow-[0_0_10px_rgba(56,189,248,0.7)]'
+                        : 'w-2 h-2 bg-brand-400/80 border-brand-200/50'
                     } ${isHovered ? 'scale-150' : 'scale-100'}`}
                   />
                 </div>
@@ -202,9 +202,9 @@ export const GlobalFootprintWorldMap: React.FC<GlobalFootprintWorldMapProps> = (
                     }`}
                   >
                     <div
-                      className={`bg-[#071126]/90 border rounded-xl px-3 py-2 shadow-2xl backdrop-blur-md text-left transition-all ${
+                      className={`bg-[#0F0F11]/90 border rounded-xl px-3 py-2 shadow-2xl backdrop-blur-md text-left transition-all ${
                         isHovered || c.code === 'BD'
-                          ? 'border-cyan-400/60 bg-[#091530] shadow-[0_0_20px_rgba(56,189,248,0.25)]'
+                          ? 'border-cyan-400/60 bg-[#141416] shadow-[0_0_20px_rgba(56,189,248,0.25)]'
                           : 'border-slate-800 hover:border-slate-700'
                       }`}
                     >
@@ -228,7 +228,7 @@ export const GlobalFootprintWorldMap: React.FC<GlobalFootprintWorldMapProps> = (
         {/* Hover Floating Tooltip */}
         {hoveredCountry && !hoveredCountry.hasCallout && (
           <div
-            className="absolute z-40 bg-[#071126]/95 border border-cyan-400/50 rounded-xl px-3 py-2 shadow-2xl backdrop-blur-md pointer-events-none text-center"
+            className="absolute z-40 bg-[#0F0F11]/95 border border-cyan-400/50 rounded-xl px-3 py-2 shadow-2xl backdrop-blur-md pointer-events-none text-center"
             style={{
               left: `${hoveredCountry.xPercent}%`,
               top: `${Math.max(12, hoveredCountry.yPercent - 10)}%`,
@@ -246,7 +246,7 @@ export const GlobalFootprintWorldMap: React.FC<GlobalFootprintWorldMapProps> = (
         {/* Bottom Left Map Controls & Visual Density Legend */}
         <div className="absolute bottom-4 left-4 z-20 flex flex-col sm:flex-row items-start sm:items-center gap-3">
           {/* Zoom Buttons */}
-          <div className="flex items-center bg-[#070D1F]/90 border border-slate-800 rounded-xl p-1 gap-1 shadow-lg">
+          <div className="flex items-center bg-[#0F0F11]/90 border border-slate-800 rounded-xl p-1 gap-1 shadow-lg">
             <button
               onClick={handleZoomIn}
               className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
@@ -271,11 +271,11 @@ export const GlobalFootprintWorldMap: React.FC<GlobalFootprintWorldMapProps> = (
           </div>
 
           {/* Concentration Scale Legend matching reference image */}
-          <div className="bg-[#070D1F]/90 border border-slate-800 rounded-xl px-3 py-1.5 text-[11px] text-slate-400 flex items-center gap-2 shadow-lg select-none">
+          <div className="bg-[#0F0F11]/90 border border-slate-800 rounded-xl px-3 py-1.5 text-[11px] text-slate-400 flex items-center gap-2 shadow-lg select-none">
             <span>Fewer alumni</span>
             <div className="flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-blue-900" />
-              <span className="w-2 h-2 rounded-full bg-blue-600" />
+              <span className="w-1.5 h-1.5 rounded-full bg-brand-900" />
+              <span className="w-2 h-2 rounded-full bg-brand-600" />
               <span className="w-2.5 h-2.5 rounded-full bg-sky-500" />
               <span className="w-3 h-3 rounded-full bg-cyan-400 shadow-[0_0_8px_rgba(56,189,248,0.8)]" />
             </div>

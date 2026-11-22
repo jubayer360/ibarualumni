@@ -55,8 +55,8 @@ function getSteps(mode: string) {
 }
 
 const STEP_META: Record<WizardStep, { icon: typeof User; label: string; color: string }> = {
-  welcome: { icon: Sparkles, label: 'Welcome', color: '#38BDF8' },
-  lookup: { icon: Hash, label: 'Verify ID', color: '#38BDF8' },
+  welcome: { icon: Sparkles, label: 'Welcome', color: '#3B82F6' },
+  lookup: { icon: Hash, label: 'Verify ID', color: '#3B82F6' },
   identity: { icon: User, label: 'Identity', color: '#A78BFA' },
   career: { icon: Briefcase, label: 'Career', color: '#2DD4BF' },
   story: { icon: FileText, label: 'Your Story', color: '#FB923C' },
@@ -128,7 +128,7 @@ function ConstellationParticles() {
       {particles.map((p) => (
         <motion.div
           key={p.id}
-          className="absolute rounded-full bg-blue-400"
+          className="absolute rounded-full bg-brand-400"
           style={{
             left: `${p.x}%`,
             top: `${p.y}%`,
@@ -158,7 +158,7 @@ function ConstellationParticles() {
               y1={`${p.y}%`}
               x2={`${next.x}%`}
               y2={`${next.y}%`}
-              stroke="#38BDF8"
+              stroke="#3B82F6"
               strokeWidth={0.5}
               animate={{ opacity: [0, 0.5, 0] }}
               transition={{ duration: 5, delay: p.delay, repeat: Infinity }}
@@ -173,7 +173,7 @@ function ConstellationParticles() {
 /* ─── Celebration Particles ─── */
 function CelebrationBurst() {
   const confetti = useMemo(() => {
-    const colors = ['#38BDF8', '#A78BFA', '#2DD4BF', '#FB923C', '#F472B6', '#FBBF24'];
+    const colors = ['#3B82F6', '#A78BFA', '#2DD4BF', '#FB923C', '#F472B6', '#FBBF24'];
     return Array.from({ length: 50 }, (_, i) => ({
       id: i,
       color: colors[i % colors.length],
@@ -232,7 +232,7 @@ function StepProgressBar({ steps, currentIndex }: { steps: WizardStep[]; current
         <div className="absolute top-5 left-6 right-6 h-px bg-slate-800" />
         {/* Progress line */}
         <motion.div
-          className="absolute top-5 left-6 h-px bg-gradient-to-r from-blue-500 to-purple-500"
+          className="absolute top-5 left-6 h-px bg-gradient-to-r from-brand-500 to-purple-500"
           initial={false}
           animate={{
             width: `${adjustedIndex <= 0 ? 0 : (adjustedIndex / (visibleSteps.length - 1)) * (100 - 12)}%`,
@@ -252,7 +252,7 @@ function StepProgressBar({ steps, currentIndex }: { steps: WizardStep[]; current
                 className={`w-10 h-10 rounded-full flex items-center justify-center border-2 transition-colors duration-300 ${isDone
                   ? 'bg-emerald-500/20 border-emerald-500/50'
                   : isActive
-                    ? 'bg-blue-500/20 border-blue-500/50'
+                    ? 'bg-brand-500/20 border-brand-500/50'
                     : 'bg-slate-900/80 border-slate-700/50'
                   }`}
                 animate={isActive ? { scale: [1, 1.1, 1] } : {}}
@@ -263,12 +263,12 @@ function StepProgressBar({ steps, currentIndex }: { steps: WizardStep[]; current
                 ) : (
                   <Icon
                     className="w-4.5 h-4.5"
-                    style={{ color: isActive ? meta.color : '#64748B' }}
+                    style={{ color: isActive ? meta.color : '#737373' }}
                   />
                 )}
               </motion.div>
               <span
-                className={`text-[10px] mt-1.5 font-medium transition-colors ${isDone ? 'text-emerald-400' : isActive ? 'text-blue-300' : 'text-slate-600'
+                className={`text-[10px] mt-1.5 font-medium transition-colors ${isDone ? 'text-emerald-400' : isActive ? 'text-brand-300' : 'text-slate-600'
                   }`}
               >
                 {meta.label}
@@ -300,9 +300,9 @@ function WelcomeScreen({ mode, onContinue }: { mode: string; onContinue: () => v
         animate={{ scale: 1, opacity: 1 }}
         transition={{ duration: 0.8, ease: [0.34, 1.56, 0.64, 1] }}
       >
-        <div className="absolute inset-0 rounded-full bg-blue-500/20 blur-2xl scale-150" />
-        <div className="relative w-20 h-20 rounded-2xl bg-gradient-to-br from-blue-500/30 to-purple-500/30 border border-blue-500/30 flex items-center justify-center backdrop-blur-xl">
-          <Rocket className="w-9 h-9 text-blue-400" />
+        <div className="absolute inset-0 rounded-full bg-brand-500/20 blur-2xl scale-150" />
+        <div className="relative w-20 h-20 rounded-2xl bg-gradient-to-br from-brand-500/30 to-purple-500/30 border border-brand-500/30 flex items-center justify-center backdrop-blur-xl">
+          <Rocket className="w-9 h-9 text-brand-400" />
         </div>
         {/* Orbiting dots */}
         <motion.div
@@ -321,13 +321,13 @@ function WelcomeScreen({ mode, onContinue }: { mode: string; onContinue: () => v
 
       {/* Eyebrow Badge */}
       <motion.div
-        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-blue-500/10 to-purple-500/10 border border-blue-500/25 mb-4"
+        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-brand-500/10 to-purple-500/10 border border-brand-500/25 mb-4"
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.3, duration: 0.5 }}
       >
         <Star className="w-3.5 h-3.5 text-amber-400" />
-        <span className="text-xs font-semibold bg-gradient-to-r from-blue-300 to-purple-300 bg-clip-text text-transparent">
+        <span className="text-xs font-semibold bg-gradient-to-r from-brand-300 to-purple-300 bg-clip-text text-transparent">
           {mode === 'alumni' ? 'Welcome Back, Alumnus' : 'Welcome to IBA RU'}
         </span>
         <Star className="w-3.5 h-3.5 text-amber-400" />
@@ -342,12 +342,12 @@ function WelcomeScreen({ mode, onContinue }: { mode: string; onContinue: () => v
       >
         {mode === 'alumni' ? (
           <>
-            Your legacy at <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#38BDF8] to-[#818CF8]">IBA</span> continues.
+            Your legacy at <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#3B82F6] to-[#818CF8]">IBA</span> continues.
           </>
         ) : (
           <>
             Your journey with{' '}
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#38BDF8] to-[#818CF8]">
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#3B82F6] to-[#818CF8]">
               IBA
             </span>{' '}
             starts here.
@@ -386,7 +386,7 @@ function WelcomeScreen({ mode, onContinue }: { mode: string; onContinue: () => v
       <motion.button
         type="button"
         onClick={onContinue}
-        className="group relative px-8 py-3.5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-sm shadow-xl shadow-blue-600/25 transition-all flex items-center gap-2.5 cursor-pointer"
+        className="group relative px-8 py-3.5 rounded-2xl bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 hover:to-indigo-500 text-white font-bold text-sm shadow-xl shadow-brand-600/25 transition-all flex items-center gap-2.5 cursor-pointer"
         initial={{ opacity: 0, scale: 0.9 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ delay: 1.1, duration: 0.4, ease: [0.34, 1.56, 0.64, 1] }}
@@ -401,7 +401,7 @@ function WelcomeScreen({ mode, onContinue }: { mode: string; onContinue: () => v
           <ArrowRight className="w-4 h-4" />
         </motion.div>
         {/* Button glow */}
-        <div className="absolute inset-0 rounded-2xl bg-gradient-to-r from-blue-400/20 to-indigo-400/20 blur-xl opacity-0 group-hover:opacity-100 transition-opacity -z-10" />
+        <div className="absolute inset-0 rounded-2xl bg-gradient-to-r from-brand-400/20 to-indigo-400/20 blur-xl opacity-0 group-hover:opacity-100 transition-opacity -z-10" />
       </motion.button>
     </motion.div>
   );
@@ -527,7 +527,7 @@ function FormInput({
       <span className="flex items-center gap-1.5 mb-1.5">
         {Icon && <Icon className="w-3.5 h-3.5 text-slate-500" />}
         {label}
-        {required && <span className="text-blue-400 text-[10px]">*</span>}
+        {required && <span className="text-brand-400 text-[10px]">*</span>}
       </span>
       <input
         type={type}
@@ -541,7 +541,7 @@ function FormInput({
         placeholder={placeholder}
         className={`w-full bg-slate-900/80 border rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none transition-all ${warning
           ? 'border-amber-500/80 focus:border-amber-500 focus:ring-1 focus:ring-amber-500/30'
-          : 'border-slate-800 focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/20'
+          : 'border-slate-800 focus:border-brand-500/50 focus:ring-1 focus:ring-brand-500/20'
           } ${mono ? 'font-mono' : ''} ${readOnly ? 'text-slate-400 cursor-not-allowed' : ''}`}
       />
       {warning ? (
@@ -957,7 +957,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         <motion.button
           type="submit"
           disabled={loading}
-          className="flex-1 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-sm shadow-lg shadow-blue-600/20 transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+          className="flex-1 py-3 rounded-xl bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 hover:to-indigo-500 text-white font-bold text-sm shadow-lg shadow-brand-600/20 transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
           whileHover={{ scale: 1.01 }}
           whileTap={{ scale: 0.98 }}
         >
@@ -981,7 +981,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         <motion.button
           type="button"
           onClick={onNext || goNext}
-          className="flex-1 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-sm shadow-lg shadow-blue-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
+          className="flex-1 py-3 rounded-xl bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 hover:to-indigo-500 text-white font-bold text-sm shadow-lg shadow-brand-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
           whileHover={{ scale: 1.01, x: 2 }}
           whileTap={{ scale: 0.98 }}
         >
@@ -1007,9 +1007,9 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       )}
 
       {/* Main Glass Container */}
-      <div className="glass-panel rounded-3xl border border-blue-500/15 shadow-2xl overflow-hidden relative">
+      <div className="glass-panel rounded-3xl border border-brand-500/15 shadow-2xl overflow-hidden relative">
         {/* Ambient glow */}
-        <div className="absolute -top-24 -right-24 w-48 h-48 bg-blue-500/8 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -top-24 -right-24 w-48 h-48 bg-brand-500/8 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-24 -left-24 w-48 h-48 bg-purple-500/8 rounded-full blur-3xl pointer-events-none" />
 
         <div className="relative p-6 sm:p-8">
@@ -1027,7 +1027,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                 title="Verify Your Identity"
                 subtitle="Enter the student ID already on the institutional roster"
                 icon={Hash}
-                iconColor="#38BDF8"
+                iconColor="#3B82F6"
               >
                 <form onSubmit={handleLookup} className="space-y-4">
                   <FormInput
@@ -1053,7 +1053,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                   <motion.button
                     type="submit"
                     disabled={loading}
-                    className="w-full py-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-sm shadow-lg shadow-blue-600/20 transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                    className="w-full py-3 rounded-xl bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 hover:to-indigo-500 text-white font-bold text-sm shadow-lg shadow-brand-600/20 transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                     whileHover={{ scale: 1.01 }}
                     whileTap={{ scale: 0.98 }}
                   >
@@ -1129,15 +1129,15 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                       <span className="flex items-center gap-1.5 mb-1.5">
                         <Phone className="w-3.5 h-3.5 text-slate-500" />
                         Phone Number
-                        <span className="text-blue-400 text-[10px]">*</span>
+                        <span className="text-brand-400 text-[10px]">*</span>
                       </span>
                       <div
                         className={`flex items-center bg-slate-900/80 border rounded-xl overflow-hidden transition-all ${phoneWarning
                           ? 'border-amber-500/80 focus-within:border-amber-500 focus-within:ring-1 focus-within:ring-amber-500/30'
-                          : 'border-slate-800 focus-within:border-blue-500/50 focus-within:ring-1 focus-within:ring-blue-500/20'
+                          : 'border-slate-800 focus-within:border-brand-500/50 focus-within:ring-1 focus-within:ring-brand-500/20'
                           }`}
                       >
-                        <span className="px-3 py-2.5 text-sm font-mono text-blue-400 bg-slate-800/60 border-r border-slate-700 select-none whitespace-nowrap">+88</span>
+                        <span className="px-3 py-2.5 text-sm font-mono text-brand-400 bg-slate-800/60 border-r border-slate-700 select-none whitespace-nowrap">+88</span>
                         <input
                           type="tel"
                           inputMode="numeric"
@@ -1197,7 +1197,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                             options={batchOptions}
                             value={batchId}
                             onChange={setBatchId}
-                            className="w-full bg-slate-900/80 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/20 transition-all"
+                            className="w-full bg-slate-900/80 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-brand-500/50 focus:ring-1 focus:ring-brand-500/20 transition-all"
                           />
                         )}
                       </label>
@@ -1323,7 +1323,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                       value={bio}
                       onChange={(e) => setBio(e.target.value)}
                       placeholder="Share your campus journey, career highlights, or a message for future IBA students..."
-                      className="w-full bg-slate-900/80 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/20 transition-all resize-none"
+                      className="w-full bg-slate-900/80 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-brand-500/50 focus:ring-1 focus:ring-brand-500/20 transition-all resize-none"
                     />
                   </label>
 
@@ -1370,24 +1370,24 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
           <ModalPortal>
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
             <motion.div
-              className="relative w-full max-w-md rounded-2xl bg-[#0b1224] border border-blue-500/30 p-6 sm:p-8 text-center shadow-2xl overflow-hidden"
+              className="relative w-full max-w-md rounded-2xl bg-[#141416] border border-brand-500/30 p-6 sm:p-8 text-center shadow-2xl overflow-hidden"
               initial={{ opacity: 0, scale: 0.9, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
               transition={{ duration: 0.3, ease: 'easeOut' }}
             >
               {/* Glowing background orb */}
-              <div className="absolute -top-16 -right-16 w-36 h-36 bg-blue-500/20 rounded-full blur-2xl pointer-events-none" />
+              <div className="absolute -top-16 -right-16 w-36 h-36 bg-brand-500/20 rounded-full blur-2xl pointer-events-none" />
               <div className="absolute -bottom-16 -left-16 w-36 h-36 bg-purple-500/20 rounded-full blur-2xl pointer-events-none" />
 
               {/* Icon badge */}
               <motion.div
-                className="mx-auto mb-5 w-16 h-16 rounded-2xl bg-gradient-to-tr from-blue-600/30 to-purple-600/30 border border-blue-500/40 flex items-center justify-center text-blue-400 shadow-lg shadow-blue-500/10"
+                className="mx-auto mb-5 w-16 h-16 rounded-2xl bg-gradient-to-tr from-brand-600/30 to-purple-600/30 border border-brand-500/40 flex items-center justify-center text-brand-400 shadow-lg shadow-brand-500/10"
                 initial={{ scale: 0 }}
                 animate={{ scale: 1 }}
                 transition={{ type: 'spring', stiffness: 260, damping: 20, delay: 0.1 }}
               >
-                <Sparkles className="w-8 h-8 text-blue-400" />
+                <Sparkles className="w-8 h-8 text-brand-400" />
               </motion.div>
 
               {/* Headline */}
@@ -1395,22 +1395,22 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                 {welcomeModal.name ? (
                   <>
                     Welcome,{' '}
-                    <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-indigo-300">
+                    <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-400 to-indigo-300">
                       {welcomeModal.name}
                     </span>
                     !
                   </>
                 ) : (
-                  <>Welcome to <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-indigo-300">IBA RU Network</span>!</>
+                  <>Welcome to <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-400 to-indigo-300">IBA RU Network</span>!</>
                 )}
               </h3>
 
               {/* Body */}
               <p className="text-xs sm:text-sm text-slate-300 mb-6 leading-relaxed">
                 {welcomeModal.name ? (
-                  <>Your student ID has been found in the institutional database. Click <span className="text-blue-400 font-bold">Continue</span> to finish your onboarding.</>
+                  <>Your student ID has been found in the institutional database. Click <span className="text-brand-400 font-bold">Continue</span> to finish your onboarding.</>
                 ) : (
-                  <>Your student ID has been found in the institutional database. Click <span className="text-blue-400 font-bold">Continue</span> to finish your onboarding.</>
+                  <>Your student ID has been found in the institutional database. Click <span className="text-brand-400 font-bold">Continue</span> to finish your onboarding.</>
                 )}
               </p>
 
@@ -1418,7 +1418,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
               <motion.button
                 type="button"
                 onClick={handleWelcomeModalContinue}
-                className="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-sm shadow-xl shadow-blue-600/30 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 hover:to-indigo-500 text-white font-bold text-sm shadow-xl shadow-brand-600/30 transition-all flex items-center justify-center gap-2 cursor-pointer"
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
               >

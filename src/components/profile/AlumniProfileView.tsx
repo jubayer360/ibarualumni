@@ -62,14 +62,14 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
   if (!record) {
     return (
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-12 text-center animate-in fade-in duration-200">
-        <div className="bg-[#070D1F]/90 border border-slate-800 rounded-2xl p-8 max-w-md mx-auto">
+        <div className="bg-[#0F0F11]/90 border border-slate-800 rounded-2xl p-8 max-w-md mx-auto">
           <h2 className="text-lg font-bold text-white mb-2">Profile Not Found</h2>
           <p className="text-xs text-slate-400 mb-6">
             This profile link does not exist or the profile has been made private.
           </p>
           <button
             onClick={onBack}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0066FF] hover:bg-blue-600 text-white text-xs font-semibold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#157F4A] hover:bg-brand-600 text-white text-xs font-semibold transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" /> Back to Search Results
           </button>
@@ -134,7 +134,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
             onClick={() => prevProfile && onSelectProfile && onSelectProfile(prevProfile.slug)}
             disabled={!prevProfile || !onSelectProfile}
             title={prevProfile ? `Previous: ${prevProfile.display_name}` : 'First profile'}
-            className="w-7 h-7 rounded-lg bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-white hover:border-blue-500/50 hover:bg-slate-800/90 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center transition-all cursor-pointer"
+            className="w-7 h-7 rounded-lg bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-white hover:border-brand-500/50 hover:bg-slate-800/90 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center transition-all cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -142,7 +142,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
             onClick={() => nextProfile && onSelectProfile && onSelectProfile(nextProfile.slug)}
             disabled={!nextProfile || !onSelectProfile}
             title={nextProfile ? `Next: ${nextProfile.display_name}` : 'Last profile'}
-            className="w-7 h-7 rounded-lg bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-white hover:border-blue-500/50 hover:bg-slate-800/90 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center transition-all cursor-pointer"
+            className="w-7 h-7 rounded-lg bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-white hover:border-brand-500/50 hover:bg-slate-800/90 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center transition-all cursor-pointer"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -185,7 +185,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
       />
 
       {fullDirectory && suggestOpen && (
-        <form onSubmit={submitSuggestion} className="mt-3 rounded-2xl border border-blue-500/30 bg-[#070D1F] p-5 space-y-3">
+        <form onSubmit={submitSuggestion} className="mt-3 rounded-2xl border border-brand-500/30 bg-[#0F0F11] p-5 space-y-3">
           <h2 className="text-sm font-bold text-white">Suggest a role update</h2>
           <p className="text-[11px] text-slate-400">
             This does not change {profile.display_name}&apos;s profile until an admin approves it. Approved roles appear in their history and on that company profile.
@@ -211,7 +211,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
               <datalist id="suggest-companies">
                 {sortByLabel(organizations, (org) => org.name).map((org) => <option key={org.id} value={org.name} />)}
               </datalist>
-              <button type="submit" className="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold cursor-pointer">
+              <button type="submit" className="px-4 py-2 rounded-lg bg-brand-600 text-white text-xs font-semibold cursor-pointer">
                 Send for approval
               </button>
             </>

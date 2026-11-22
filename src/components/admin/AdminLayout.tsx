@@ -12,6 +12,7 @@ import { AdminActivitiesView } from './AdminActivitiesView';
 import { AdminSupabaseView } from './AdminSupabaseView';
 import { SubmissionsQueue } from './SubmissionsQueue';
 import { SeedStagingManager } from './SeedStagingManager';
+import { MarketBackdrop } from '../shared/MarketBackdrop';
 
 /** Below this width the sidebar becomes an overlay and closes after a nav click. */
 const SIDEBAR_COMPACT_MAX_PX = 1023;
@@ -133,10 +134,9 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPublic }) => {
   const { title, subtitle } = getTabTitles(activeTab);
 
   return (
-    <div className="fixed inset-0 bg-[#040711] text-slate-100 flex selection:bg-blue-600 selection:text-white overflow-hidden">
+    <div className="fixed inset-0 bg-[#0A0A0B] text-slate-100 flex selection:bg-brand-600 selection:text-white overflow-hidden">
       {/* Planetary Orbitals Background matching reference image */}
-      <div className="celestial-orbit-left" />
-      <div className="celestial-orbit-right" />
+      <MarketBackdrop />
 
       {isCompact && sidebarOpen && (
         <button
@@ -161,7 +161,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPublic }) => {
       {/* Main Admin Workspace */}
       <div className="flex-1 flex flex-col h-full relative z-10 overflow-y-auto min-w-0">
         {/* Sticky Admin Header */}
-        <header className="sticky top-0 z-30 bg-[#040711]/95 backdrop-blur-md border-b border-slate-800/80">
+        <header className="sticky top-0 z-30 bg-[#0A0A0B]/95 backdrop-blur-md border-b border-slate-800/80">
           <div className="max-w-[1520px] w-full mx-auto px-5 sm:px-8 py-4 sm:py-5">
             <AdminHeader
               title={title}

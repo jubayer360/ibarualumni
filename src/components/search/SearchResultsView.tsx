@@ -79,7 +79,7 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
           <p className="text-sm text-slate-400 mt-1 font-normal">
             {query ? (
               <>
-                {results.length} people found for <span className="text-[#38BDF8] font-medium">"{query}"</span>
+                {results.length} people found for <span className="text-[#3B82F6] font-medium">"{query}"</span>
               </>
             ) : (
               <>{results.length} alumni in the directory</>
@@ -94,7 +94,7 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as any)}
-              className="appearance-none bg-[#090F1E] border border-slate-700/80 hover:border-slate-600 rounded-lg pl-3 pr-8 py-2 text-xs font-medium text-white focus:outline-none focus:border-blue-500 cursor-pointer transition-colors shadow-sm"
+              className="appearance-none bg-[#141416] border border-slate-700/80 hover:border-slate-600 rounded-lg pl-3 pr-8 py-2 text-xs font-medium text-white focus:outline-none focus:border-brand-500 cursor-pointer transition-colors shadow-sm"
             >
               <option value="batch_asc">Batch (Earliest)</option>
               <option value="batch_desc">Batch (Latest)</option>
@@ -119,7 +119,7 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
           onChange={(event) => updateSearch(event.target.value)}
           placeholder="Search by name, company, role, or place"
           aria-label="Search the directory"
-          className="w-full rounded-xl border border-slate-700/80 bg-[#090F1E] py-2.5 pl-10 pr-10 text-sm text-white placeholder-slate-500 shadow-sm transition-colors focus:border-blue-500 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+          className="w-full rounded-xl border border-slate-700/80 bg-[#141416] py-2.5 pl-10 pr-10 text-sm text-white placeholder-slate-500 shadow-sm transition-colors focus:border-brand-500 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
         />
         {searchText && (
           <button
@@ -164,7 +164,7 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
             {query && (
               <button
                 onClick={() => updateSearch('')}
-                className="mt-4 px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold cursor-pointer"
+                className="mt-4 px-4 py-2 rounded-lg bg-brand-600 text-white text-xs font-semibold cursor-pointer"
               >
                 Clear search
               </button>

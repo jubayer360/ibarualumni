@@ -46,7 +46,7 @@ const GateContent: React.FC<MembersOnlyProps> = ({ onNavigate, message }) => {
       <div className="mt-4 flex flex-col gap-2">
         <a
           {...linkProps('alumni_link', onNavigate)}
-          className="block text-center rounded-xl bg-[#0066FF] hover:bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors"
+          className="block text-center rounded-xl bg-[#157F4A] hover:bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors"
         >
           Join the Network
         </a>
@@ -66,8 +66,8 @@ export const MembersOnlyPage: React.FC<MembersOnlyProps> = (props) => {
   if (useCheckingMemberAccess()) return <div className="min-h-[40vh] flex-1" role="status" aria-label="Loading" />;
   return (
     <div className="flex-1 flex items-center justify-center px-4 py-16">
-      <div className="w-full max-w-sm rounded-2xl border border-blue-500/30 bg-[#070D1F]/95 p-6 text-center shadow-2xl shadow-black/60">
-        <div className="w-10 h-10 mx-auto mb-3 rounded-xl bg-blue-500/10 border border-blue-500/25 flex items-center justify-center text-blue-400">
+      <div className="w-full max-w-sm rounded-2xl border border-brand-500/30 bg-[#0F0F11]/95 p-6 text-center shadow-2xl shadow-black/60">
+        <div className="w-10 h-10 mx-auto mb-3 rounded-xl bg-brand-500/10 border border-brand-500/25 flex items-center justify-center text-brand-400">
           <Lock className="w-5 h-5" />
         </div>
         <GateContent {...props} />
@@ -80,8 +80,8 @@ export const MembersOnlyPage: React.FC<MembersOnlyProps> = (props) => {
 export const MembersOnlyCard: React.FC<MembersOnlyProps & { className?: string }> = ({ className = '', ...props }) => {
   if (useCheckingMemberAccess()) return <div className={`min-h-[10rem] ${className}`} role="status" aria-label="Loading" />;
   return (
-    <div className={`rounded-2xl border border-blue-500/30 bg-[#070D1F]/95 p-5 sm:p-6 text-center shadow-xl shadow-black/40 ${className}`}>
-      <div className="w-10 h-10 mx-auto mb-3 rounded-xl bg-blue-500/10 border border-blue-500/25 flex items-center justify-center text-blue-400">
+    <div className={`rounded-2xl border border-brand-500/30 bg-[#0F0F11]/95 p-5 sm:p-6 text-center shadow-xl shadow-black/40 ${className}`}>
+      <div className="w-10 h-10 mx-auto mb-3 rounded-xl bg-brand-500/10 border border-brand-500/25 flex items-center justify-center text-brand-400">
         <Lock className="w-5 h-5" />
       </div>
       <div className="mx-auto max-w-sm">

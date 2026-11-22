@@ -148,7 +148,7 @@ export const GuidebookView: React.FC<GuidebookViewProps> = ({
           <button
             type="button"
             onClick={() => onSelectInternship(null)}
-            className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0066FF] hover:bg-[#0055DD] text-white text-xs font-semibold transition-colors cursor-pointer"
+            className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#157F4A] hover:bg-[#11663C] text-white text-xs font-semibold transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             All internships
@@ -161,7 +161,7 @@ export const GuidebookView: React.FC<GuidebookViewProps> = ({
   return (
     <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 animate-in fade-in duration-200">
       <header className="mb-6">
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-400 mb-2">
+        <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand-400 mb-2">
           Guidebook · {TABS.find((t) => t.id === activeTab)?.kicker}
         </p>
         <h1 className="text-3xl sm:text-4xl md:text-5xl font-black text-white tracking-tight">
@@ -183,7 +183,7 @@ export const GuidebookView: React.FC<GuidebookViewProps> = ({
               onClick={() => onChangeTab(tab.id)}
               className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                 activeTab === tab.id
-                  ? 'bg-[#0066FF] text-white shadow-md shadow-blue-600/25'
+                  ? 'bg-[#157F4A] text-white shadow-md shadow-brand-600/25'
                   : 'bg-slate-900/80 text-slate-300 hover:text-white border border-slate-800 hover:border-slate-700'
               }`}
             >
@@ -223,7 +223,7 @@ export const GuidebookView: React.FC<GuidebookViewProps> = ({
           >
             <div className="grid grid-cols-2 lg:flex lg:flex-wrap xl:flex-nowrap gap-2.5 items-stretch">
               {/* Search Box */}
-              <div className="col-span-2 lg:w-60 xl:w-64 shrink-0 bg-[#0A1224] border border-slate-800 focus-within:border-blue-500 rounded-xl px-3.5 py-2 flex items-center gap-2.5">
+              <div className="col-span-2 lg:w-60 xl:w-64 shrink-0 bg-[#141416] border border-slate-800 focus-within:border-brand-500 rounded-xl px-3.5 py-2 flex items-center gap-2.5">
                 <Search className="w-4 h-4 text-slate-500 shrink-0" />
                 <input
                   type="search"
@@ -238,7 +238,7 @@ export const GuidebookView: React.FC<GuidebookViewProps> = ({
               </div>
 
               {/* INDUSTRY */}
-              <div className="lg:flex-1 min-w-[115px] bg-[#0A1224] border border-slate-800 rounded-xl px-3 py-1.5 flex flex-col justify-center">
+              <div className="lg:flex-1 min-w-[115px] bg-[#141416] border border-slate-800 rounded-xl px-3 py-1.5 flex flex-col justify-center">
                 <label
                   htmlFor="filter-industry"
                   className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap"
@@ -253,11 +253,11 @@ export const GuidebookView: React.FC<GuidebookViewProps> = ({
                   }
                   className="bg-transparent text-xs font-medium text-white focus:outline-none mt-0.5 cursor-pointer w-full"
                 >
-                  <option value="All" className="bg-[#0A1224] text-white">
+                  <option value="All" className="bg-[#141416] text-white">
                     All
                   </option>
                   {allIndustries.map((ind) => (
-                    <option key={ind} value={ind} className="bg-[#0A1224] text-white">
+                    <option key={ind} value={ind} className="bg-[#141416] text-white">
                       {ind}
                     </option>
                   ))}
@@ -265,7 +265,7 @@ export const GuidebookView: React.FC<GuidebookViewProps> = ({
               </div>
 
               {/* MAJOR */}
-              <div className="lg:flex-1 min-w-[95px] bg-[#0A1224] border border-slate-800 rounded-xl px-3 py-1.5 flex flex-col justify-center">
+              <div className="lg:flex-1 min-w-[95px] bg-[#141416] border border-slate-800 rounded-xl px-3 py-1.5 flex flex-col justify-center">
                 <label
                   htmlFor="filter-major"
                   className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap"
@@ -280,11 +280,11 @@ export const GuidebookView: React.FC<GuidebookViewProps> = ({
                   }
                   className="bg-transparent text-xs font-medium text-white focus:outline-none mt-0.5 cursor-pointer w-full"
                 >
-                  <option value="All" className="bg-[#0A1224] text-white">
+                  <option value="All" className="bg-[#141416] text-white">
                     All
                   </option>
                   {allMajors.map((m) => (
-                    <option key={m} value={m} className="bg-[#0A1224] text-white">
+                    <option key={m} value={m} className="bg-[#141416] text-white">
                       {m}
                     </option>
                   ))}
@@ -292,7 +292,7 @@ export const GuidebookView: React.FC<GuidebookViewProps> = ({
               </div>
 
               {/* SETTING */}
-              <div className="lg:flex-1 min-w-[95px] bg-[#0A1224] border border-slate-800 rounded-xl px-3 py-1.5 flex flex-col justify-center">
+              <div className="lg:flex-1 min-w-[95px] bg-[#141416] border border-slate-800 rounded-xl px-3 py-1.5 flex flex-col justify-center">
                 <label
                   htmlFor="filter-setting"
                   className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap"
@@ -307,29 +307,29 @@ export const GuidebookView: React.FC<GuidebookViewProps> = ({
                   }
                   className="bg-transparent text-xs font-medium text-white focus:outline-none mt-0.5 cursor-pointer w-full"
                 >
-                  <option value="All" className="bg-[#0A1224] text-white">
+                  <option value="All" className="bg-[#141416] text-white">
                     All
                   </option>
-                  <option value="HQ" className="bg-[#0A1224] text-white">
+                  <option value="HQ" className="bg-[#141416] text-white">
                     HQ
                   </option>
-                  <option value="Field" className="bg-[#0A1224] text-white">
+                  <option value="Field" className="bg-[#141416] text-white">
                     Field
                   </option>
-                  <option value="Plant" className="bg-[#0A1224] text-white">
+                  <option value="Plant" className="bg-[#141416] text-white">
                     Plant
                   </option>
-                  <option value="Mixed" className="bg-[#0A1224] text-white">
+                  <option value="Mixed" className="bg-[#141416] text-white">
                     Mixed
                   </option>
-                  <option value="Virtual" className="bg-[#0A1224] text-white">
+                  <option value="Virtual" className="bg-[#141416] text-white">
                     Virtual
                   </option>
                 </select>
               </div>
 
               {/* ORG TYPE */}
-              <div className="lg:flex-1 min-w-[105px] bg-[#0A1224] border border-slate-800 rounded-xl px-3 py-1.5 flex flex-col justify-center">
+              <div className="lg:flex-1 min-w-[105px] bg-[#141416] border border-slate-800 rounded-xl px-3 py-1.5 flex flex-col justify-center">
                 <label
                   htmlFor="filter-orgtype"
                   className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap"
@@ -344,29 +344,29 @@ export const GuidebookView: React.FC<GuidebookViewProps> = ({
                   }
                   className="bg-transparent text-xs font-medium text-white focus:outline-none mt-0.5 cursor-pointer w-full"
                 >
-                  <option value="All" className="bg-[#0A1224] text-white">
+                  <option value="All" className="bg-[#141416] text-white">
                     All
                   </option>
-                  <option value="MNC" className="bg-[#0A1224] text-white">
+                  <option value="MNC" className="bg-[#141416] text-white">
                     MNC
                   </option>
-                  <option value="Local" className="bg-[#0A1224] text-white">
+                  <option value="Local" className="bg-[#141416] text-white">
                     Local
                   </option>
-                  <option value="Local conglomerate" className="bg-[#0A1224] text-white">
+                  <option value="Local conglomerate" className="bg-[#141416] text-white">
                     Local conglomerate
                   </option>
-                  <option value="NBFI" className="bg-[#0A1224] text-white">
+                  <option value="NBFI" className="bg-[#141416] text-white">
                     NBFI
                   </option>
-                  <option value="NGO" className="bg-[#0A1224] text-white">
+                  <option value="NGO" className="bg-[#141416] text-white">
                     NGO
                   </option>
                 </select>
               </div>
 
               {/* INTAKE SEASON */}
-              <div className="lg:flex-1 min-w-[95px] bg-[#0A1224] border border-slate-800 rounded-xl px-3 py-1.5 flex flex-col justify-center">
+              <div className="lg:flex-1 min-w-[95px] bg-[#141416] border border-slate-800 rounded-xl px-3 py-1.5 flex flex-col justify-center">
                 <label
                   htmlFor="filter-season"
                   className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap"
@@ -384,11 +384,11 @@ export const GuidebookView: React.FC<GuidebookViewProps> = ({
                   }
                   className="bg-transparent text-xs font-medium text-white focus:outline-none mt-0.5 cursor-pointer w-full"
                 >
-                  <option value="All" className="bg-[#0A1224] text-white">
+                  <option value="All" className="bg-[#141416] text-white">
                     All
                   </option>
                   {allSeasons.map((s) => (
-                    <option key={s} value={s} className="bg-[#0A1224] text-white">
+                    <option key={s} value={s} className="bg-[#141416] text-white">
                       {s}
                     </option>
                   ))}
@@ -396,7 +396,7 @@ export const GuidebookView: React.FC<GuidebookViewProps> = ({
               </div>
 
               {/* SORT BY */}
-              <div className="lg:w-40 shrink-0 bg-[#0A1224] border border-slate-800 rounded-xl px-3 py-1.5 flex flex-col justify-center">
+              <div className="lg:w-40 shrink-0 bg-[#141416] border border-slate-800 rounded-xl px-3 py-1.5 flex flex-col justify-center">
                 <label
                   htmlFor="filter-sort"
                   className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap"
@@ -414,23 +414,23 @@ export const GuidebookView: React.FC<GuidebookViewProps> = ({
                   }
                   className="bg-transparent text-xs font-medium text-white focus:outline-none mt-0.5 cursor-pointer w-full"
                 >
-                  <option value="flagship" className="bg-[#0A1224] text-white">
+                  <option value="flagship" className="bg-[#141416] text-white">
                     Flagship first
                   </option>
-                  <option value="az" className="bg-[#0A1224] text-white">
+                  <option value="az" className="bg-[#141416] text-white">
                     A-Z
                   </option>
-                  <option value="duration_asc" className="bg-[#0A1224] text-white">
+                  <option value="duration_asc" className="bg-[#141416] text-white">
                     Shortest duration
                   </option>
-                  <option value="stipend_desc" className="bg-[#0A1224] text-white">
+                  <option value="stipend_desc" className="bg-[#141416] text-white">
                     Highest stipend
                   </option>
-                  <option value="deadline_asc" className="bg-[#0A1224] text-white">
+                  <option value="deadline_asc" className="bg-[#141416] text-white">
                     Deadline soonest
                   </option>
                   {fullDirectory && (
-                    <option value="alumni_desc" className="bg-[#0A1224] text-white">
+                    <option value="alumni_desc" className="bg-[#141416] text-white">
                       Most IBA alumni at company
                     </option>
                   )}
@@ -438,7 +438,7 @@ export const GuidebookView: React.FC<GuidebookViewProps> = ({
               </div>
 
               {/* Grid / List View Toggle matching 01-companies-page.png */}
-              <div className="shrink-0 bg-[#0A1224] border border-slate-800 rounded-xl p-1 flex items-center justify-center gap-1">
+              <div className="shrink-0 bg-[#141416] border border-slate-800 rounded-xl p-1 flex items-center justify-center gap-1">
                 <button
                   type="button"
                   onClick={() => setViewMode('grid')}
@@ -446,7 +446,7 @@ export const GuidebookView: React.FC<GuidebookViewProps> = ({
                   aria-pressed={viewMode === 'grid'}
                   className={`p-2 rounded-lg transition-colors cursor-pointer ${
                     viewMode === 'grid'
-                      ? 'bg-[#0066FF] text-white'
+                      ? 'bg-[#157F4A] text-white'
                       : 'text-slate-500 hover:text-white'
                   }`}
                 >
@@ -459,7 +459,7 @@ export const GuidebookView: React.FC<GuidebookViewProps> = ({
                   aria-pressed={viewMode === 'list'}
                   className={`p-2 rounded-lg transition-colors cursor-pointer ${
                     viewMode === 'list'
-                      ? 'bg-[#0066FF] text-white'
+                      ? 'bg-[#157F4A] text-white'
                       : 'text-slate-500 hover:text-white'
                   }`}
                 >
@@ -488,7 +488,7 @@ export const GuidebookView: React.FC<GuidebookViewProps> = ({
                 className={`text-xs font-medium px-3 py-1 rounded-full border transition-all cursor-pointer whitespace-nowrap ${
                   filters.flagshipOnly
                     ? 'bg-[#241b12] text-[#f59e0b] border-[#d97706]'
-                    : 'bg-[#090e24] text-slate-300 border-slate-800 hover:border-[#344985]'
+                    : 'bg-[#141416] text-slate-300 border-slate-800 hover:border-[#3F3F46]'
                 }`}
               >
                 Flagship only
@@ -506,7 +506,7 @@ export const GuidebookView: React.FC<GuidebookViewProps> = ({
                 className={`text-xs font-medium px-3 py-1 rounded-full border transition-all cursor-pointer whitespace-nowrap ${
                   filters.verifiedOnly
                     ? 'bg-[#0b2420] text-[#34d399] border-[#10b981]'
-                    : 'bg-[#090e24] text-slate-300 border-slate-800 hover:border-[#344985]'
+                    : 'bg-[#141416] text-slate-300 border-slate-800 hover:border-[#3F3F46]'
                 }`}
               >
                 Verified only
@@ -523,8 +523,8 @@ export const GuidebookView: React.FC<GuidebookViewProps> = ({
                 }
                 className={`text-xs font-medium px-3 py-1 rounded-full border transition-all cursor-pointer whitespace-nowrap ${
                   filters.paidOnly
-                    ? 'bg-[#12224d] text-blue-300 border-[#3b82f6]'
-                    : 'bg-[#090e24] text-slate-300 border-slate-800 hover:border-[#344985]'
+                    ? 'bg-[#1F1F23] text-brand-300 border-[#3b82f6]'
+                    : 'bg-[#141416] text-slate-300 border-slate-800 hover:border-[#3F3F46]'
                 }`}
               >
                 Paid only
@@ -555,7 +555,7 @@ export const GuidebookView: React.FC<GuidebookViewProps> = ({
               <button
                 type="button"
                 onClick={resetFilters}
-                className="mt-4 px-4 py-2 rounded-xl bg-[#0066FF] hover:bg-[#0055DD] text-white text-xs font-semibold transition-colors cursor-pointer"
+                className="mt-4 px-4 py-2 rounded-xl bg-[#157F4A] hover:bg-[#11663C] text-white text-xs font-semibold transition-colors cursor-pointer"
               >
                 Reset all filters
               </button>
@@ -595,7 +595,7 @@ export const GuidebookView: React.FC<GuidebookViewProps> = ({
               {content.researchQueue.map((companyName) => (
                 <span
                   key={companyName}
-                  className="inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-full bg-[#0d142e] text-slate-400 border border-[#1e2c54]"
+                  className="inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-full bg-[#18181B] text-slate-400 border border-[#27272A]"
                 >
                   <span>{companyName}</span>
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
@@ -613,7 +613,7 @@ export const GuidebookView: React.FC<GuidebookViewProps> = ({
         <div className="space-y-6">
           <section className="glass-panel rounded-2xl p-6">
             <div className="flex items-center gap-2.5 mb-2">
-              <Award className="w-5 h-5 text-blue-400" />
+              <Award className="w-5 h-5 text-brand-400" />
               <h2 className="text-lg font-bold text-white">
                 Campus Ambassador & Leadership Competitions
               </h2>
@@ -630,7 +630,7 @@ export const GuidebookView: React.FC<GuidebookViewProps> = ({
                 return (
                   <div
                     key={item.id}
-                    className="bg-[#0A1224] border border-slate-800 rounded-2xl p-5 flex flex-col justify-between gap-4"
+                    className="bg-[#141416] border border-slate-800 rounded-2xl p-5 flex flex-col justify-between gap-4"
                   >
                     <div className="flex items-start gap-3.5">
                       <ProgrammeLogo entry={item} size="md" />
@@ -645,7 +645,7 @@ export const GuidebookView: React.FC<GuidebookViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onNavigateCompany(siteCompany.slug)}
-                          className="text-blue-400 hover:text-blue-300 font-medium inline-flex items-center gap-1 cursor-pointer"
+                          className="text-brand-400 hover:text-brand-300 font-medium inline-flex items-center gap-1 cursor-pointer"
                         >
                           <span>
                             {alumniCount > 0 && fullDirectory ? `${alumniCount} IBA alumni at ${siteCompany.name}` : `${siteCompany.name} company page`}
@@ -670,11 +670,11 @@ export const GuidebookView: React.FC<GuidebookViewProps> = ({
         <div className="space-y-6">
           <section className="glass-panel rounded-2xl p-6">
             <div className="flex items-center gap-2.5 mb-2">
-              <BookOpen className="w-5 h-5 text-blue-400" />
+              <BookOpen className="w-5 h-5 text-brand-400" />
               <h2 className="text-lg font-bold text-white">
                 Grow Your Career · CV · Skills
               </h2>
-              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#131f42] text-blue-300 border border-[#253b78]">
+              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#1F1F23] text-brand-300 border border-[#3F3F46]">
                 Coming soon
               </span>
             </div>
@@ -699,7 +699,7 @@ export const GuidebookView: React.FC<GuidebookViewProps> = ({
               ].map((card) => (
                 <div
                   key={card.title}
-                  className="bg-[#0A1224] border border-slate-800 rounded-xl p-4 flex flex-col justify-between"
+                  className="bg-[#141416] border border-slate-800 rounded-xl p-4 flex flex-col justify-between"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-2">
@@ -719,14 +719,14 @@ export const GuidebookView: React.FC<GuidebookViewProps> = ({
 
             {/* General Playbook from JSON */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-slate-800">
-              <div className="bg-[#0A1224] border border-slate-800 rounded-xl p-4">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-blue-300 mb-3">
+              <div className="bg-[#141416] border border-slate-800 rounded-xl p-4">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-brand-300 mb-3">
                   Typical Selection Stages
                 </h3>
                 <ol className="space-y-2 text-xs sm:text-sm text-slate-300">
                   {content.playbook.typical_stages.map((s, idx) => (
                     <li key={idx} className="flex items-center gap-2.5">
-                      <span className="w-5 h-5 rounded-full bg-[#131f45] border border-[#2c4282] text-blue-300 text-xs font-bold flex items-center justify-center shrink-0 tabular-nums">
+                      <span className="w-5 h-5 rounded-full bg-[#1F1F23] border border-[#3F3F46] text-brand-300 text-xs font-bold flex items-center justify-center shrink-0 tabular-nums">
                         {idx + 1}
                       </span>
                       <span>{s}</span>
@@ -735,14 +735,14 @@ export const GuidebookView: React.FC<GuidebookViewProps> = ({
                 </ol>
               </div>
 
-              <div className="bg-[#0A1224] border border-slate-800 rounded-xl p-4">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-blue-300 mb-3">
+              <div className="bg-[#141416] border border-slate-800 rounded-xl p-4">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-brand-300 mb-3">
                   How to Stand Out
                 </h3>
                 <ul className="space-y-2 text-xs sm:text-sm text-slate-300">
                   {content.playbook.how_to_stand_out.map((tip, idx) => (
                     <li key={idx} className="flex items-start gap-2">
-                      <span className="text-blue-400 font-bold">·</span>
+                      <span className="text-brand-400 font-bold">·</span>
                       <span>{tip}</span>
                     </li>
                   ))}

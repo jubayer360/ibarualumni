@@ -42,7 +42,7 @@ function badgeClass(log: AuditLog): string {
   if (isApproval(log)) return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
   if (log.action === 'DELETE') return 'bg-rose-500/15 text-rose-300 border-rose-500/30';
   if (log.action === 'UPDATE') return 'bg-amber-500/15 text-amber-300 border-amber-500/30';
-  return 'bg-blue-500/15 text-blue-300 border-blue-500/30';
+  return 'bg-brand-500/15 text-brand-300 border-brand-500/30';
 }
 
 export const AdminActivitiesView: React.FC = () => {
@@ -86,7 +86,7 @@ export const AdminActivitiesView: React.FC = () => {
   ];
 
   return (
-    <div className="bg-[#070D1F]/90 border border-blue-500/20 rounded-2xl p-6 backdrop-blur-md shadow-lg animate-in fade-in duration-200">
+    <div className="bg-[#0F0F11]/90 border border-brand-500/20 rounded-2xl p-6 backdrop-blur-md shadow-lg animate-in fade-in duration-200">
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2 className="text-xl font-bold text-white tracking-tight">Activity log</h2>
@@ -113,7 +113,7 @@ export const AdminActivitiesView: React.FC = () => {
               onClick={() => setFilter(item.id)}
               className={`rounded-lg px-3 py-1 text-xs font-semibold cursor-pointer ${
                 filter === item.id
-                  ? 'bg-blue-600 text-white'
+                  ? 'bg-brand-600 text-white'
                   : 'border border-slate-800 bg-slate-900 text-slate-400 hover:text-white'
               }`}
             >
@@ -128,7 +128,7 @@ export const AdminActivitiesView: React.FC = () => {
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
             placeholder="Search actor, action, or details"
-            className="w-full rounded-xl border border-slate-800 bg-[#070D1F] py-1.5 pl-9 pr-3 text-xs text-white placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
+            className="w-full rounded-xl border border-slate-800 bg-[#0F0F11] py-1.5 pl-9 pr-3 text-xs text-white placeholder:text-slate-500 focus:border-brand-500 focus:outline-none"
           />
         </div>
       </div>

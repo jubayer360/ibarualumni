@@ -165,7 +165,7 @@ class AnalyticsService {
 
     const sorted = Array.from(companyCounts.values()).sort((a, b) => b.count - a.count);
     const colorPalette = [
-      '#0066FF', '#7C3AED', '#059669', '#DC2626', '#0284C7', 
+      '#157F4A', '#7C3AED', '#059669', '#DC2626', '#0284C7', 
       '#D97706', '#DB2777', '#16A34A', '#EA580C', '#9333EA'
     ];
 
@@ -209,8 +209,8 @@ class AnalyticsService {
     const maxCount = sorted[0]?.[1] || 1;
 
     const gradients = [
-      { color: '#3B82F6', grad: 'from-blue-600 via-indigo-600 to-blue-800' },
-      { color: '#06B6D4', grad: 'from-cyan-500 to-blue-600' },
+      { color: '#3B82F6', grad: 'from-brand-600 via-indigo-600 to-brand-800' },
+      { color: '#06B6D4', grad: 'from-cyan-500 to-brand-600' },
       { color: '#F59E0B', grad: 'from-amber-500 to-orange-600' },
       { color: '#10B981', grad: 'from-teal-400 to-emerald-600' },
       { color: '#8B5CF6', grad: 'from-purple-500 to-indigo-600' },

@@ -32,14 +32,14 @@ export const BatchProfilePage: React.FC<BatchProfilePageProps> = ({
   if (!analytics) {
     return (
       <div className="max-w-4xl mx-auto px-4 py-16 text-center animate-in fade-in duration-200">
-        <div className="bg-[#070D1F]/90 border border-slate-800 rounded-2xl p-8 max-w-md mx-auto">
+        <div className="bg-[#0F0F11]/90 border border-slate-800 rounded-2xl p-8 max-w-md mx-auto">
           <h2 className="text-xl font-bold text-white mb-2">Batch Not Found</h2>
           <p className="text-xs text-slate-400 mb-6">
             That batch could not be located in the directory.
           </p>
           <button
             onClick={onBack}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" /> Back to Batches
           </button>
@@ -100,11 +100,11 @@ export const BatchProfilePage: React.FC<BatchProfilePageProps> = ({
 
       {/* 5. Section 3 — Everyone listed in the batch */}
       {people.length > 0 && onSelectProfile && (
-        <div className="bg-[#070D1F]/90 border border-blue-500/20 rounded-2xl p-4 sm:p-8 backdrop-blur-md shadow-[0_8px_32px_-10px_rgba(0,0,0,0.6)]">
+        <div className="bg-[#0F0F11]/90 border border-brand-500/20 rounded-2xl p-4 sm:p-8 backdrop-blur-md shadow-[0_8px_32px_-10px_rgba(0,0,0,0.6)]">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
             <div>
               <div className="flex items-center gap-2">
-                <Users className="w-5 h-5 text-blue-400" />
+                <Users className="w-5 h-5 text-brand-400" />
                 <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
                   {analytics.batchName} people
                 </h2>
@@ -122,7 +122,7 @@ export const BatchProfilePage: React.FC<BatchProfilePageProps> = ({
                 value={alumniSearch}
                 onChange={(e) => setAlumniSearch(e.target.value)}
                 placeholder="Filter people in this batch..."
-                className="w-full bg-[#050B18] border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-colors"
+                className="w-full bg-[#0A0A0B] border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-brand-500 transition-colors"
               />
             </div>
           </div>

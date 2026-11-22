@@ -37,28 +37,33 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({ onSelectEntity, onNaviga
 
   return (
     <div className="relative w-full max-w-4xl mx-auto text-center pt-4 sm:pt-6 pb-0 px-4">
-      {/* Eyebrow matching reference design */}
-      <p className="text-[11px] sm:text-xs font-mono uppercase tracking-[0.28em] text-slate-400 font-semibold mb-3">
-        ONE IBA. EVERY BATCH. ONE NETWORK.
-      </p>
+      {/* Eyebrow pill */}
+      <div className="mb-5 flex justify-center">
+        <span className="eyebrow-pill">One IBA · Every batch · One network</span>
+      </div>
 
-      {/* Main Headline */}
-      <h1 className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-white mb-3">
-        Find your <span className="text-[#38BDF8]">IBA</span> people.
+      {/* Main headline: words rise in, the second line carries the shine */}
+      <h1 className="font-display text-[2.6rem] leading-[1.05] sm:text-6xl md:text-7xl font-black tracking-tight text-white mb-4">
+        <span className="rise" style={{ animationDelay: '0ms' }}>Find</span>{' '}
+        <span className="rise" style={{ animationDelay: '80ms' }}>your</span>
+        <br />
+        <span className="rise" style={{ animationDelay: '180ms' }}>
+          <span className="text-shine">IBA people.</span>
+        </span>
       </h1>
 
       {/* Supporting text */}
-      <p className="text-slate-300 text-sm sm:text-base max-w-xl mx-auto mb-8 font-normal leading-relaxed">
+      <p className="text-slate-400 text-[15px] sm:text-lg max-w-xl mx-auto mb-8 font-normal leading-relaxed">
         Discover where IBA graduates work, what they do, and how the network connects.
       </p>
 
       {/* Prominent Search Box (Luminous white pill with circular blue arrow button) */}
       <div className="relative text-left max-w-2xl mx-auto z-30">
         <form onSubmit={handleSearchSubmit} className="relative">
-          <div className="relative flex items-center w-full rounded-full bg-white text-slate-900 shadow-2xl search-box-luminous transition-all duration-300 ring-2 ring-blue-400/30">
+          <div className="relative flex items-center w-full rounded-2xl bg-[#141416]/90 backdrop-blur-md border border-white/10 text-white search-box-luminous transition-all duration-300 focus-within:border-brand-500/60 focus-within:ring-4 focus-within:ring-brand-500/15">
             {/* Search Icon */}
-            <div className="pl-5 pr-2 text-slate-400">
-              <Search className="w-5 h-5 text-slate-500 stroke-[2.2]" />
+            <div className="pl-5 pr-2">
+              <Search className="w-5 h-5 text-slate-400 stroke-[2.2]" />
             </div>
 
             {/* Input field */}
@@ -70,13 +75,13 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({ onSelectEntity, onNaviga
               onBlur={() => setTimeout(() => setIsFocused(false), 250)}
               onKeyDown={handleKeyDown}
               placeholder="Search by name, organization, batch, role, or Student ID"
-              className="w-full py-4 pr-14 text-sm sm:text-base bg-transparent text-slate-900 placeholder:text-slate-400 focus:outline-none font-normal"
+              className="w-full py-4 pr-14 text-sm sm:text-base bg-transparent text-white placeholder:text-slate-500 focus:outline-none font-normal"
             />
 
             {/* Submit arrow button matching reference image */}
             <button
               type="submit"
-              className="absolute right-2 w-10 h-10 rounded-full bg-[#0066FF] hover:bg-[#0052CC] flex items-center justify-center text-white shadow-md shadow-blue-600/30 transition-transform active:scale-95 cursor-pointer"
+              className="absolute right-2 w-10 h-10 rounded-full bg-[#157F4A] hover:bg-[#11663C] flex items-center justify-center text-white shadow-md shadow-brand-600/30 transition-transform active:scale-95 cursor-pointer"
             >
               <ArrowRight className="w-4 h-4 stroke-[2.5]" />
             </button>
@@ -86,10 +91,10 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({ onSelectEntity, onNaviga
 
         {/* Search Results Popover */}
         {isFocused && searchOutput && searchOutput.results.length > 0 && (
-          <div className="absolute top-full mt-3 w-full glass-panel rounded-2xl border border-blue-500/30 overflow-hidden shadow-2xl backdrop-blur-xl animate-in fade-in slide-in-from-top-2 duration-150 z-50">
+          <div className="absolute top-full mt-3 w-full glass-panel rounded-2xl border border-brand-500/30 overflow-hidden shadow-2xl backdrop-blur-xl animate-in fade-in slide-in-from-top-2 duration-150 z-50">
             <div className="px-4 py-2 border-b border-slate-800 flex items-center justify-between text-xs text-slate-400 bg-slate-950/80">
               <span className="font-medium">
-                Detected: <strong className="text-blue-400 capitalize">{searchOutput.detectedType.replace('_', ' ')}</strong>
+                Detected: <strong className="text-brand-400 capitalize">{searchOutput.detectedType.replace('_', ' ')}</strong>
               </span>
               <span>{searchOutput.totalMatches} match{searchOutput.totalMatches > 1 ? 'es' : ''}</span>
             </div>
@@ -99,7 +104,7 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({ onSelectEntity, onNaviga
                 <div
                   key={item.id}
                   onClick={() => onSelectEntity(item.type, item.targetUrl)}
-                  className="px-4 py-3 flex items-center justify-between hover:bg-blue-600/10 cursor-pointer transition-colors group"
+                  className="px-4 py-3 flex items-center justify-between hover:bg-brand-600/10 cursor-pointer transition-colors group"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     {item.imageUrl ? (
@@ -111,10 +116,10 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({ onSelectEntity, onNaviga
                         decoding="async"
                       />
                     ) : (
-                      <div className="p-2 rounded-lg bg-slate-800/70 text-blue-400 flex-shrink-0">
+                      <div className="p-2 rounded-lg bg-slate-800/70 text-brand-400 flex-shrink-0">
                         {item.type === 'organization' && <Building2 className="w-4 h-4 text-emerald-400" />}
                         {item.type === 'batch' && <Layers className="w-4 h-4 text-purple-400" />}
-                        {item.type === 'person' && <User className="w-4 h-4 text-blue-400" />}
+                        {item.type === 'person' && <User className="w-4 h-4 text-brand-400" />}
                         {item.type === 'career_role' && <Briefcase className="w-4 h-4 text-amber-400" />}
                         {item.type === 'student_id' && <Hash className="w-4 h-4 text-cyan-400" />}
                         {item.type === 'general' && <Search className="w-4 h-4 text-slate-400" />}
@@ -122,11 +127,11 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({ onSelectEntity, onNaviga
                     )}
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold text-slate-100 group-hover:text-blue-300">
+                        <span className="text-sm font-semibold text-slate-100 group-hover:text-brand-300">
                           {item.title}
                         </span>
                         {item.badge && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded font-mono border border-blue-500/30 bg-blue-500/10 text-blue-300">
+                          <span className="text-[10px] px-1.5 py-0.5 rounded font-mono border border-brand-500/30 bg-brand-500/10 text-brand-300">
                             {item.badge}
                           </span>
                         )}
@@ -134,7 +139,7 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({ onSelectEntity, onNaviga
                       {item.subtitle && <p className="text-xs text-slate-400 mt-0.5">{item.subtitle}</p>}
                     </div>
                   </div>
-                  <ArrowRight className="w-4 h-4 flex-shrink-0 text-slate-500 group-hover:text-blue-400 transition-transform group-hover:translate-x-0.5" />
+                  <ArrowRight className="w-4 h-4 flex-shrink-0 text-slate-500 group-hover:text-brand-400 transition-transform group-hover:translate-x-0.5" />
                 </div>
               ))}
             </div>

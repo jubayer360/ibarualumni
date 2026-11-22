@@ -128,7 +128,7 @@ export const BangladeshGeoDropdown: React.FC<BangladeshGeoDropdownProps> = ({
               value={selectedDivisionVal}
               onChange={handleDivisionChange}
               required={required}
-              className="w-full appearance-none bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 pr-8 text-xs text-white focus:outline-none focus:border-blue-500/60"
+              className="w-full appearance-none bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 pr-8 text-xs text-white focus:outline-none focus:border-brand-500/60"
             >
               <option value="">Select division</option>
               {sortByLabel(BANGLADESH_GEO_DATA.divisions_en, (div) => div.title).map(div => (
@@ -151,7 +151,7 @@ export const BangladeshGeoDropdown: React.FC<BangladeshGeoDropdownProps> = ({
               onChange={handleDistrictChange}
               disabled={!selectedDivisionVal}
               required={required && Boolean(selectedDivisionVal)}
-              className="w-full appearance-none bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 pr-8 text-xs text-white focus:outline-none focus:border-blue-500/60 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="w-full appearance-none bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 pr-8 text-xs text-white focus:outline-none focus:border-brand-500/60 disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <option value="">
                 {selectedDivisionVal ? 'Select district' : 'Choose division first'}
@@ -176,7 +176,7 @@ export const BangladeshGeoDropdown: React.FC<BangladeshGeoDropdownProps> = ({
               onChange={handleUpazilaChange}
               disabled={!selectedDistrictVal}
               required={required && Boolean(selectedDistrictVal)}
-              className="w-full appearance-none bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 pr-8 text-xs text-white focus:outline-none focus:border-blue-500/60 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="w-full appearance-none bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 pr-8 text-xs text-white focus:outline-none focus:border-brand-500/60 disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <option value="">
                 {selectedDistrictVal ? 'Select subdistrict' : 'Choose district first'}

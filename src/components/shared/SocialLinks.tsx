@@ -29,7 +29,7 @@ export const SocialLinks: React.FC<SocialLinksProps> = ({ linkedinUrl, facebookU
           rel="noopener noreferrer"
           title={`View ${item.label} profile`}
           aria-label={`View ${item.label} profile`}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-900/70 px-2 py-1 text-[11px] font-medium text-slate-200 transition-colors hover:border-blue-500/50 hover:text-white"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-900/70 px-2 py-1 text-[11px] font-medium text-slate-200 transition-colors hover:border-brand-500/50 hover:text-white"
         >
           <img src={item.icon} alt="" className="h-4 w-4 rounded-[3px] object-contain" />
           <span>{item.label}</span>

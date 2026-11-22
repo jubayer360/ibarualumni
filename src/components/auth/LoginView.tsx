@@ -63,7 +63,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ reason, onSuccess, onNavig
       <form
         onSubmit={handleSubmit}
         autoComplete="on"
-        className="glass-panel p-6 sm:p-8 rounded-2xl border border-blue-500/25 space-y-4"
+        className="glass-panel p-6 sm:p-8 rounded-2xl border border-brand-500/25 space-y-4"
       >
         <div>
           <label htmlFor="login-student-id" className="block text-xs font-semibold text-slate-300 mb-1">Student ID</label>
@@ -78,7 +78,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ reason, onSuccess, onNavig
             value={studentId}
             onChange={(event) => setStudentId(event.target.value.replace(/\D/g, ''))}
             placeholder="Your student ID"
-            className="w-full bg-slate-900/90 border border-slate-800 rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-blue-500/60"
+            className="w-full bg-slate-900/90 border border-slate-800 rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-brand-500/60"
           />
         </div>
         <div>
@@ -95,7 +95,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ reason, onSuccess, onNavig
               value={phone}
               onChange={(event) => setPhone(event.target.value)}
               placeholder="017XXXXXXXX"
-              className="w-full bg-slate-900/90 border border-slate-800 rounded-lg pl-3.5 pr-11 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-blue-500/60"
+              className="w-full bg-slate-900/90 border border-slate-800 rounded-lg pl-3.5 pr-11 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-brand-500/60"
             />
             <button
               type="button"
@@ -114,7 +114,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ reason, onSuccess, onNavig
         <button
           type="submit"
           disabled={loading}
-          className="w-full py-3 rounded-xl bg-[#0066FF] hover:bg-blue-600 text-white font-semibold text-sm flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+          className="w-full py-3 rounded-xl bg-[#157F4A] hover:bg-brand-600 text-white font-semibold text-sm flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
         >
           <span>{loading ? 'Checking your account...' : 'Log in'}</span>
           <ArrowRight className="w-4 h-4" />
@@ -122,7 +122,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ reason, onSuccess, onNavig
         <button
           type="button"
           onClick={onNavigateToSignUp}
-          className="w-full text-center text-[11px] text-slate-400 hover:text-blue-300 underline underline-offset-2 cursor-pointer"
+          className="w-full text-center text-[11px] text-slate-400 hover:text-brand-300 underline underline-offset-2 cursor-pointer"
         >
           New here? Join the Network
         </button>

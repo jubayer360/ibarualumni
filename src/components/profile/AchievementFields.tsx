@@ -68,10 +68,10 @@ function CompanyField({
           setOpen(true);
         }}
         onBlur={() => window.setTimeout(() => setOpen(false), 150)}
-        className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500/50"
+        className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-500/50"
       />
       {open && (matches.length > 0 || query.trim()) && (
-        <div className="absolute z-20 mt-1 w-full rounded-lg border border-slate-700 bg-[#070D1F] shadow-xl max-h-48 overflow-auto">
+        <div className="absolute z-20 mt-1 w-full rounded-lg border border-slate-700 bg-[#0F0F11] shadow-xl max-h-48 overflow-auto">
           {matches.map((name) => (
             <button
               key={name}
@@ -94,7 +94,7 @@ function CompanyField({
                 setOpen(false);
                 onChange(name, fixedCampusTitle(name));
               }}
-              className="block w-full text-left px-3 py-2 text-xs text-blue-300 hover:bg-slate-800"
+              className="block w-full text-left px-3 py-2 text-xs text-brand-300 hover:bg-slate-800"
             >
               Add '{query.trim()}'
             </button>
@@ -144,11 +144,11 @@ export const AchievementFields: React.FC<{
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-bold uppercase tracking-widest text-blue-300 block">
+            <span className="text-xs font-bold uppercase tracking-widest text-brand-300 block">
               Extracurriculars
             </span>
             {items.length > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-blue-500/15 text-blue-300 border border-blue-500/25">
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-brand-500/15 text-brand-300 border border-brand-500/25">
                 {items.length}
               </span>
             )}
@@ -158,7 +158,7 @@ export const AchievementFields: React.FC<{
         <button
           type="button"
           onClick={() => setPickerOpen((open) => !open)}
-          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-500/15 text-blue-200 border border-blue-500/30 text-[11px] font-semibold hover:bg-blue-500/25 transition-colors flex-shrink-0"
+          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-brand-500/15 text-brand-200 border border-brand-500/30 text-[11px] font-semibold hover:bg-brand-500/25 transition-colors flex-shrink-0"
         >
           <Plus className="w-3 h-3" />
           Add
@@ -167,13 +167,13 @@ export const AchievementFields: React.FC<{
 
       {pickerOpen && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <button type="button" onClick={() => add('campus_ambassador')} className="px-3 py-2 rounded-lg border border-slate-700 text-xs text-slate-200 hover:border-blue-500/50">
+          <button type="button" onClick={() => add('campus_ambassador')} className="px-3 py-2 rounded-lg border border-slate-700 text-xs text-slate-200 hover:border-brand-500/50">
             Campus Ambassador
           </button>
-          <button type="button" onClick={() => add('competition')} className="px-3 py-2 rounded-lg border border-slate-700 text-xs text-slate-200 hover:border-blue-500/50">
+          <button type="button" onClick={() => add('competition')} className="px-3 py-2 rounded-lg border border-slate-700 text-xs text-slate-200 hover:border-brand-500/50">
             Competition
           </button>
-          <button type="button" onClick={() => add('other')} className="px-3 py-2 rounded-lg border border-slate-700 text-xs text-slate-200 hover:border-blue-500/50">
+          <button type="button" onClick={() => add('other')} className="px-3 py-2 rounded-lg border border-slate-700 text-xs text-slate-200 hover:border-brand-500/50">
             Other
           </button>
         </div>

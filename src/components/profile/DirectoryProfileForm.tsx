@@ -169,7 +169,7 @@ export const DirectoryProfileForm: React.FC<DirectoryProfileFormProps> = ({
           <CheckCircle2 className="w-8 h-8 text-emerald-400 mx-auto mb-3" />
           <h2 className="text-xl font-bold text-white mb-2">Profile submitted</h2>
           <p className="text-xs text-slate-300 mb-6">Thank you, {fullName}. An admin will review your profile before it appears in the directory.</p>
-          <button type="button" onClick={onFinished} className="px-5 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-semibold">
+          <button type="button" onClick={onFinished} className="px-5 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-semibold">
             Return to Directory
           </button>
         </div>
@@ -186,7 +186,7 @@ export const DirectoryProfileForm: React.FC<DirectoryProfileFormProps> = ({
             Enter the student ID a super admin already added. The form opens only when that roll is on the roster and does not have an account yet.
           </p>
         </div>
-        <form onSubmit={handleLookup} className="glass-panel p-6 sm:p-8 rounded-2xl border border-blue-500/25 space-y-4">
+        <form onSubmit={handleLookup} className="glass-panel p-6 sm:p-8 rounded-2xl border border-brand-500/25 space-y-4">
           <label className="block text-xs font-semibold text-slate-300">
             Student ID
             <input
@@ -202,7 +202,7 @@ export const DirectoryProfileForm: React.FC<DirectoryProfileFormProps> = ({
           {errorMessage && (
             <div className="p-3 rounded-lg bg-rose-950/40 border border-rose-500/30 text-rose-300 text-xs">{errorMessage}</div>
           )}
-          <button type="submit" disabled={loading} className="w-full py-3 rounded-xl bg-[#0066FF] text-white text-sm font-semibold disabled:opacity-50">
+          <button type="submit" disabled={loading} className="w-full py-3 rounded-xl bg-[#157F4A] text-white text-sm font-semibold disabled:opacity-50">
             {loading ? 'Checking the roster...' : 'Continue'}
           </button>
         </form>
@@ -223,7 +223,7 @@ export const DirectoryProfileForm: React.FC<DirectoryProfileFormProps> = ({
         <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">{title}</h1>
         <p className="text-xs sm:text-sm text-slate-400 mt-1 max-w-lg mx-auto">{intro}</p>
       </div>
-      <form onSubmit={handleSubmit} className="glass-panel p-6 sm:p-8 rounded-2xl border border-blue-500/20 space-y-4">
+      <form onSubmit={handleSubmit} className="glass-panel p-6 sm:p-8 rounded-2xl border border-brand-500/20 space-y-4">
         <ProfilePhotoField
           preview={photoPreview}
           onChange={(next, previewUrl) => {
@@ -253,7 +253,7 @@ export const DirectoryProfileForm: React.FC<DirectoryProfileFormProps> = ({
             <input required readOnly={mode === 'edit'} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="017XXXXXXXX" className="mt-1 w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono read-only:text-slate-400" />
           </label>
           <label className="block text-xs font-semibold text-slate-300">
-            Email <span className="text-blue-400">*</span>
+            Email <span className="text-brand-400">*</span>
             <input required type="email" inputMode="email" value={email} onChange={(event) => setEmail(event.target.value.replace(/\s/g, ''))} placeholder="name@gmail.com" className="mt-1 w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white" />
           </label>
           <label className="block text-xs font-semibold text-slate-300">
@@ -327,7 +327,7 @@ export const DirectoryProfileForm: React.FC<DirectoryProfileFormProps> = ({
           <div className="p-3 rounded-lg bg-rose-950/40 border border-rose-500/30 text-rose-300 text-xs">{errorMessage}</div>
         )}
 
-        <button type="submit" disabled={loading} className="w-full py-3 rounded-xl bg-[#0066FF] hover:bg-blue-600 text-white text-sm font-semibold disabled:opacity-50">
+        <button type="submit" disabled={loading} className="w-full py-3 rounded-xl bg-[#157F4A] hover:bg-brand-600 text-white text-sm font-semibold disabled:opacity-50">
           {loading ? 'Saving...' : mode === 'signup' ? 'Create account' : mode === 'edit' ? 'Save profile' : 'Submit profile'}
         </button>
       </form>

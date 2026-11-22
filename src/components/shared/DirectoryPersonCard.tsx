@@ -26,13 +26,13 @@ export const DirectoryPersonCard: React.FC<DirectoryPersonCardProps> = ({
       onClick={onClick}
       className={`w-full min-w-0 rounded-2xl p-2.5 sm:p-3.5 transition-all duration-200 cursor-pointer flex items-center justify-between gap-2 sm:gap-5 group select-none ${
         selected
-          ? 'bg-[#08122A]/90 border border-blue-500/60 shadow-[0_0_25px_-5px_rgba(59,130,246,0.32)]'
-          : 'bg-[#070D1F]/75 border border-slate-800/80 hover:border-blue-500/40 hover:bg-[#0B1530]/80 shadow-md shadow-black/25'
+          ? 'bg-[#0F0F11]/90 border border-brand-500/60 shadow-[0_0_25px_-5px_rgba(59,130,246,0.32)]'
+          : 'bg-[#0F0F11]/75 border border-slate-800/80 hover:border-brand-500/40 hover:bg-[#18181B]/80 shadow-md shadow-black/25'
       }`}
     >
       {!verified ? (
         /* Names that have not signed up yet: the name only. */
-        <h2 className="min-w-0 flex-1 break-words px-1 py-1.5 sm:p-1.5 text-base sm:text-lg font-bold leading-snug tracking-tight transition-colors group-hover:text-blue-300 text-slate-300">
+        <h2 className="min-w-0 flex-1 break-words px-1 py-1.5 sm:p-1.5 text-base sm:text-lg font-bold leading-snug tracking-tight transition-colors group-hover:text-brand-300 text-slate-300">
           {profile.official_name || profile.display_name}
         </h2>
       ) : (
@@ -49,7 +49,7 @@ export const DirectoryPersonCard: React.FC<DirectoryPersonCardProps> = ({
               decoding="async"
             />
           ) : (
-            <div className="absolute inset-0 bg-gradient-to-tr from-blue-900 to-indigo-900 flex items-center justify-center font-bold text-white text-xl sm:text-2xl font-mono">
+            <div className="absolute inset-0 bg-gradient-to-tr from-brand-900 to-indigo-900 flex items-center justify-center font-bold text-white text-xl sm:text-2xl font-mono">
               {profile.display_name.charAt(0)}
             </div>
           )}
@@ -58,7 +58,7 @@ export const DirectoryPersonCard: React.FC<DirectoryPersonCardProps> = ({
         {/* Structured Information Block */}
         <div className="min-w-0 flex-1 self-center py-1 space-y-0.5 sm:space-y-1">
           {/* Full official name + verified badge */}
-          <h2 className="break-words text-[15px] sm:text-lg font-bold leading-snug text-white group-hover:text-blue-300 transition-colors tracking-tight">
+          <h2 className="break-words text-[15px] sm:text-lg font-bold leading-snug text-white group-hover:text-brand-300 transition-colors tracking-tight">
             {profile.official_name || profile.display_name}
             <VerifiedBadge className="ml-1.5 w-4 h-4 sm:w-[18px] sm:h-[18px] align-[-2px]" />
           </h2>
@@ -103,8 +103,8 @@ export const DirectoryPersonCard: React.FC<DirectoryPersonCardProps> = ({
         <div
           className={`w-7 h-7 sm:w-10 sm:h-10 rounded-full flex items-center justify-center transition-all ${
             selected
-              ? 'bg-[#0066FF] text-white shadow-lg shadow-blue-600/35'
-              : 'bg-[#0E172C] border border-slate-700/70 text-slate-400 group-hover:bg-[#0066FF] group-hover:text-white group-hover:border-transparent'
+              ? 'bg-[#157F4A] text-white shadow-lg shadow-brand-600/35'
+              : 'bg-[#18181B] border border-slate-700/70 text-slate-400 group-hover:bg-[#157F4A] group-hover:text-white group-hover:border-transparent'
           }`}
         >
           <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.5]" />

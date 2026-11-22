@@ -215,7 +215,7 @@ export const AdminBatchesView: React.FC = () => {
   };
 
   return (
-    <div className="bg-[#070D1F]/90 border border-blue-500/20 rounded-2xl p-6 backdrop-blur-md shadow-lg animate-in fade-in duration-200 space-y-6">
+    <div className="bg-[#0F0F11]/90 border border-brand-500/20 rounded-2xl p-6 backdrop-blur-md shadow-lg animate-in fade-in duration-200 space-y-6">
       <div>
         <h2 className="text-xl font-bold text-white tracking-tight">Batches</h2>
         <p className="text-xs text-slate-400 mt-0.5">
@@ -244,7 +244,7 @@ export const AdminBatchesView: React.FC = () => {
             <input value={graduationYear} onChange={(event) => setGraduationYear(event.target.value)} placeholder="Optional" className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono" />
           </label>
           <div className="flex items-center gap-2">
-            <button type="submit" disabled={saving} className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold cursor-pointer disabled:opacity-50">
+            <button type="submit" disabled={saving} className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-brand-600 text-white text-xs font-semibold cursor-pointer disabled:opacity-50">
               {editingId ? <Pencil className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
               {saving ? 'Saving...' : editingId ? 'Save batch' : 'Add batch'}
             </button>
@@ -272,7 +272,7 @@ export const AdminBatchesView: React.FC = () => {
               : 'Cohort';
 
           return (
-            <div key={batch.id} className="bg-[#091124] border border-slate-800 rounded-xl p-4 flex flex-col gap-3">
+            <div key={batch.id} className="bg-[#141416] border border-slate-800 rounded-xl p-4 flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-base font-bold text-white">{batch.name}</span>
               </div>
@@ -289,7 +289,7 @@ export const AdminBatchesView: React.FC = () => {
                       setOpenBatchId(next);
                       if (next) void loadStudents(batch.id);
                     }}
-                    className="text-blue-300 font-semibold cursor-pointer"
+                    className="text-brand-300 font-semibold cursor-pointer"
                   >
                     {open ? 'Hide students' : `Students${roster.length ? ` (${roster.length})` : ''}`}
                   </button>
@@ -330,7 +330,7 @@ export const AdminBatchesView: React.FC = () => {
                       <button
                         type="submit"
                         disabled={saving}
-                        className="shrink-0 inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                        className="shrink-0 inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-brand-600 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         Add ID
@@ -347,7 +347,7 @@ export const AdminBatchesView: React.FC = () => {
                           {student.public_uid && (
                             <>
                               {' · '}
-                              <a href={`/profile/${student.public_uid}`} target="_blank" rel="noopener noreferrer" className="font-mono text-blue-300 hover:underline">
+                              <a href={`/profile/${student.public_uid}`} target="_blank" rel="noopener noreferrer" className="font-mono text-brand-300 hover:underline">
                                 /profile/{student.public_uid}
                               </a>
                             </>

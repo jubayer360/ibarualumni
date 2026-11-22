@@ -34,7 +34,7 @@ export const CareerRolesBubbleChart: React.FC<CareerRolesBubbleChartProps> = ({
   const displayedItems = showAll ? roleItems : roleItems.slice(0, 5);
 
   return (
-    <div className="bg-[#070D1F]/90 border border-slate-800/80 rounded-2xl sm:rounded-3xl p-5 sm:p-7 relative overflow-hidden backdrop-blur-md shadow-2xl transition-all">
+    <div className="bg-[#0F0F11]/90 border border-slate-800/80 rounded-2xl sm:rounded-3xl p-5 sm:p-7 relative overflow-hidden backdrop-blur-md shadow-2xl transition-all">
       {/* Background ambient lighting */}
       <div className="absolute -top-16 -right-16 w-60 h-60 bg-purple-600/10 rounded-full blur-3xl pointer-events-none" />
 

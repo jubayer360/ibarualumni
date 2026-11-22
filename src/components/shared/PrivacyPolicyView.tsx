@@ -11,7 +11,7 @@ const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title
 );
 
 const ContactLink: React.FC = () => (
-  <a href={`mailto:${CONTACT_EMAIL}`} className="text-blue-400 hover:text-blue-300 underline underline-offset-2 whitespace-nowrap">
+  <a href={`mailto:${CONTACT_EMAIL}`} className="text-brand-400 hover:text-brand-300 underline underline-offset-2 whitespace-nowrap">
     {CONTACT_EMAIL}
   </a>
 );
@@ -20,7 +20,7 @@ const ContactLink: React.FC = () => (
 export const PrivacyPolicyView: React.FC = () => (
   <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14 animate-in fade-in duration-300">
     <header>
-      <p className="text-xs font-semibold uppercase tracking-wider text-blue-400">IBA RU Alumni Directory</p>
+      <p className="text-xs font-semibold uppercase tracking-wider text-brand-400">IBA RU Alumni Directory</p>
       <h1 className="mt-2 text-2xl sm:text-3xl font-bold text-white tracking-tight">Privacy Policy</h1>
       <p className="mt-2 text-xs text-slate-500">Last updated {LAST_UPDATED}</p>
       <p className="mt-5 text-sm leading-relaxed text-slate-300">
@@ -30,7 +30,7 @@ export const PrivacyPolicyView: React.FC = () => (
       </p>
     </header>
 
-    <div className="mt-8 rounded-2xl border border-slate-800 bg-[#070D1F]/80 p-5 sm:p-8">
+    <div className="mt-8 rounded-2xl border border-slate-800 bg-[#0F0F11]/80 p-5 sm:p-8">
       <Section title="What we collect">
         <p>When you sign up or edit your profile, the directory stores what you enter:</p>
         <ul className="list-disc pl-5 space-y-1.5">

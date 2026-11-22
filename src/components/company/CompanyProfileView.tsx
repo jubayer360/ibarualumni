@@ -108,8 +108,8 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
     });
 
     const colorPalette = [
-      '#0066FF', '#8B5CF6', '#06B6D4', '#10B981', '#F59E0B', 
-      '#EC4899', '#6366F1', '#14B8A6', '#F97316', '#64748B'
+      '#157F4A', '#8B5CF6', '#06B6D4', '#10B981', '#F59E0B', 
+      '#EC4899', '#6366F1', '#14B8A6', '#F97316', '#737373'
     ];
 
     const sortedRoles = Array.from(roleCounts.entries())
@@ -175,15 +175,15 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
         <div className="relative">
           <button
             onClick={() => setCompanySwitcherOpen(!companySwitcherOpen)}
-            className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-blue-300 bg-[#090F1E] border border-slate-800 hover:border-slate-700 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-brand-300 bg-[#141416] border border-slate-800 hover:border-slate-700 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
           >
-            <Building2 className="w-3.5 h-3.5 text-blue-400" />
+            <Building2 className="w-3.5 h-3.5 text-brand-400" />
             <span>Switch company</span>
             <ChevronDown className="w-3 h-3 text-slate-500" />
           </button>
 
           {companySwitcherOpen && (
-            <div className="absolute right-0 top-full mt-2 w-72 bg-[#081126] border border-slate-700 rounded-xl shadow-2xl p-3 z-50 animate-in fade-in zoom-in-95 duration-150">
+            <div className="absolute right-0 top-full mt-2 w-72 bg-[#0F0F11] border border-slate-700 rounded-xl shadow-2xl p-3 z-50 animate-in fade-in zoom-in-95 duration-150">
               <div className="relative mb-2">
                 <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-500" />
                 <input
@@ -191,7 +191,7 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
                   placeholder="Search companies..."
                   value={companySearchQuery}
                   onChange={(e) => setCompanySearchQuery(e.target.value)}
-                  className="w-full bg-slate-900 border border-slate-700/80 rounded-lg pl-8 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                  className="w-full bg-slate-900 border border-slate-700/80 rounded-lg pl-8 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-brand-500"
                 />
               </div>
               <div className="max-h-56 overflow-y-auto space-y-1">
@@ -205,7 +205,7 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
                     }}
                     className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between transition-colors ${
                       o.id === org.id
-                        ? 'bg-blue-600/20 text-blue-300 font-semibold'
+                        ? 'bg-brand-600/20 text-brand-300 font-semibold'
                         : 'text-slate-300 hover:bg-slate-800 hover:text-white'
                     }`}
                   >
@@ -224,8 +224,8 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
       </div>
 
       {/* 2. Company Profile Header */}
-      <div className="bg-[#070D1F]/90 border border-blue-500/20 rounded-2xl sm:rounded-3xl p-6 sm:p-8 relative overflow-hidden shadow-[0_12px_40px_-15px_rgba(0,0,0,0.6)] mb-6 sm:mb-8 backdrop-blur-md">
-        <div className="absolute -top-24 -right-24 w-80 h-80 bg-blue-600/15 rounded-full blur-3xl pointer-events-none" />
+      <div className="bg-[#0F0F11]/90 border border-brand-500/20 rounded-2xl sm:rounded-3xl p-6 sm:p-8 relative overflow-hidden shadow-[0_12px_40px_-15px_rgba(0,0,0,0.6)] mb-6 sm:mb-8 backdrop-blur-md">
+        <div className="absolute -top-24 -right-24 w-80 h-80 bg-brand-600/15 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-indigo-600/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="relative z-10">
@@ -261,9 +261,9 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
                       href={org.website}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex items-center gap-1 text-[#38BDF8] hover:underline font-medium"
+                      className="flex items-center gap-1 text-[#3B82F6] hover:underline font-medium"
                     >
-                      <ExternalLink className="w-3 h-3 text-[#38BDF8]" />
+                      <ExternalLink className="w-3 h-3 text-[#3B82F6]" />
                       <span>{org.website.replace('https://', '').replace('http://', '').replace('www.', '')}</span>
                     </a>
                   </>
@@ -300,8 +300,8 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
       <>
       {/* 3. Statistics Cards Row */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4 mb-6 sm:mb-8">
-        <div className="bg-[#070D1F]/80 border border-slate-800/80 rounded-2xl p-4 flex items-center gap-3.5 backdrop-blur-sm shadow-sm">
-          <div className="w-11 h-11 rounded-full bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-400 flex-shrink-0">
+        <div className="bg-[#0F0F11]/80 border border-slate-800/80 rounded-2xl p-4 flex items-center gap-3.5 backdrop-blur-sm shadow-sm">
+          <div className="w-11 h-11 rounded-full bg-brand-500/15 border border-brand-500/30 flex items-center justify-center text-brand-400 flex-shrink-0">
             <Users className="w-5 h-5" />
           </div>
           <div>
@@ -314,7 +314,7 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
           </div>
         </div>
 
-        <div className="bg-[#070D1F]/80 border border-slate-800/80 rounded-2xl p-4 flex items-center gap-3.5 backdrop-blur-sm shadow-sm">
+        <div className="bg-[#0F0F11]/80 border border-slate-800/80 rounded-2xl p-4 flex items-center gap-3.5 backdrop-blur-sm shadow-sm">
           <div className="w-11 h-11 rounded-full bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-purple-400 flex-shrink-0">
             <GraduationCap className="w-5 h-5" />
           </div>
@@ -328,7 +328,7 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
           </div>
         </div>
 
-        <div className="bg-[#070D1F]/80 border border-slate-800/80 rounded-2xl p-4 flex items-center gap-3.5 backdrop-blur-sm shadow-sm">
+        <div className="bg-[#0F0F11]/80 border border-slate-800/80 rounded-2xl p-4 flex items-center gap-3.5 backdrop-blur-sm shadow-sm">
           <div className="w-11 h-11 rounded-full bg-teal-500/15 border border-teal-500/30 flex items-center justify-center text-teal-400 flex-shrink-0">
             <Briefcase className="w-5 h-5" />
           </div>
@@ -346,7 +346,7 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
       {/* 4. Analytics Panels: Batch Distribution & Dynamic Roles */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 mb-8">
         {/* Panel 1: Alumni by Batch */}
-        <div className="bg-[#070D1F]/80 border border-slate-800/80 rounded-2xl sm:rounded-3xl p-5 sm:p-6 backdrop-blur-sm flex flex-col justify-between">
+        <div className="bg-[#0F0F11]/80 border border-slate-800/80 rounded-2xl sm:rounded-3xl p-5 sm:p-6 backdrop-blur-sm flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between gap-2 mb-6">
               <h3 className="font-bold text-white text-sm sm:text-base tracking-tight">
@@ -354,7 +354,7 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
               </h3>
               <button
                 onClick={onBackToDirectory}
-                className="text-xs text-blue-400 hover:text-blue-300 font-medium cursor-pointer"
+                className="text-xs text-brand-400 hover:text-brand-300 font-medium cursor-pointer"
               >
                 View all →
               </button>
@@ -369,7 +369,7 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
                     onClick={() => onSelectBatch(item.batch.code.toLowerCase())}
                     className="flex-1 flex flex-col items-center justify-end h-full group cursor-pointer"
                   >
-                    <span className="text-xs font-semibold text-slate-200 mb-1.5 group-hover:text-blue-300 transition-colors">
+                    <span className="text-xs font-semibold text-slate-200 mb-1.5 group-hover:text-brand-300 transition-colors">
                       {item.count}
                     </span>
                     <div
@@ -396,7 +396,7 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
         </div>
 
         {/* Panel 2: Dynamic Roles at Company */}
-        <div className="bg-[#070D1F]/80 border border-slate-800/80 rounded-2xl sm:rounded-3xl p-5 sm:p-6 backdrop-blur-sm flex flex-col justify-between">
+        <div className="bg-[#0F0F11]/80 border border-slate-800/80 rounded-2xl sm:rounded-3xl p-5 sm:p-6 backdrop-blur-sm flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between gap-2 mb-4">
               <h3 className="font-bold text-white text-sm sm:text-base tracking-tight">
@@ -420,7 +420,7 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
                       cy="50"
                       r={radius}
                       fill="transparent"
-                      stroke="#1E293B"
+                      stroke="#262626"
                       strokeWidth="13"
                     />
                     {(() => {
@@ -484,7 +484,7 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
       </div>
 
       {/* 5. Alumni List */}
-      <div className="bg-[#070D1F]/80 border border-slate-800/90 rounded-2xl sm:rounded-3xl p-5 sm:p-7 backdrop-blur-sm shadow-xl mb-12">
+      <div className="bg-[#0F0F11]/80 border border-slate-800/90 rounded-2xl sm:rounded-3xl p-5 sm:p-7 backdrop-blur-sm shadow-xl mb-12">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-800/70">
           <div className="flex items-center gap-2.5">
             <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">
@@ -501,7 +501,7 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as any)}
-                className="appearance-none bg-[#090F1E] border border-slate-700/80 hover:border-slate-600 rounded-lg pl-3 pr-8 py-1.5 text-xs font-medium text-white focus:outline-none focus:border-blue-500 cursor-pointer transition-colors shadow-sm"
+                className="appearance-none bg-[#141416] border border-slate-700/80 hover:border-slate-600 rounded-lg pl-3 pr-8 py-1.5 text-xs font-medium text-white focus:outline-none focus:border-brand-500 cursor-pointer transition-colors shadow-sm"
               >
                 <option value="batch_desc">Batch (Newest)</option>
                 <option value="batch_asc">Batch (Oldest)</option>
@@ -524,7 +524,7 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
               <div
                 key={alumnus.id}
                 onClick={() => onSelectProfile(alumnus.slug)}
-                className="w-full min-w-0 rounded-xl p-3.5 sm:p-4 bg-[#091124]/75 border border-slate-800/80 hover:border-blue-500/40 hover:bg-[#0E1A38]/75 transition-all flex items-center justify-between gap-4 cursor-pointer group select-none shadow-sm"
+                className="w-full min-w-0 rounded-xl p-3.5 sm:p-4 bg-[#141416]/75 border border-slate-800/80 hover:border-brand-500/40 hover:bg-[#18181B]/75 transition-all flex items-center justify-between gap-4 cursor-pointer group select-none shadow-sm"
               >
                 <div className="flex items-center gap-3.5 sm:gap-4 min-w-0 flex-1">
                   <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl overflow-hidden bg-slate-800 border border-slate-700/60 flex-shrink-0 relative">
@@ -536,14 +536,14 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
                         loading="lazy"
                       />
                     ) : (
-                      <div className="w-full h-full bg-gradient-to-tr from-blue-900 to-indigo-900 flex items-center justify-center font-bold text-white text-lg font-mono">
+                      <div className="w-full h-full bg-gradient-to-tr from-brand-900 to-indigo-900 flex items-center justify-center font-bold text-white text-lg font-mono">
                         {alumnus.display_name.charAt(0)}
                       </div>
                     )}
                   </div>
 
                   <div className="min-w-0 flex-1 space-y-0.5">
-                    <h3 className="break-words font-bold leading-snug text-white text-sm sm:text-base group-hover:text-blue-300 transition-colors tracking-tight">
+                    <h3 className="break-words font-bold leading-snug text-white text-sm sm:text-base group-hover:text-brand-300 transition-colors tracking-tight">
                       {alumnus.official_name || alumnus.display_name}
                       <VerifiedBadge className="ml-1.5 w-4 h-4 align-[-2px]" />
                     </h3>
@@ -574,7 +574,7 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
                 )}
 
                 <div className="flex-shrink-0 pl-1">
-                  <div className="w-9 h-9 rounded-full bg-[#0E172C] group-hover:bg-[#0066FF] border border-slate-800/80 group-hover:border-transparent text-slate-400 group-hover:text-white flex items-center justify-center transition-all shadow-sm">
+                  <div className="w-9 h-9 rounded-full bg-[#18181B] group-hover:bg-[#157F4A] border border-slate-800/80 group-hover:border-transparent text-slate-400 group-hover:text-white flex items-center justify-center transition-all shadow-sm">
                     <ArrowRight className="w-4 h-4 stroke-[2]" />
                   </div>
                 </div>
@@ -587,7 +587,7 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
           <div className="text-center pt-7">
             <button
               onClick={() => setShowAllAlumni(!showAllAlumni)}
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full text-xs font-semibold bg-[#0B1530] border border-blue-500/40 hover:bg-[#0066FF] hover:border-transparent text-white shadow-lg transition-all cursor-pointer"
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full text-xs font-semibold bg-[#18181B] border border-brand-500/40 hover:bg-[#157F4A] hover:border-transparent text-white shadow-lg transition-all cursor-pointer"
             >
               <span>{showAllAlumni ? 'Show less' : `View all ${alumni.length} alumni`}</span>
               <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />

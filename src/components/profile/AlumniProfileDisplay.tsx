@@ -96,7 +96,7 @@ const RoleTitle: React.FC<{ title: string; slug?: string; onSelectRole?: (slug: 
         event.preventDefault();
         onSelectRole(slug);
       }}
-      className={`${className} hover:text-blue-300 hover:underline underline-offset-2 cursor-pointer`}
+      className={`${className} hover:text-brand-300 hover:underline underline-offset-2 cursor-pointer`}
       title={`See everyone who is or was ${title}`}
     >
       {title}
@@ -153,15 +153,15 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
   };
 
   const heroCard = (
-    <div className="bg-[#070D1F]/95 border border-blue-500/25 rounded-2xl p-4 sm:p-5 relative overflow-hidden shadow-[0_8px_32px_-10px_rgba(0,0,0,0.7)] mb-3 backdrop-blur-md">
+    <div className="bg-[#0F0F11]/95 border border-brand-500/25 rounded-2xl p-4 sm:p-5 relative overflow-hidden shadow-[0_8px_32px_-10px_rgba(0,0,0,0.7)] mb-3 backdrop-blur-md">
       {/* Soft atmospheric ambient glow */}
-      <div className="absolute -top-16 -right-16 w-60 h-60 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute -top-16 -right-16 w-60 h-60 bg-brand-600/10 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute -bottom-16 -left-16 w-52 h-52 bg-indigo-600/10 rounded-full blur-3xl pointer-events-none" />
 
       <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
         {/* Identity: name, batch, address */}
         <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
-          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden flex-shrink-0 bg-slate-800 border-2 border-blue-500/35 ring-2 ring-blue-500/15 shadow-md shadow-blue-950/40 relative">
+          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden flex-shrink-0 bg-slate-800 border-2 border-brand-500/35 ring-2 ring-brand-500/15 shadow-md shadow-brand-950/40 relative">
             {profile.avatar_url && !limited && !rosterOnly ? (
               enlargePhoto ? (
                 <button
@@ -186,7 +186,7 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
                 />
               )
             ) : (
-              <div className="w-full h-full bg-gradient-to-tr from-blue-700 via-indigo-600 to-sky-500 flex items-center justify-center font-extrabold text-white text-2xl font-mono">
+              <div className="w-full h-full bg-gradient-to-tr from-brand-700 via-indigo-600 to-sky-500 flex items-center justify-center font-extrabold text-white text-2xl font-mono">
                 {profile.display_name ? profile.display_name.charAt(0).toUpperCase() : ''}
               </div>
             )}
@@ -258,7 +258,7 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
             {profile.current_organization_name && (
               <button
                 onClick={openCompany}
-                className="inline-flex items-center gap-1.5 text-xs text-slate-200 hover:text-blue-400 transition-colors cursor-pointer group"
+                className="inline-flex items-center gap-1.5 text-xs text-slate-200 hover:text-brand-400 transition-colors cursor-pointer group"
               >
                 <CompanyLogo
                   companyName={profile.current_organization_name}
@@ -301,9 +301,9 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
         <div className="contents">
           {/* About / Bio */}
           {profile.bio ? (
-            <div className="bg-[#070D1F]/80 border border-slate-800/80 rounded-xl p-3.5 sm:p-4 backdrop-blur-sm shadow-xs">
+            <div className="bg-[#0F0F11]/80 border border-slate-800/80 rounded-xl p-3.5 sm:p-4 backdrop-blur-sm shadow-xs">
               <div className="flex items-center gap-2 mb-1.5">
-                <div className="w-5 h-5 rounded-md bg-blue-500/10 border border-blue-500/25 flex items-center justify-center text-blue-400">
+                <div className="w-5 h-5 rounded-md bg-brand-500/10 border border-brand-500/25 flex items-center justify-center text-brand-400">
                   <User className="w-3 h-3" />
                 </div>
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 font-mono">
@@ -323,10 +323,10 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
 
           {/* Career Timeline & Experience */}
           {employment.length > 0 ? (
-            <div className="bg-[#070D1F]/80 border border-blue-500/20 rounded-xl p-3.5 sm:p-4 backdrop-blur-sm shadow-xs">
+            <div className="bg-[#0F0F11]/80 border border-brand-500/20 rounded-xl p-3.5 sm:p-4 backdrop-blur-sm shadow-xs">
               <div className="flex items-center justify-between gap-2 mb-3">
                 <div className="flex items-center gap-2">
-                  <div className="w-5 h-5 rounded-md bg-blue-500/10 border border-blue-500/25 flex items-center justify-center text-blue-400">
+                  <div className="w-5 h-5 rounded-md bg-brand-500/10 border border-brand-500/25 flex items-center justify-center text-brand-400">
                     <Briefcase className="w-3 h-3" />
                   </div>
                   <h2 className="text-xs sm:text-sm font-bold text-white tracking-tight">
@@ -338,19 +338,19 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
                     <button
                       type="button"
                       onClick={onSuggestRole}
-                      className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-800 text-slate-200 border border-slate-700 hover:border-blue-500/50 hover:text-white cursor-pointer"
+                      className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-800 text-slate-200 border border-slate-700 hover:border-brand-500/50 hover:text-white cursor-pointer"
                     >
                       Suggest a role update
                     </button>
                   )}
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-brand-500/10 text-brand-400 border border-brand-500/20">
                     {employment.length} {employment.length === 1 ? 'Role' : 'Roles'}
                   </span>
                 </div>
               </div>
 
               {/* Compact Timeline: the line runs through the centre of every node (x = 9px). */}
-              <div className="space-y-3 relative pl-6 before:absolute before:top-[22px] before:bottom-10 before:left-[8px] before:w-0.5 before:rounded-full before:bg-gradient-to-b before:from-blue-500 before:via-blue-500/40 before:to-slate-700/40">
+              <div className="space-y-3 relative pl-6 before:absolute before:top-[22px] before:bottom-10 before:left-[8px] before:w-0.5 before:rounded-full before:bg-gradient-to-b before:from-brand-500 before:via-brand-500/40 before:to-slate-700/40">
                 {employment.map((emp, index) => {
                   const org = organizationService.getOrganizationById(emp.organization_id);
                   const orgName = org?.name || emp.organization_id || profile.current_organization_name || 'Organization';
@@ -362,18 +362,18 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
                       <span className="absolute -left-6 top-[22px] flex w-[18px] -translate-y-1/2 justify-center" aria-hidden="true">
                         <span className="relative flex h-3 w-3">
                           {isLatest && (
-                            <span className={`absolute inset-0 rounded-full animate-ping ${emp.is_current ? 'bg-emerald-400/70' : 'bg-blue-400/70'}`} />
+                            <span className={`absolute inset-0 rounded-full animate-ping ${emp.is_current ? 'bg-emerald-400/70' : 'bg-brand-400/70'}`} />
                           )}
                           <span className={`relative h-3 w-3 rounded-full border-2 ${
                             isLatest
-                              ? (emp.is_current ? 'bg-emerald-400 border-emerald-200' : 'bg-blue-500 border-blue-300')
+                              ? (emp.is_current ? 'bg-emerald-400 border-emerald-200' : 'bg-brand-500 border-brand-300')
                               : 'bg-slate-800 border-slate-500'
                           }`} />
                         </span>
                       </span>
 
                       {/* Card Content */}
-                      <div className="bg-slate-900/60 p-3 rounded-lg border border-slate-800/90 group-hover:border-blue-500/40 transition-colors">
+                      <div className="bg-slate-900/60 p-3 rounded-lg border border-slate-800/90 group-hover:border-brand-500/40 transition-colors">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-1">
                           <div className="flex items-start gap-2 min-w-0">
                             <CompanyLogo companyName={orgName} size="sm" />
@@ -390,7 +390,7 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
                                 onClick={() => {
                                   if (org && onSelectCompany) onSelectCompany(org.slug);
                                 }}
-                                className="text-[13px] sm:text-sm leading-5 text-blue-400 hover:underline font-medium text-left break-words block"
+                                className="text-[13px] sm:text-sm leading-5 text-brand-400 hover:underline font-medium text-left break-words block"
                               >
                                 {orgName}
                               </button>
@@ -406,7 +406,7 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
                               </span>
                             )}
                             {emp.is_current && (
-                              <span className="px-1.5 py-0.2 rounded text-[9px] uppercase bg-blue-500/15 text-blue-400 border border-blue-500/30 ml-1">
+                              <span className="px-1.5 py-0.2 rounded text-[9px] uppercase bg-brand-500/15 text-brand-400 border border-brand-500/30 ml-1">
                                 Present
                               </span>
                             )}
@@ -440,14 +440,14 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
               </div>
             </div>
           ) : (
-            <div className="bg-[#070D1F]/80 border border-blue-500/20 rounded-xl p-3.5 sm:p-4">
+            <div className="bg-[#0F0F11]/80 border border-brand-500/20 rounded-xl p-3.5 sm:p-4">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-xs sm:text-sm font-bold text-white tracking-tight">Experience</h2>
                 {onSuggestRole && (
                   <button
                     type="button"
                     onClick={onSuggestRole}
-                    className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-800 text-slate-200 border border-slate-700 hover:border-blue-500/50 hover:text-white cursor-pointer"
+                    className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-800 text-slate-200 border border-slate-700 hover:border-brand-500/50 hover:text-white cursor-pointer"
                   >
                     Suggest a role update
                   </button>
@@ -463,7 +463,7 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
 
           {/* Education & Academic Credentials */}
           {education.length > 0 ? (
-            <div className="bg-[#070D1F]/80 border border-blue-500/20 rounded-xl p-3.5 sm:p-4 backdrop-blur-sm shadow-xs">
+            <div className="bg-[#0F0F11]/80 border border-brand-500/20 rounded-xl p-3.5 sm:p-4 backdrop-blur-sm shadow-xs">
               <div className="flex items-center gap-2 mb-2.5">
                 <div className="w-5 h-5 rounded-md bg-purple-500/10 border border-purple-500/25 flex items-center justify-center text-purple-400">
                   <GraduationCap className="w-3 h-3" />
@@ -480,7 +480,7 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
                       <h3 className="font-bold text-slate-100 text-xs sm:text-sm">
                         {edu.institution}
                       </h3>
-                      <div className="text-xs text-blue-300 font-medium">
+                      <div className="text-xs text-brand-300 font-medium">
                         {edu.degree} {edu.field_of_study ? `— ${edu.field_of_study}` : ''}
                       </div>
                       {batch && edu.institution.includes('IBA') && (
@@ -509,7 +509,7 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
         <div className="contents">
           {/* IBA Journey & Campus Activities */}
           {activities.length > 0 ? (
-            <div className="bg-[#070D1F]/80 border border-blue-500/20 rounded-xl p-3.5 sm:p-4 backdrop-blur-sm shadow-xs">
+            <div className="bg-[#0F0F11]/80 border border-brand-500/20 rounded-xl p-3.5 sm:p-4 backdrop-blur-sm shadow-xs">
               <div className="flex items-center justify-between gap-2 mb-2.5">
                 <div className="flex items-center gap-2">
                   <div className="w-5 h-5 rounded-md bg-amber-500/10 border border-amber-500/25 flex items-center justify-center text-amber-400">
@@ -530,7 +530,7 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
                 {activities.map((act, idx) => (
                   <div
                     key={`${act.name}-${idx}`}
-                    className="p-2.5 rounded-lg bg-slate-900/60 border border-slate-800/90 hover:border-blue-500/30 transition-all"
+                    className="p-2.5 rounded-lg bg-slate-900/60 border border-slate-800/90 hover:border-brand-500/30 transition-all"
                   >
                     <div className="flex items-center justify-between gap-1.5 mb-1">
                       <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20">
@@ -546,7 +546,7 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
                       {act.name}
                     </h3>
                     {act.role && (
-                      <p className="text-[11px] text-blue-300 mt-0.5">
+                      <p className="text-[11px] text-brand-300 mt-0.5">
                         Role: <span className="font-medium text-slate-300">{act.role}</span>
                       </p>
                     )}
@@ -573,7 +573,7 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
 
           {/* Skills & Interests Chips */}
           {(skills.length > 0 || interests.length > 0 || languages.length > 0) ? (
-            <div className="bg-[#070D1F]/80 border border-blue-500/20 rounded-xl p-3.5 sm:p-4 backdrop-blur-sm shadow-xs">
+            <div className="bg-[#0F0F11]/80 border border-brand-500/20 rounded-xl p-3.5 sm:p-4 backdrop-blur-sm shadow-xs">
               <div className="flex items-center gap-2 mb-2.5">
                 <div className="w-5 h-5 rounded-md bg-sky-500/10 border border-sky-500/25 flex items-center justify-center text-sky-400">
                   <Tag className="w-3 h-3" />
@@ -592,7 +592,7 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
                     {skills.map((skill) => (
                       <span
                         key={skill}
-                        className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-blue-500/10 text-blue-300 border border-blue-500/25"
+                        className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-brand-500/10 text-brand-300 border border-brand-500/25"
                       >
                         {skill}
                       </span>

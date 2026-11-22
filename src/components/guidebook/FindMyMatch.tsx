@@ -153,12 +153,12 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
   return (
     <section
       aria-label="Find my match preference recommender"
-      className="relative rounded-2xl bg-gradient-to-br from-[#0c1333] via-[#0b1129] to-[#121236] border border-[#22305c] p-5 md:p-6 shadow-lg mb-6"
+      className="relative rounded-2xl bg-gradient-to-br from-[#18181B] via-[#141416] to-[#18181B] border border-[#27272A] p-5 md:p-6 shadow-lg mb-6"
     >
       <div className="flex items-start justify-between gap-4 mb-4">
         <div>
           <div className="flex items-center gap-2 text-white font-bold text-lg tracking-tight">
-            <Sparkles className="w-4 h-4 text-blue-300" />
+            <Sparkles className="w-4 h-4 text-brand-300" />
             <h2>Find my match</h2>
           </div>
           <p className="text-xs md:text-sm text-slate-400 mt-0.5">
@@ -168,7 +168,7 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
         <button
           type="button"
           onClick={handleReset}
-          className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white transition-colors px-2.5 py-1.5 rounded-lg border border-transparent hover:border-[#243461] cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white transition-colors px-2.5 py-1.5 rounded-lg border border-transparent hover:border-[#27272A] cursor-pointer whitespace-nowrap shrink-0"
           title="Reset match preferences"
         >
           <RotateCcw className="w-3.5 h-3.5" />
@@ -180,7 +180,7 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
         {/* Primary Row matching list.png */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-stretch">
           {/* 1. MAJOR */}
-          <div className="lg:col-span-3 bg-[#070b1d]/90 border border-[#1c284e] rounded-xl px-3.5 py-2 flex flex-col justify-center">
+          <div className="lg:col-span-3 bg-[#0F0F11]/90 border border-[#27272A] rounded-xl px-3.5 py-2 flex flex-col justify-center">
             <label
               htmlFor="match-major"
               className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 block"
@@ -193,13 +193,13 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
               onChange={(e) => updateField('major', e.target.value)}
               className="bg-transparent text-xs md:text-sm font-medium text-white focus:outline-none mt-0.5 cursor-pointer w-full"
             >
-              <option value="All" className="bg-[#0A1224] text-white">
+              <option value="All" className="bg-[#141416] text-white">
                 Any Major
               </option>
               {allMajors
                 .filter((m) => m !== 'ANY')
                 .map((m) => (
-                  <option key={m} value={m} className="bg-[#0A1224] text-white">
+                  <option key={m} value={m} className="bg-[#141416] text-white">
                     {MAJOR_LABELS[m] || m}
                   </option>
                 ))}
@@ -207,7 +207,7 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
           </div>
 
           {/* 2. PREFERRED INDUSTRIES (Multi-select) */}
-          <div className="lg:col-span-3 relative bg-[#070b1d]/90 border border-[#1c284e] rounded-xl px-3.5 py-2 flex flex-col justify-center">
+          <div className="lg:col-span-3 relative bg-[#0F0F11]/90 border border-[#27272A] rounded-xl px-3.5 py-2 flex flex-col justify-center">
             <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 block">
               INDUSTRY (MULTI)
             </span>
@@ -223,15 +223,15 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
             </button>
 
             {showIndustryMenu && (
-              <div className="absolute left-0 top-full mt-1.5 z-30 w-64 max-h-60 overflow-y-auto rounded-xl bg-[#0b1129] border border-[#28396c] shadow-2xl p-2 space-y-1">
-                <div className="flex items-center justify-between px-2 py-1 border-b border-[#1c284e] mb-1">
+              <div className="absolute left-0 top-full mt-1.5 z-30 w-64 max-h-60 overflow-y-auto rounded-xl bg-[#141416] border border-[#27272A] shadow-2xl p-2 space-y-1">
+                <div className="flex items-center justify-between px-2 py-1 border-b border-[#27272A] mb-1">
                   <span className="text-[11px] font-semibold text-slate-400">
                     Select industries
                   </span>
                   <button
                     type="button"
                     onClick={() => updateField('industries', [])}
-                    className="text-[11px] text-blue-400 hover:underline cursor-pointer"
+                    className="text-[11px] text-brand-400 hover:underline cursor-pointer"
                   >
                     Clear all
                   </button>
@@ -241,13 +241,13 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
                   return (
                     <label
                       key={ind}
-                      className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-[#141f45] text-xs text-white cursor-pointer"
+                      className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-[#1F1F23] text-xs text-white cursor-pointer"
                     >
                       <input
                         type="checkbox"
                         checked={checked}
                         onChange={() => toggleIndustry(ind)}
-                        className="rounded border-[#334155] text-[#0066FF] focus:ring-0"
+                        className="rounded border-[#404040] text-[#157F4A] focus:ring-0"
                       />
                       <span className="truncate">{ind}</span>
                     </label>
@@ -258,7 +258,7 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
           </div>
 
           {/* 3. WORK SETTING */}
-          <div className="lg:col-span-2 bg-[#070b1d]/90 border border-[#1c284e] rounded-xl px-3.5 py-2 flex flex-col justify-center">
+          <div className="lg:col-span-2 bg-[#0F0F11]/90 border border-[#27272A] rounded-xl px-3.5 py-2 flex flex-col justify-center">
             <label
               htmlFor="match-setting"
               className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 block"
@@ -271,29 +271,29 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
               onChange={(e) => updateField('workSetting', e.target.value)}
               className="bg-transparent text-xs md:text-sm font-medium text-white focus:outline-none mt-0.5 cursor-pointer w-full"
             >
-              <option value="All" className="bg-[#0A1224] text-white">
+              <option value="All" className="bg-[#141416] text-white">
                 Any Setting
               </option>
-              <option value="HQ" className="bg-[#0A1224] text-white">
+              <option value="HQ" className="bg-[#141416] text-white">
                 HQ
               </option>
-              <option value="Field" className="bg-[#0A1224] text-white">
+              <option value="Field" className="bg-[#141416] text-white">
                 Field
               </option>
-              <option value="Plant" className="bg-[#0A1224] text-white">
+              <option value="Plant" className="bg-[#141416] text-white">
                 Plant
               </option>
-              <option value="Mixed" className="bg-[#0A1224] text-white">
+              <option value="Mixed" className="bg-[#141416] text-white">
                 Mixed
               </option>
-              <option value="Virtual" className="bg-[#0A1224] text-white">
+              <option value="Virtual" className="bg-[#141416] text-white">
                 Virtual
               </option>
             </select>
           </div>
 
           {/* 4. FREE IN (Season) */}
-          <div className="lg:col-span-2 bg-[#070b1d]/90 border border-[#1c284e] rounded-xl px-3.5 py-2 flex flex-col justify-center">
+          <div className="lg:col-span-2 bg-[#0F0F11]/90 border border-[#27272A] rounded-xl px-3.5 py-2 flex flex-col justify-center">
             <label
               htmlFor="match-season"
               className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 block"
@@ -306,28 +306,28 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
               onChange={(e) => updateField('seasonAvailable', e.target.value)}
               className="bg-transparent text-xs md:text-sm font-medium text-white focus:outline-none mt-0.5 cursor-pointer w-full"
             >
-              <option value="All" className="bg-[#0A1224] text-white">
+              <option value="All" className="bg-[#141416] text-white">
                 Any Season
               </option>
-              <option value="Spring" className="bg-[#0A1224] text-white">
+              <option value="Spring" className="bg-[#141416] text-white">
                 Spring
               </option>
-              <option value="Summer" className="bg-[#0A1224] text-white">
+              <option value="Summer" className="bg-[#141416] text-white">
                 Summer
               </option>
-              <option value="Fall" className="bg-[#0A1224] text-white">
+              <option value="Fall" className="bg-[#141416] text-white">
                 Fall
               </option>
-              <option value="Rolling" className="bg-[#0A1224] text-white">
+              <option value="Rolling" className="bg-[#141416] text-white">
                 Rolling
               </option>
-              <option value="Q1" className="bg-[#0A1224] text-white">
+              <option value="Q1" className="bg-[#141416] text-white">
                 Q1
               </option>
-              <option value="Q2" className="bg-[#0A1224] text-white">
+              <option value="Q2" className="bg-[#141416] text-white">
                 Q2
               </option>
-              <option value="Q3" className="bg-[#0A1224] text-white">
+              <option value="Q3" className="bg-[#141416] text-white">
                 Q3
               </option>
             </select>
@@ -337,7 +337,7 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
           <div className="lg:col-span-2 flex">
             <button
               type="submit"
-              className="w-full bg-[#0066FF] hover:bg-[#0055DD] text-white font-semibold text-sm rounded-xl px-4 py-2.5 flex items-center justify-center gap-2 transition-colors shadow-md cursor-pointer whitespace-nowrap shrink-0"
+              className="w-full bg-[#157F4A] hover:bg-[#11663C] text-white font-semibold text-sm rounded-xl px-4 py-2.5 flex items-center justify-center gap-2 transition-colors shadow-md cursor-pointer whitespace-nowrap shrink-0"
             >
               <span>Suggest</span>
               <ArrowRight className="w-4 h-4" />
@@ -348,7 +348,7 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
         {/* Secondary Row for the remaining 4 preferences (org type, max duration, location, min stipend) */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {/* 5. ORG TYPE */}
-          <div className="bg-[#070b1d]/75 border border-[#182244] rounded-xl px-3.5 py-1.5">
+          <div className="bg-[#0F0F11]/75 border border-[#27272A] rounded-xl px-3.5 py-1.5">
             <label
               htmlFor="match-orgtype"
               className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 block"
@@ -361,29 +361,29 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
               onChange={(e) => updateField('orgType', e.target.value)}
               className="bg-transparent text-xs font-medium text-slate-200 focus:outline-none mt-0.5 cursor-pointer w-full"
             >
-              <option value="All" className="bg-[#0A1224] text-white">
+              <option value="All" className="bg-[#141416] text-white">
                 Any Org Type
               </option>
-              <option value="MNC" className="bg-[#0A1224] text-white">
+              <option value="MNC" className="bg-[#141416] text-white">
                 MNC
               </option>
-              <option value="Local" className="bg-[#0A1224] text-white">
+              <option value="Local" className="bg-[#141416] text-white">
                 Local
               </option>
-              <option value="Local conglomerate" className="bg-[#0A1224] text-white">
+              <option value="Local conglomerate" className="bg-[#141416] text-white">
                 Local conglomerate
               </option>
-              <option value="NBFI" className="bg-[#0A1224] text-white">
+              <option value="NBFI" className="bg-[#141416] text-white">
                 NBFI
               </option>
-              <option value="NGO" className="bg-[#0A1224] text-white">
+              <option value="NGO" className="bg-[#141416] text-white">
                 NGO
               </option>
             </select>
           </div>
 
           {/* 6. MAX DURATION */}
-          <div className="bg-[#070b1d]/75 border border-[#182244] rounded-xl px-3.5 py-1.5">
+          <div className="bg-[#0F0F11]/75 border border-[#27272A] rounded-xl px-3.5 py-1.5">
             <label
               htmlFor="match-duration"
               className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 block"
@@ -401,26 +401,26 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
               }
               className="bg-transparent text-xs font-medium text-slate-200 focus:outline-none mt-0.5 cursor-pointer w-full"
             >
-              <option value="" className="bg-[#0A1224] text-white">
+              <option value="" className="bg-[#141416] text-white">
                 Any Duration
               </option>
-              <option value="3" className="bg-[#0A1224] text-white">
+              <option value="3" className="bg-[#141416] text-white">
                 Up to 3 months
               </option>
-              <option value="4" className="bg-[#0A1224] text-white">
+              <option value="4" className="bg-[#141416] text-white">
                 Up to 4 months
               </option>
-              <option value="5" className="bg-[#0A1224] text-white">
+              <option value="5" className="bg-[#141416] text-white">
                 Up to 5 months
               </option>
-              <option value="6" className="bg-[#0A1224] text-white">
+              <option value="6" className="bg-[#141416] text-white">
                 Up to 6 months
               </option>
             </select>
           </div>
 
           {/* 7. LOCATION */}
-          <div className="bg-[#070b1d]/75 border border-[#182244] rounded-xl px-3.5 py-1.5">
+          <div className="bg-[#0F0F11]/75 border border-[#27272A] rounded-xl px-3.5 py-1.5">
             <label
               htmlFor="match-location"
               className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 block"
@@ -433,26 +433,26 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
               onChange={(e) => updateField('location', e.target.value)}
               className="bg-transparent text-xs font-medium text-slate-200 focus:outline-none mt-0.5 cursor-pointer w-full"
             >
-              <option value="All" className="bg-[#0A1224] text-white">
+              <option value="All" className="bg-[#141416] text-white">
                 Any Location
               </option>
-              <option value="Dhaka" className="bg-[#0A1224] text-white">
+              <option value="Dhaka" className="bg-[#141416] text-white">
                 Dhaka
               </option>
-              <option value="Chattogram" className="bg-[#0A1224] text-white">
+              <option value="Chattogram" className="bg-[#141416] text-white">
                 Chattogram
               </option>
-              <option value="Remote" className="bg-[#0A1224] text-white">
+              <option value="Remote" className="bg-[#141416] text-white">
                 Remote
               </option>
-              <option value="Nationwide" className="bg-[#0A1224] text-white">
+              <option value="Nationwide" className="bg-[#141416] text-white">
                 Nationwide
               </option>
             </select>
           </div>
 
           {/* 8. MIN STIPEND */}
-          <div className="bg-[#070b1d]/75 border border-[#182244] rounded-xl px-3.5 py-1.5">
+          <div className="bg-[#0F0F11]/75 border border-[#27272A] rounded-xl px-3.5 py-1.5">
             <label
               htmlFor="match-stipend"
               className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 block"
@@ -470,22 +470,22 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
               }
               className="bg-transparent text-xs font-medium text-slate-200 focus:outline-none mt-0.5 cursor-pointer w-full tabular-nums"
             >
-              <option value="" className="bg-[#0A1224] text-white">
+              <option value="" className="bg-[#141416] text-white">
                 Any / Unknown OK
               </option>
-              <option value="8000" className="bg-[#0A1224] text-white">
+              <option value="8000" className="bg-[#141416] text-white">
                 BDT 8,000+/mo
               </option>
-              <option value="10000" className="bg-[#0A1224] text-white">
+              <option value="10000" className="bg-[#141416] text-white">
                 BDT 10,000+/mo
               </option>
-              <option value="15000" className="bg-[#0A1224] text-white">
+              <option value="15000" className="bg-[#141416] text-white">
                 BDT 15,000+/mo
               </option>
-              <option value="18000" className="bg-[#0A1224] text-white">
+              <option value="18000" className="bg-[#141416] text-white">
                 BDT 18,000+/mo
               </option>
-              <option value="20000" className="bg-[#0A1224] text-white">
+              <option value="20000" className="bg-[#141416] text-white">
                 BDT 20,000+/mo
               </option>
             </select>
@@ -503,10 +503,10 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
               key={entry.id}
               type="button"
               onClick={() => onSelectInternship(entry.id)}
-              className="text-left bg-[#070b1c]/95 hover:bg-[#0d1430] border border-[#1b274b] hover:border-[#35539e] rounded-xl p-3.5 transition-all group cursor-pointer"
+              className="text-left bg-[#0F0F11]/95 hover:bg-[#18181B] border border-[#27272A] hover:border-[#3F3F46] rounded-xl p-3.5 transition-all group cursor-pointer"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-bold text-white group-hover:text-blue-300 transition-colors truncate">
+                <span className="text-sm font-bold text-white group-hover:text-brand-300 transition-colors truncate">
                   {shortCompany} · {shortProg}
                 </span>
                 <span className="text-[11px] font-mono text-slate-500 tabular-nums shrink-0">

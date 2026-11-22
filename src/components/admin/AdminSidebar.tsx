@@ -114,7 +114,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       label: 'Submissions',
       icon: ClipboardList,
       badge: submissionCount > 0 ? submissionCount : undefined,
-      badgeTone: 'bg-blue-500 text-white',
+      badgeTone: 'bg-brand-500 text-white',
     },
     { id: 'roster', label: 'Student IDs', icon: Upload },
     { id: 'activities', label: 'Activities', icon: FileText },
@@ -122,10 +122,10 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   ];
 
   const asideClass = isCompact
-    ? `fixed inset-y-0 left-0 z-50 w-64 bg-[#050A18] border-r border-slate-800/80 flex flex-col justify-between p-5 h-full transition-transform duration-200 ease-out overflow-y-auto ${
+    ? `fixed inset-y-0 left-0 z-50 w-64 bg-[#0A0A0B] border-r border-slate-800/80 flex flex-col justify-between p-5 h-full transition-transform duration-200 ease-out overflow-y-auto ${
         isOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full pointer-events-none'
       }`
-    : `relative w-64 bg-[#050A18]/95 border-r border-slate-800/80 flex flex-col justify-between p-5 h-full overflow-y-auto flex-shrink-0 z-30 transition-all duration-200 ${
+    : `relative w-64 bg-[#0A0A0B]/95 border-r border-slate-800/80 flex flex-col justify-between p-5 h-full overflow-y-auto flex-shrink-0 z-30 transition-all duration-200 ${
         isOpen ? 'block' : 'hidden'
       }`;
 
@@ -179,7 +179,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                 onClick={() => onSelectTab(item.id)}
                 className={`w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                   isActive
-                    ? 'bg-[#0066FF] text-white shadow-lg shadow-blue-600/25'
+                    ? 'bg-[#157F4A] text-white shadow-lg shadow-brand-600/25'
                     : 'text-slate-400 hover:text-white hover:bg-slate-900/60'
                 }`}
               >
@@ -190,7 +190,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                 {item.badge !== undefined && item.badge > 0 && (
                   <span
                     className={`flex-shrink-0 min-w-[18px] h-[18px] rounded-full text-[10px] font-bold flex items-center justify-center px-1 ${
-                      isActive ? 'bg-white/20 text-white' : item.badgeTone || 'bg-blue-500 text-white'
+                      isActive ? 'bg-white/20 text-white' : item.badgeTone || 'bg-brand-500 text-white'
                     }`}
                   >
                     {item.badge > 99 ? '99+' : item.badge}

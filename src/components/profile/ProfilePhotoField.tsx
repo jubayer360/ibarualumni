@@ -29,7 +29,7 @@ export const ProfilePhotoField: React.FC<ProfilePhotoFieldProps> = ({ preview, o
   };
 
   return (
-    <div className="rounded-2xl border border-blue-500/25 bg-slate-900/50 p-4">
+    <div className="rounded-2xl border border-brand-500/25 bg-slate-900/50 p-4">
       <div className="mb-3">
         <p className="text-xs font-semibold text-slate-200">Profile photo</p>
         <p className="mt-0.5 text-[11px] text-slate-500">
@@ -37,11 +37,11 @@ export const ProfilePhotoField: React.FC<ProfilePhotoFieldProps> = ({ preview, o
         </p>
       </div>
       <div className="flex items-center gap-4">
-        <div className="w-20 h-20 rounded-2xl overflow-hidden bg-slate-800 border border-blue-500/30 flex-shrink-0">
+        <div className="w-20 h-20 rounded-2xl overflow-hidden bg-slate-800 border border-brand-500/30 flex-shrink-0">
           {preview ? (
             <img src={preview} alt="" className="w-full h-full object-cover object-top" />
           ) : (
-            <div className="w-full h-full bg-gradient-to-tr from-blue-700 to-indigo-600" />
+            <div className="w-full h-full bg-gradient-to-tr from-brand-700 to-indigo-600" />
           )}
         </div>
         <div>
@@ -50,7 +50,7 @@ export const ProfilePhotoField: React.FC<ProfilePhotoFieldProps> = ({ preview, o
             type="button"
             onClick={() => inputRef.current?.click()}
             disabled={busy}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white text-sm font-semibold"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 disabled:opacity-60 text-white text-sm font-semibold"
           >
             <Upload className="w-4 h-4" />
             {busy ? 'Preparing photo...' : preview ? 'Change photo' : 'Upload photo'}

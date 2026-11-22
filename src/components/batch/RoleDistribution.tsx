@@ -12,7 +12,7 @@ export const RoleDistribution: React.FC<RoleDistributionProps> = ({
   roles
 }) => {
   return (
-    <div className="bg-[#070D1F]/90 border border-blue-500/20 rounded-2xl p-6 sm:p-8 backdrop-blur-md shadow-[0_8px_32px_-10px_rgba(0,0,0,0.6)]">
+    <div className="bg-[#0F0F11]/90 border border-brand-500/20 rounded-2xl p-6 sm:p-8 backdrop-blur-md shadow-[0_8px_32px_-10px_rgba(0,0,0,0.6)]">
       {/* Section Title & Subtitle */}
       <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
         Roles

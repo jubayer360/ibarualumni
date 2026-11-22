@@ -14,7 +14,7 @@ export const DistributionBar: React.FC<DistributionBarProps> = ({
   const clamped = Math.min(100, Math.max(0, percentage));
 
   return (
-    <div className={`w-full bg-[#071328] rounded-full h-3.5 sm:h-4 overflow-hidden border border-slate-800/80 relative flex items-center ${className}`}>
+    <div className={`w-full bg-[#0F0F11] rounded-full h-3.5 sm:h-4 overflow-hidden border border-slate-800/80 relative flex items-center ${className}`}>
       <div
         className={`h-full rounded-full transition-all duration-700 ease-out shadow-xs ${barColor}`}
         style={{ width: `${clamped}%` }}

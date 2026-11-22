@@ -60,7 +60,7 @@ const Field: React.FC<{ label: string; value: string; mono?: boolean }> = ({ lab
 );
 
 const Section: React.FC<{ title: string; icon?: React.ReactNode; children: React.ReactNode }> = ({ title, icon, children }) => (
-  <section className="rounded-2xl border border-slate-800/90 bg-[#091124]/70 p-4">
+  <section className="rounded-2xl border border-slate-800/90 bg-[#141416]/70 p-4">
     <h3 className="text-xs font-semibold text-slate-300 mb-3 flex items-center gap-1.5">
       {icon}
       {title}
@@ -156,7 +156,7 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({ ta
   return (
     <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center bg-black/85 backdrop-blur-md sm:p-4 animate-overlay-fade">
-      <div className="w-full sm:max-w-3xl bg-[#070D1F] sm:border border-blue-500/30 sm:rounded-3xl shadow-2xl flex flex-col max-h-[100dvh] sm:max-h-[90dvh] animate-pop-in">
+      <div className="w-full sm:max-w-3xl bg-[#0F0F11] sm:border border-brand-500/30 sm:rounded-3xl shadow-2xl flex flex-col max-h-[100dvh] sm:max-h-[90dvh] animate-pop-in">
         {/* Header */}
         <div className="flex items-start justify-between gap-3 px-4 sm:px-6 pt-4 sm:pt-5 pb-3 border-b border-slate-800/80">
           <div className="min-w-0">
@@ -244,12 +244,12 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({ ta
                 {(text(payload.linkedin_url) || text(payload.facebook_url)) && (
                   <div className="flex flex-wrap gap-2 mt-3">
                     {text(payload.linkedin_url) && (
-                      <a href={text(payload.linkedin_url)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#0A66C2]/20 border border-[#0A66C2]/40 text-[11px] text-blue-200">
+                      <a href={text(payload.linkedin_url)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#0A66C2]/20 border border-[#0A66C2]/40 text-[11px] text-brand-200">
                         <Linkedin className="w-3.5 h-3.5" /> LinkedIn
                       </a>
                     )}
                     {text(payload.facebook_url) && (
-                      <a href={text(payload.facebook_url)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-500/10 border border-blue-500/30 text-[11px] text-blue-200">
+                      <a href={text(payload.facebook_url)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-brand-500/10 border border-brand-500/30 text-[11px] text-brand-200">
                         <Facebook className="w-3.5 h-3.5" /> Facebook
                       </a>
                     )}
@@ -263,7 +263,7 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({ ta
                 </Section>
               )}
 
-              <Section title={`Career history (${employment.length})`} icon={<Briefcase className="w-3.5 h-3.5 text-blue-400" />}>
+              <Section title={`Career history (${employment.length})`} icon={<Briefcase className="w-3.5 h-3.5 text-brand-400" />}>
                 {employment.length === 0 ? (
                   <p className="text-xs text-slate-600 italic">No roles added.</p>
                 ) : (
@@ -323,7 +323,7 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({ ta
 
         {/* Footer actions */}
         {!editing && (
-          <div className="border-t border-slate-800/80 px-4 sm:px-6 py-3 space-y-2.5 bg-[#070D1F] sm:rounded-b-3xl pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="border-t border-slate-800/80 px-4 sm:px-6 py-3 space-y-2.5 bg-[#0F0F11] sm:rounded-b-3xl pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             {actionError && <p className="text-xs text-rose-300">{actionError}</p>}
             {isPending && (
               <input
@@ -331,7 +331,7 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({ ta
                 value={note}
                 onChange={(event) => setNote(event.target.value)}
                 placeholder="Note for the record (optional)"
-                className="w-full bg-[#0A1224] border border-slate-800 focus:border-blue-500 rounded-xl px-3.5 py-2.5 text-base sm:text-xs text-white placeholder-slate-500 focus:outline-none"
+                className="w-full bg-[#141416] border border-slate-800 focus:border-brand-500 rounded-xl px-3.5 py-2.5 text-base sm:text-xs text-white placeholder-slate-500 focus:outline-none"
               />
             )}
             <div className="flex flex-wrap items-center gap-2">
@@ -340,7 +340,7 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({ ta
                   type="button"
                   onClick={() => setEditing(true)}
                   disabled={busy}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-blue-600/20 hover:bg-blue-600/30 text-blue-200 border border-blue-500/30 cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-brand-600/20 hover:bg-brand-600/30 text-brand-200 border border-brand-500/30 cursor-pointer disabled:opacity-50"
                 >
                   <Pencil className="w-3.5 h-3.5" /> Edit
                 </button>

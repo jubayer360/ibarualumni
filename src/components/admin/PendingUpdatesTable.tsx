@@ -16,7 +16,7 @@ export const PendingUpdatesTable: React.FC<PendingUpdatesTableProps> = ({
   onViewAll
 }) => {
   return (
-    <div className="bg-[#070D1F]/90 border border-blue-500/20 rounded-2xl p-5 sm:p-6 mb-7 backdrop-blur-md shadow-[0_8px_32px_-10px_rgba(0,0,0,0.6)]">
+    <div className="bg-[#0F0F11]/90 border border-brand-500/20 rounded-2xl p-5 sm:p-6 mb-7 backdrop-blur-md shadow-[0_8px_32px_-10px_rgba(0,0,0,0.6)]">
       {/* Header */}
       <div className="flex items-center justify-between gap-4 mb-5">
         <div>
@@ -31,7 +31,7 @@ export const PendingUpdatesTable: React.FC<PendingUpdatesTableProps> = ({
         {onViewAll && (
           <button
             onClick={onViewAll}
-            className="text-xs font-semibold text-blue-400 hover:text-blue-300 flex items-center gap-1 transition-colors cursor-pointer group"
+            className="text-xs font-semibold text-brand-400 hover:text-brand-300 flex items-center gap-1 transition-colors cursor-pointer group"
           >
             <span>View all</span>
             <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
@@ -68,7 +68,7 @@ export const PendingUpdatesTable: React.FC<PendingUpdatesTableProps> = ({
                     key={item.id}
                     className={`transition-colors ${
                       isSelected 
-                        ? 'bg-blue-600/10' 
+                        ? 'bg-brand-600/10' 
                         : 'hover:bg-slate-900/40'
                     }`}
                   >
@@ -134,7 +134,7 @@ export const PendingUpdatesTable: React.FC<PendingUpdatesTableProps> = ({
                         className={`px-3 py-1.5 rounded-xl font-semibold text-xs transition-all cursor-pointer ${
                           isSelected
                             ? 'bg-white text-slate-900 shadow-sm'
-                            : 'bg-[#0066FF] hover:bg-[#0055DD] text-white shadow-xs'
+                            : 'bg-[#157F4A] hover:bg-[#11663C] text-white shadow-xs'
                         }`}
                       >
                         Review

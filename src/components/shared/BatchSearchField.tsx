@@ -21,7 +21,7 @@ export const BatchSearchField: React.FC<BatchSearchFieldProps> = ({
   onChange,
   required = true,
   placeholder = 'Search batches, for example BBA 06',
-  className = 'w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500/50',
+  className = 'w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-500/50',
 }) => {
   const selected = options.find((option) => option.value === value);
   const [query, setQuery] = useState(selected?.label || '');
@@ -60,7 +60,7 @@ export const BatchSearchField: React.FC<BatchSearchFieldProps> = ({
         autoComplete="off"
       />
       {open && (
-        <ul className="absolute z-30 mt-1 max-h-52 w-full overflow-auto rounded-lg border border-slate-700 bg-[#0B1224] py-1 shadow-xl">
+        <ul className="absolute z-30 mt-1 max-h-52 w-full overflow-auto rounded-lg border border-slate-700 bg-[#141416] py-1 shadow-xl">
           {!query.trim() ? (
             <li className="px-3 py-2 text-[11px] text-slate-400">Type to search batches, for example BBA 06 or MBA.</li>
           ) : matches.length === 0 ? (
@@ -70,7 +70,7 @@ export const BatchSearchField: React.FC<BatchSearchFieldProps> = ({
               <li key={option.value}>
                 <button
                   type="button"
-                  className="w-full px-3 py-2 text-left text-xs text-slate-200 hover:bg-blue-600/20 cursor-pointer"
+                  className="w-full px-3 py-2 text-left text-xs text-slate-200 hover:bg-brand-600/20 cursor-pointer"
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => {
                     onChange(option.value);

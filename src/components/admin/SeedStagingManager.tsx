@@ -196,7 +196,7 @@ export const SeedStagingManager: React.FC = () => {
         </div>
         <div className="p-4 rounded-xl bg-slate-900 border border-slate-800">
           <span className="text-[11px] text-slate-400 block">Not signed up</span>
-          <span className="text-2xl font-bold text-blue-400">{rosterStats.available}</span>
+          <span className="text-2xl font-bold text-brand-400">{rosterStats.available}</span>
           <span className="text-[10px] text-slate-500 block mt-0.5">Available to claim</span>
         </div>
         <div className="p-4 rounded-xl bg-slate-900 border border-slate-800">
@@ -221,7 +221,7 @@ export const SeedStagingManager: React.FC = () => {
           onClick={() => setActiveTab('all')}
           className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
             activeTab === 'all'
-              ? 'bg-blue-600 text-white shadow-sm'
+              ? 'bg-brand-600 text-white shadow-sm'
               : 'text-slate-400 hover:text-white bg-slate-800'
           }`}
         >
@@ -231,7 +231,7 @@ export const SeedStagingManager: React.FC = () => {
           onClick={() => setActiveTab('import')}
           className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'import'
-              ? 'bg-blue-600 text-white shadow-sm'
+              ? 'bg-brand-600 text-white shadow-sm'
               : 'text-slate-400 hover:text-white bg-slate-800'
           }`}
         >
@@ -245,7 +245,7 @@ export const SeedStagingManager: React.FC = () => {
         <div className="p-6 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-6 font-[Arial,Helvetica,sans-serif]">
           <div>
             <h3 className="text-base font-bold text-white flex items-center gap-2">
-              <FileSpreadsheet className="w-4 h-4 text-blue-400" />
+              <FileSpreadsheet className="w-4 h-4 text-brand-400" />
               <span>Super Admin Student ID Import & Validation</span>
             </h3>
             <p className="text-xs text-slate-400 mt-1">
@@ -262,7 +262,7 @@ export const SeedStagingManager: React.FC = () => {
                 id="target-batch"
                 value={importBatchId}
                 onChange={(e) => setImportBatchId(e.target.value)}
-                className="w-full max-w-sm bg-[#070D1F] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500 cursor-pointer font-[Arial,Helvetica,sans-serif]"
+                className="w-full max-w-sm bg-[#0F0F11] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-500 cursor-pointer font-[Arial,Helvetica,sans-serif]"
               >
                 {batches.length === 0 && <option value="">No batches yet</option>}
                 {batches.map((batch) => (
@@ -295,7 +295,7 @@ export const SeedStagingManager: React.FC = () => {
                   };
                   reader.readAsText(file);
                 }}
-                className="block w-full text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-600 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-white font-[Arial,Helvetica,sans-serif]"
+                className="block w-full text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-600 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-white font-[Arial,Helvetica,sans-serif]"
               />
             </div>
 
@@ -308,7 +308,7 @@ export const SeedStagingManager: React.FC = () => {
                 value={importInput}
                 onChange={(e) => setImportInput(e.target.value)}
                 placeholder={'2113285102\n2113285103, Karim'}
-                className="w-full bg-[#070D1F] border border-slate-800 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-blue-500 font-[Arial,Helvetica,sans-serif]"
+                className="w-full bg-[#0F0F11] border border-slate-800 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-brand-500 font-[Arial,Helvetica,sans-serif]"
               />
               <p className="text-[11px] text-slate-400 mt-1.5 leading-relaxed">
                 Enter one student ID per line (e.g. <span className="font-mono text-slate-300">1111111111</span>) or with name (e.g. <span className="font-mono text-slate-300">1111111111, Karim</span>). If the student ID is already there, only the name will be taken. If both are already there, it will be flagged as duplicate and rejected.
@@ -320,7 +320,7 @@ export const SeedStagingManager: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowImportReport(true)}
-                  className="mr-auto inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-blue-300 hover:text-white cursor-pointer"
+                  className="mr-auto inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-brand-300 hover:text-white cursor-pointer"
                 >
                   <ClipboardList className="w-3.5 h-3.5" />
                   View last import report
@@ -336,7 +336,7 @@ export const SeedStagingManager: React.FC = () => {
               <button
                 type="submit"
                 disabled={importing}
-                className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition-all shadow-md shadow-blue-600/30 cursor-pointer flex items-center gap-2 disabled:opacity-60 disabled:cursor-wait"
+                className="px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold transition-all shadow-md shadow-brand-600/30 cursor-pointer flex items-center gap-2 disabled:opacity-60 disabled:cursor-wait"
               >
                 <Upload className="w-3.5 h-3.5" />
                 <span>{importing ? 'Adding...' : 'Add student IDs'}</span>
@@ -360,7 +360,7 @@ export const SeedStagingManager: React.FC = () => {
                 placeholder="Search by student ID, name, or batch"
                 value={rosterSearch}
                 onChange={(e) => setRosterSearch(e.target.value)}
-                className="w-full bg-[#070D1F] border border-slate-800 rounded-xl pl-9 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 font-[Arial,Helvetica,sans-serif]"
+                className="w-full bg-[#0F0F11] border border-slate-800 rounded-xl pl-9 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-brand-500 font-[Arial,Helvetica,sans-serif]"
               />
             </div>
           </div>
@@ -393,7 +393,7 @@ export const SeedStagingManager: React.FC = () => {
                   const signedUp = rec.claim_status === 'claimed';
                   return (
                     <tr key={rec.id} className="hover:bg-slate-900/50">
-                      <td className="py-2 px-3 text-blue-400 font-bold">{rec.student_id}</td>
+                      <td className="py-2 px-3 text-brand-400 font-bold">{rec.student_id}</td>
                       <td className={`py-2 px-3 font-medium ${rec.official_name ? 'text-slate-100' : 'text-slate-500'}`}>
                         {rec.official_name || '—'}
                       </td>
@@ -425,7 +425,7 @@ export const SeedStagingManager: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => setEditingRoster(rec)}
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-600/20 text-blue-200 border border-blue-500/30 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-brand-600/20 text-brand-200 border border-brand-500/30 cursor-pointer"
                           >
                             <Pencil className="w-3 h-3" />
                             Edit

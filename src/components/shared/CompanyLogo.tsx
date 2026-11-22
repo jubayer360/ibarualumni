@@ -144,7 +144,7 @@ export const CompanyLogo: React.FC<CompanyLogoProps> = ({
   }
 
   return (
-    <div className={`${currentSize} rounded bg-slate-800 border border-slate-700 flex items-center justify-center text-[10px] text-blue-400 font-bold flex-shrink-0 ${className}`}>
+    <div className={`${currentSize} rounded bg-slate-800 border border-slate-700 flex items-center justify-center text-[10px] text-brand-400 font-bold flex-shrink-0 ${className}`}>
       {initial}
     </div>
   );

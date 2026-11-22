@@ -118,7 +118,7 @@ export const InternshipDetail: React.FC<InternshipDetailProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigateCompany(siteCompanyRecord.slug)}
-                    className="inline-flex items-center gap-1 text-blue-400 hover:text-blue-300 font-medium transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 text-brand-400 hover:text-brand-300 font-medium transition-colors cursor-pointer"
                   >
                     <span>
                       {alumniCount > 0 && fullDirectory ? `${siteCompanyRecord.name} · ${alumniCount} IBA alumni` : `${siteCompanyRecord.name} company page`}
@@ -146,20 +146,20 @@ export const InternshipDetail: React.FC<InternshipDetailProps> = ({
                   <Check className="w-3 h-3" /> Verified{entry.last_checked ? ` ${entry.last_checked.slice(0, 4)}` : ''}
                 </span>
               ) : (
-                <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-[#161f38] text-slate-400 border border-[#26355e]">
+                <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-[#1F1F23] text-slate-400 border border-[#27272A]">
                   Unverified circular
                 </span>
               )}
               {entry.stages[0] &&
                 entry.stages[0].toLowerCase().includes('one function') && (
-                  <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-[#111936] text-slate-300 border border-[#243463]">
+                  <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-[#18181B] text-slate-300 border border-[#27272A]">
                     {entry.stages[0]}
                   </span>
                 )}
               {entry.majors.map((m) => (
                 <span
                   key={m}
-                  className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-[#0f1734] text-slate-300 border border-[#22315e]"
+                  className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-[#18181B] text-slate-300 border border-[#27272A]"
                 >
                   {m}
                 </span>
@@ -227,7 +227,7 @@ export const InternshipDetail: React.FC<InternshipDetailProps> = ({
                   key={idx}
                   className="flex items-start gap-3 text-xs md:text-sm text-slate-300"
                 >
-                  <span className="w-5 h-5 rounded-full border border-[#3b528f] bg-[#101938] text-blue-300 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
+                  <span className="w-5 h-5 rounded-full border border-[#3F3F46] bg-[#18181B] text-brand-300 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
                     {idx + 1}
                   </span>
                   <span className="leading-relaxed">{stage}</span>
@@ -249,7 +249,7 @@ export const InternshipDetail: React.FC<InternshipDetailProps> = ({
                       key={idx}
                       className="flex items-start gap-2.5 text-xs text-slate-400"
                     >
-                      <span className="w-4 h-4 rounded-full border border-[#293860] text-slate-500 text-[10px] font-semibold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
+                      <span className="w-4 h-4 rounded-full border border-[#27272A] text-slate-500 text-[10px] font-semibold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
                         {idx + 1}
                       </span>
                       <span>{stage}</span>
@@ -343,7 +343,7 @@ export const InternshipDetail: React.FC<InternshipDetailProps> = ({
               <ul className="space-y-2 text-xs md:text-sm text-slate-300">
                 {entry.tips.map((tip, i) => (
                   <li key={i} className="flex items-start gap-2.5">
-                    <span className="text-blue-400 font-bold">·</span>
+                    <span className="text-brand-400 font-bold">·</span>
                     <span>{tip}</span>
                   </li>
                 ))}
@@ -380,7 +380,7 @@ export const InternshipDetail: React.FC<InternshipDetailProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigateCompany(siteCompanyRecord.slug)}
-                className="text-xs font-medium text-blue-400 hover:text-blue-300 transition-colors cursor-pointer whitespace-nowrap"
+                className="text-xs font-medium text-brand-400 hover:text-brand-300 transition-colors cursor-pointer whitespace-nowrap"
               >
                 Company page →
               </button>
@@ -408,10 +408,10 @@ export const InternshipDetail: React.FC<InternshipDetailProps> = ({
                     key={alumnus.id}
                     type="button"
                     onClick={() => onSelectProfile(alumnus.slug)}
-                    className="w-full text-left flex items-center justify-between gap-3 bg-[#0A1224] hover:bg-white/[0.03] border border-slate-800 hover:border-blue-500/40 rounded-xl px-3.5 py-2.5 transition-all cursor-pointer group"
+                    className="w-full text-left flex items-center justify-between gap-3 bg-[#141416] hover:bg-white/[0.03] border border-slate-800 hover:border-brand-500/40 rounded-xl px-3.5 py-2.5 transition-all cursor-pointer group"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-lg overflow-hidden bg-slate-800 border border-slate-700 text-blue-300 font-bold text-xs flex items-center justify-center shrink-0">
+                      <div className="w-9 h-9 rounded-lg overflow-hidden bg-slate-800 border border-slate-700 text-brand-300 font-bold text-xs flex items-center justify-center shrink-0">
                         {alumnus.avatar_url ? (
                           <img src={alumnus.avatar_url} alt="" className="w-full h-full object-cover" loading="lazy" />
                         ) : (
@@ -420,7 +420,7 @@ export const InternshipDetail: React.FC<InternshipDetailProps> = ({
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-sm font-bold text-white truncate group-hover:text-blue-300 transition-colors">
+                          <span className="text-sm font-bold text-white truncate group-hover:text-brand-300 transition-colors">
                             {alumnus.display_name}
                           </span>
                           {alumnus.is_verified !== false && <VerifiedBadge className="w-3.5 h-3.5 shrink-0" />}
@@ -455,7 +455,7 @@ export const InternshipDetail: React.FC<InternshipDetailProps> = ({
                     href={url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs md:text-sm font-medium text-blue-400 hover:text-blue-300 hover:underline"
+                    className="inline-flex items-center gap-1 text-xs md:text-sm font-medium text-brand-400 hover:text-brand-300 hover:underline"
                   >
                     <span>{formatExternalLinkLabel(url)}</span>
                     <ExternalLink className="w-3 h-3" />
@@ -479,7 +479,7 @@ export const InternshipDetail: React.FC<InternshipDetailProps> = ({
                       href={url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-medium text-blue-400 hover:text-blue-300 hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-brand-400 hover:text-brand-300 hover:underline"
                     >
                       <span>{formatExternalLinkLabel(url)}</span>
                       <ExternalLink className="w-3 h-3" />

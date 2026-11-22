@@ -115,7 +115,7 @@ const CompanySuggestInput: React.FC<{
         aria-expanded={open}
         aria-autocomplete="list"
         aria-controls={listId}
-        className="w-full bg-slate-900 border border-slate-800 rounded-lg pl-3 pr-8 py-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-blue-500/50"
+        className="w-full bg-slate-900 border border-slate-800 rounded-lg pl-3 pr-8 py-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-brand-500/50"
       />
       <button
         type="button"
@@ -131,14 +131,14 @@ const CompanySuggestInput: React.FC<{
         <ul
           id={listId}
           role="listbox"
-          className="absolute z-30 mt-1 max-h-52 w-full overflow-auto rounded-lg border border-slate-700 bg-[#0B1224] py-1 shadow-xl"
+          className="absolute z-30 mt-1 max-h-52 w-full overflow-auto rounded-lg border border-slate-700 bg-[#141416] py-1 shadow-xl"
         >
           {matches.map((org, index) => (
             <li key={org.id} role="option" aria-selected={index === active}>
               <button
                 type="button"
                 className={`w-full px-3 py-2 text-left text-xs cursor-pointer ${
-                  index === active ? 'bg-blue-600/20 text-white' : 'text-slate-200 hover:bg-blue-600/20'
+                  index === active ? 'bg-brand-600/20 text-white' : 'text-slate-200 hover:bg-brand-600/20'
                 }`}
                 onMouseDown={(event) => event.preventDefault()}
                 onMouseEnter={() => setActive(index)}
@@ -152,7 +152,7 @@ const CompanySuggestInput: React.FC<{
             <li role="option" aria-selected={matches.length === 0}>
               <button
                 type="button"
-                className="w-full px-3 py-2 text-left text-xs text-blue-300 hover:bg-blue-600/20 cursor-pointer"
+                className="w-full px-3 py-2 text-left text-xs text-brand-300 hover:bg-brand-600/20 cursor-pointer"
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => choose(value.trim())}
               >
@@ -245,7 +245,7 @@ const JobRoleSuggestInput: React.FC<{
         aria-expanded={open}
         aria-autocomplete="list"
         aria-controls={listId}
-        className="w-full bg-slate-900 border border-slate-800 rounded-lg pl-3 pr-8 py-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-blue-500/50"
+        className="w-full bg-slate-900 border border-slate-800 rounded-lg pl-3 pr-8 py-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-brand-500/50"
       />
       <button
         type="button"
@@ -261,7 +261,7 @@ const JobRoleSuggestInput: React.FC<{
         <ul
           id={listId}
           role="listbox"
-          className="absolute z-30 mt-1 max-h-52 w-full overflow-auto rounded-lg border border-slate-700 bg-[#0B1224] py-1 shadow-xl"
+          className="absolute z-30 mt-1 max-h-52 w-full overflow-auto rounded-lg border border-slate-700 bg-[#141416] py-1 shadow-xl"
         >
           {matches.map((role, index) => (
             <li key={role.id} role="option" aria-selected={index === active}>
@@ -462,7 +462,7 @@ export const RoleHistoryFields: React.FC<RoleHistoryFieldsProps> = ({
               <select
                 value={role.employment_type}
                 onChange={(event) => update(role.key, { employment_type: event.target.value as EmploymentType })}
-                className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500/50"
+                className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-500/50"
               >
                 {sortByLabel(types, (type) => TYPE_LABEL[type]).map((type) => (
                   <option key={type} value={type}>{TYPE_LABEL[type]}</option>
@@ -487,7 +487,7 @@ export const RoleHistoryFields: React.FC<RoleHistoryFieldsProps> = ({
                   update(role.key, { start_year: event.target.value.replace(/\D/g, '').slice(0, 4) })
                 }
                 placeholder="e.g. 2021"
-                className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-blue-500/50"
+                className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-brand-500/50"
               />
             </div>
             {!role.is_current && (
@@ -501,7 +501,7 @@ export const RoleHistoryFields: React.FC<RoleHistoryFieldsProps> = ({
                     update(role.key, { end_year: event.target.value.replace(/\D/g, '').slice(0, 4) })
                   }
                   placeholder="e.g. 2024"
-                  className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-blue-500/50"
+                  className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-brand-500/50"
                 />
               </div>
             )}

@@ -39,13 +39,13 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({ src, alt, onClose 
         <img
           src={src}
           alt={alt}
-          className="block w-[min(78vw,340px)] aspect-square object-cover object-top rounded-2xl border-2 border-blue-500/35 shadow-2xl shadow-black/60"
+          className="block w-[min(78vw,340px)] aspect-square object-cover object-top rounded-2xl border-2 border-brand-500/35 shadow-2xl shadow-black/60"
         />
         <button
           type="button"
           onClick={onClose}
           aria-label="Close photo"
-          className="absolute -top-3 -right-3 w-9 h-9 rounded-full bg-[#0E172C] border border-slate-700 text-slate-200 hover:text-white hover:bg-slate-800 flex items-center justify-center shadow-lg cursor-pointer"
+          className="absolute -top-3 -right-3 w-9 h-9 rounded-full bg-[#18181B] border border-slate-700 text-slate-200 hover:text-white hover:bg-slate-800 flex items-center justify-center shadow-lg cursor-pointer"
         >
           <X className="w-4 h-4 stroke-[2.5]" />
         </button>

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Mail, Lock, Eye, EyeOff, ArrowRight, ArrowLeft, ShieldAlert } from 'lucide-react';
 import ruLogo from '../../rulogo.png';
 import { adminAuthService } from '../../services/admin-auth-service';
+import { MarketBackdrop } from '../shared/MarketBackdrop';
 
 interface AdminLoginViewProps {
   onLoginSuccess: () => void;
@@ -39,10 +40,9 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#040711] flex flex-col justify-center items-center px-4 sm:px-6 relative selection:bg-blue-600 selection:text-white overflow-hidden py-10">
+    <div className="min-h-screen bg-[#0A0A0B] flex flex-col justify-center items-center px-4 sm:px-6 relative selection:bg-brand-600 selection:text-white overflow-hidden py-10">
       {/* Planetary Orbitals Background matching reference image */}
-      <div className="celestial-orbit-left" />
-      <div className="celestial-orbit-right" />
+      <MarketBackdrop />
 
       {/* Back to Public Site link */}
       <div className="absolute top-6 left-6 z-20">
@@ -57,7 +57,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
 
       {/* Centered Glass Login Card */}
       <div className="w-full max-w-md relative z-10 animate-in fade-in zoom-in-95 duration-200">
-        <div className="bg-[#070D1F]/90 border border-blue-500/25 rounded-3xl p-8 sm:p-10 backdrop-blur-xl shadow-[0_16px_48px_-12px_rgba(0,0,0,0.8)]">
+        <div className="bg-[#0F0F11]/90 border border-brand-500/25 rounded-3xl p-8 sm:p-10 backdrop-blur-xl shadow-[0_16px_48px_-12px_rgba(0,0,0,0.8)]">
           {/* Institutional Logo / Brand */}
           <div className="flex flex-col items-center text-center mb-7">
             <div className="w-14 h-14 rounded-2xl flex items-center justify-center mb-3.5">
@@ -110,7 +110,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="Enter admin email"
-                  className="w-full bg-[#0A1224] border border-slate-800 focus:border-blue-500 rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none transition-colors"
+                  className="w-full bg-[#141416] border border-slate-800 focus:border-brand-500 rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none transition-colors"
                 />
               </div>
             </div>
@@ -130,7 +130,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter password"
-                  className="w-full bg-[#0A1224] border border-slate-800 focus:border-blue-500 rounded-xl pl-10 pr-10 py-2.5 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none transition-colors"
+                  className="w-full bg-[#141416] border border-slate-800 focus:border-brand-500 rounded-xl pl-10 pr-10 py-2.5 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none transition-colors"
                 />
                 <button
                   type="button"
@@ -154,7 +154,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="w-4 h-4 rounded bg-[#0A1224] border-slate-700 text-blue-600 focus:ring-0 focus:ring-offset-0 cursor-pointer"
+                  className="w-4 h-4 rounded bg-[#141416] border-slate-700 text-brand-600 focus:ring-0 focus:ring-offset-0 cursor-pointer"
                 />
                 <span>Keep session active</span>
               </label>
@@ -164,7 +164,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full mt-2 py-3 px-4 rounded-xl font-semibold text-xs sm:text-sm bg-[#0066FF] hover:bg-[#0055DD] text-white flex items-center justify-center gap-2 transition-all shadow-lg shadow-blue-600/30 cursor-pointer disabled:opacity-60 active:scale-[0.99]"
+              className="w-full mt-2 py-3 px-4 rounded-xl font-semibold text-xs sm:text-sm bg-[#157F4A] hover:bg-[#11663C] text-white flex items-center justify-center gap-2 transition-all shadow-lg shadow-brand-600/30 cursor-pointer disabled:opacity-60 active:scale-[0.99]"
             >
               <span>{isLoading ? 'Authenticating...' : 'Sign In'}</span>
               <ArrowRight className="w-4 h-4" />

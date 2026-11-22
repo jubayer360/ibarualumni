@@ -52,10 +52,10 @@ export const AdminSupabaseView: React.FC = () => {
   return (
     <div className="space-y-8 animate-in fade-in duration-200">
       {/* 1. Header Overview Banner */}
-      <div className="p-6 rounded-2xl bg-gradient-to-r from-[#070E24] via-[#0B1536] to-[#070E24] border border-blue-500/20 shadow-xl relative overflow-hidden">
+      <div className="p-6 rounded-2xl bg-gradient-to-r from-[#0F0F11] via-[#18181B] to-[#0F0F11] border border-brand-500/20 shadow-xl relative overflow-hidden">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
           <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-xl bg-blue-600/20 border border-blue-500/40 flex items-center justify-center flex-shrink-0 text-blue-400">
+            <div className="w-12 h-12 rounded-xl bg-brand-600/20 border border-brand-500/40 flex items-center justify-center flex-shrink-0 text-brand-400">
               <Database className="w-6 h-6 stroke-[1.8]" />
             </div>
             <div>
@@ -85,7 +85,7 @@ export const AdminSupabaseView: React.FC = () => {
               </p>
               <div className="flex items-center gap-4 mt-3 text-xs font-mono text-slate-400">
                 <span className="flex items-center gap-1">
-                  <Globe className="w-3.5 h-3.5 text-blue-400" />
+                  <Globe className="w-3.5 h-3.5 text-brand-400" />
                   <span className="text-slate-300 truncate max-w-xs">{getActiveSupabaseUrl()}</span>
                 </span>
                 <span className="text-slate-600">|</span>
@@ -105,7 +105,7 @@ export const AdminSupabaseView: React.FC = () => {
             <button
               onClick={handleRunDiagnostics}
               disabled={isRunningDiag}
-              className="px-4 py-2.5 rounded-xl text-xs font-semibold bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/40 hover:border-blue-500 flex items-center gap-2 transition-all cursor-pointer shadow-sm disabled:opacity-50"
+              className="px-4 py-2.5 rounded-xl text-xs font-semibold bg-brand-600/20 hover:bg-brand-600/30 text-brand-300 border border-brand-500/40 hover:border-brand-500 flex items-center gap-2 transition-all cursor-pointer shadow-sm disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isRunningDiag ? 'animate-spin' : ''}`} />
               <span>{isRunningDiag ? 'Testing Connection...' : 'Test Connection'}</span>
@@ -115,7 +115,7 @@ export const AdminSupabaseView: React.FC = () => {
               href={projectUrl}
               target="_blank"
               rel="noreferrer"
-              className="px-4 py-2.5 rounded-xl text-xs font-semibold bg-[#0066FF] hover:bg-[#0055DD] text-white flex items-center gap-2 transition-all cursor-pointer shadow-lg shadow-blue-600/25"
+              className="px-4 py-2.5 rounded-xl text-xs font-semibold bg-[#157F4A] hover:bg-[#11663C] text-white flex items-center gap-2 transition-all cursor-pointer shadow-lg shadow-brand-600/25"
             >
               <span>Open Supabase project</span>
               <ExternalLink className="w-3.5 h-3.5" />
@@ -127,7 +127,7 @@ export const AdminSupabaseView: React.FC = () => {
       {report && report.connectionVerified && report.hasPermissionIssues && (
         <div className="p-6 rounded-2xl bg-slate-950/60 border border-slate-700/80 shadow-xl space-y-3">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center flex-shrink-0 text-blue-300">
+            <div className="w-10 h-10 rounded-xl bg-brand-500/15 border border-brand-500/30 flex items-center justify-center flex-shrink-0 text-brand-300">
               <ShieldCheck className="w-5 h-5 stroke-[2]" />
             </div>
             <div className="flex-1">
@@ -136,8 +136,8 @@ export const AdminSupabaseView: React.FC = () => {
               </h3>
               <p className="text-xs text-slate-300 mt-1 leading-relaxed">
                 The publishable key can reach Supabase, and protected tables stay hidden until someone signs in.
-                Access is limited to Super Admin, Admin, Alumni, and Viewer through <code className="text-blue-300 font-mono">public.user_roles</code>.
-                Schema changes belong in <code className="text-blue-300 font-mono">supabase/migrations</code>.
+                Access is limited to Super Admin, Admin, Alumni, and Viewer through <code className="text-brand-300 font-mono">public.user_roles</code>.
+                Schema changes belong in <code className="text-brand-300 font-mono">supabase/migrations</code>.
               </p>
             </div>
           </div>
@@ -145,7 +145,7 @@ export const AdminSupabaseView: React.FC = () => {
       )}
 
       {/* 3. Table Diagnostics Matrix */}
-      <div className="bg-[#050A18]/90 border border-slate-800/80 rounded-2xl p-6 shadow-xl space-y-4">
+      <div className="bg-[#0A0A0B]/90 border border-slate-800/80 rounded-2xl p-6 shadow-xl space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-slate-800/80">
           <div>
             <h3 className="text-base font-bold text-white">Database Tables Health</h3>
@@ -180,7 +180,7 @@ export const AdminSupabaseView: React.FC = () => {
                         </span>
                       )}
                       {t.status === 'protected' && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/15 text-blue-300 border border-blue-500/30">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-brand-500/15 text-brand-300 border border-brand-500/30">
                           <ShieldCheck className="w-3 h-3" /> RLS
                         </span>
                       )}

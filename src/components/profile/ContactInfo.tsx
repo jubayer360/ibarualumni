@@ -20,7 +20,7 @@ const SignInButtons: React.FC<{ onNavigate: ContactInfoProps['onNavigate'] }> = 
   <div className="mt-3 flex flex-wrap items-center gap-2">
     <a
       {...linkProps('login', onNavigate)}
-      className="rounded-full bg-[#0066FF] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-blue-600"
+      className="rounded-full bg-[#157F4A] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-brand-600"
     >
       Log in
     </a>
@@ -62,13 +62,13 @@ export const ContactInfo: React.FC<ContactInfoProps> = ({ name, email, phone, ca
       <div className="flex flex-col gap-1.5 text-sm">
 
         {email && (
-          <a href={`mailto:${email}`} className="inline-flex min-w-0 items-center gap-2 text-slate-100 hover:text-blue-300">
+          <a href={`mailto:${email}`} className="inline-flex min-w-0 items-center gap-2 text-slate-100 hover:text-brand-300">
             <Mail className="h-4 w-4 flex-shrink-0 text-slate-500" />
             <span className="break-all">{email}</span>
           </a>
         )}
         {phone && (
-          <a href={`tel:${phone}`} className="inline-flex items-center gap-2 text-slate-100 hover:text-blue-300">
+          <a href={`tel:${phone}`} className="inline-flex items-center gap-2 text-slate-100 hover:text-brand-300">
             <Phone className="h-4 w-4 flex-shrink-0 text-slate-500" />
             <span>{phone}</span>
           </a>
@@ -91,7 +91,7 @@ export const ContactInfo: React.FC<ContactInfoProps> = ({ name, email, phone, ca
           </span>
         </div>
         <p className="mt-3 inline-flex items-start gap-1.5 text-xs text-slate-300">
-          <Lock className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-blue-400" />
+          <Lock className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-brand-400" />
           {signedIn
             ? `You can see ${name}'s contact details once your profile is approved.`
             : `Log in to see ${name}'s phone number and email.`}
@@ -102,9 +102,9 @@ export const ContactInfo: React.FC<ContactInfoProps> = ({ name, email, phone, ca
   }
 
   return (
-    <section className="mb-3 rounded-xl border border-blue-500/30 bg-[#070D1F]/90 p-3.5 sm:p-4 backdrop-blur-sm" aria-label="Contact">
+    <section className="mb-3 rounded-xl border border-brand-500/30 bg-[#0F0F11]/90 p-3.5 sm:p-4 backdrop-blur-sm" aria-label="Contact">
       <div className="mb-2.5 flex items-center gap-2">
-        <div className="flex h-5 w-5 items-center justify-center rounded-md border border-blue-500/25 bg-blue-500/10 text-blue-400">
+        <div className="flex h-5 w-5 items-center justify-center rounded-md border border-brand-500/25 bg-brand-500/10 text-brand-400">
           <Contact className="h-3 w-3" />
         </div>
         <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-slate-400">Contact</h2>

@@ -185,9 +185,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       )}
 
       {/* Supabase Status Banner */}
-      <div className="p-4 rounded-xl bg-gradient-to-r from-blue-950/40 via-indigo-950/30 to-blue-950/40 border border-blue-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+      <div className="p-4 rounded-xl bg-gradient-to-r from-brand-950/40 via-indigo-950/30 to-brand-950/40 border border-brand-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-blue-600/20 border border-blue-500/30 flex items-center justify-center flex-shrink-0 text-blue-400">
+          <div className="w-8 h-8 rounded-lg bg-brand-600/20 border border-brand-500/30 flex items-center justify-center flex-shrink-0 text-brand-400">
             <Database className="w-4 h-4" />
           </div>
           <div>
@@ -206,7 +206,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         {onNavigateToDatabase && (
           <button
             onClick={onNavigateToDatabase}
-            className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium flex items-center gap-1.5 transition-all cursor-pointer self-start sm:self-auto text-xs flex-shrink-0 shadow-md shadow-blue-600/20"
+            className="px-3.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-white font-medium flex items-center gap-1.5 transition-all cursor-pointer self-start sm:self-auto text-xs flex-shrink-0 shadow-md shadow-brand-600/20"
           >
             <span>Open Database Hub</span>
             <ArrowRight className="w-3.5 h-3.5" />

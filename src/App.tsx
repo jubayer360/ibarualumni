@@ -3,6 +3,7 @@ import { clearStudentSession, getStudentSession, setStudentSession, StudentSessi
 import { AppRoute, AppTab, canonicalPath, linkProps, parseLocation, pathForRoute, tabHasParam } from './lib/router';
 import { Navbar } from './components/shared/Navbar';
 import { Footer } from './components/shared/Footer';
+import { MarketBackdrop } from './components/shared/MarketBackdrop';
 import { MembersOnlyPage } from './components/shared/MembersOnlyGate';
 import { useFullDirectory } from './lib/directory-access';
 import { HeroSearch } from './components/home/HeroSearch';
@@ -144,17 +145,17 @@ export default function App() {
   // Dedicated Admin Area Shell & Auth Boundary — reachable at /superadmin only
   if (currentTab === 'admin') {
     return (
-      <Suspense fallback={<div className="min-h-screen bg-[#040711]" role="status" aria-label="Loading" />}>
+      <Suspense fallback={<div className="min-h-screen bg-[#0A0A0B]" role="status" aria-label="Loading" />}>
         <AdminLayout onBackToPublic={() => goTo('home')} />
       </Suspense>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#040711] text-slate-100 flex flex-col relative selection:bg-blue-600 selection:text-white overflow-hidden">
-      {/* Planetary Orbitals Background matching reference image */}
-      <div className="celestial-orbit-left" />
-      <div className="celestial-orbit-right" />
+    <div className="min-h-screen bg-[#0A0A0B] text-slate-100 flex flex-col relative selection:bg-brand-600 selection:text-white overflow-x-clip">
+      {/* Fixed market scenery behind every page, plus a scroll progress hairline */}
+      <MarketBackdrop />
+      <div className="scroll-progress" aria-hidden="true" />
 
       {/* Navbar and page fill at least one screen, so the footer always sits below the fold, never over the page */}
       <div className="min-h-svh flex flex-col">
@@ -162,7 +163,7 @@ export default function App() {
       <Navbar currentTab={currentTab} onNavigate={handleNavigate} onSignOut={handleSignOut} />
 
       {/* Main Content Area — stacks above the footer so its pop-ups and modals are never covered */}
-      <main className="flex-1 relative z-20 flex flex-col justify-between w-full min-w-0">
+      <main key={`${currentTab}/${route.param}`} className="page-enter flex-1 relative z-20 flex flex-col justify-between w-full min-w-0">
         {currentTab === 'home' && (
           <div className="w-full flex-1 flex flex-col justify-between animate-in fade-in duration-300">
             {/* Central Hero, search, then network metrics */}
@@ -179,29 +180,16 @@ export default function App() {
               <CompanyMarquee 
                 onSelectCompany={(slug) => goTo('companies', slug)} 
               />
-              <div className="mt-8 flex flex-col items-center gap-3 px-4">
-                {/* ── Hero CTA: Join the Network ── */}
-                <a
-                  {...linkProps('alumni_link', handleNavigate)}
-                  className="join-network-btn group relative overflow-hidden rounded-full px-14 py-4 text-lg font-bold tracking-wide text-white shadow-[0_0_32px_rgba(37,99,235,0.35)] transition-all duration-300 hover:shadow-[0_0_48px_rgba(37,99,235,0.5)] hover:scale-[1.03] active:scale-[0.98] cursor-pointer"
-                  style={{
-                    background: 'linear-gradient(160deg, #1e3a5f 0%, #1d4ed8 45%, #3b82f6 100%)',
-                  }}
-                >
-                  {/* Animated shimmer overlay */}
-                  <span className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/15 to-transparent group-hover:animate-[shimmer_1.5s_ease-in-out_infinite]" />
-                  <span className="relative z-10 flex items-center gap-2">
-                    <svg className="w-5 h-5 opacity-90" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197" /></svg>
+              <div className="mt-2 flex flex-col items-center gap-4 px-4 text-center">
+                <p className="font-display text-xl sm:text-2xl font-extrabold text-white">
+                  Are you an IBA graduate?
+                </p>
+                <div className="flex w-full max-w-md flex-col gap-3 sm:flex-row sm:justify-center">
+                  <a {...linkProps('alumni_link', handleNavigate)} className="btn-primary sm:flex-1">
                     Join the Network
-                  </span>
-                </a>
-
-                {/* ── Sub-action: Log In right below Join the Network ── */}
-                <div className="w-full max-w-[280px]">
-                  <a
-                    {...linkProps('login', handleNavigate)}
-                    className="block text-center w-full rounded-full py-2.5 text-sm font-semibold text-slate-300 bg-white/[0.05] border border-slate-700/80 backdrop-blur-sm transition-all duration-200 hover:bg-white/[0.1] hover:border-slate-500 hover:text-white cursor-pointer"
-                  >
+                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14M13 6l6 6-6 6" /></svg>
+                  </a>
+                  <a {...linkProps('login', handleNavigate)} className="btn-secondary sm:flex-1">
                     Log in
                   </a>
                 </div>

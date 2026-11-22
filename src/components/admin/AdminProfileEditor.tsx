@@ -158,7 +158,7 @@ export const AdminProfileEditor: React.FC<{
   if (loading) return <p className="text-xs text-slate-400 py-4">Loading profile...</p>;
 
   return (
-    <form onSubmit={handleSave} className="mt-4 rounded-2xl border border-blue-500/30 bg-[#0A1224] p-5 space-y-4">
+    <form onSubmit={handleSave} className="mt-4 rounded-2xl border border-brand-500/30 bg-[#141416] p-5 space-y-4">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-bold text-white">Edit profile</h3>
         <button type="button" onClick={onClose} className="text-xs text-slate-400 hover:text-white">Close</button>
@@ -250,7 +250,7 @@ export const AdminProfileEditor: React.FC<{
       />
       {error && <p className="text-xs text-rose-300">{error}</p>}
       <div className="flex flex-wrap items-center gap-2">
-        <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold disabled:opacity-50">
+        <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold disabled:opacity-50">
           {saving ? 'Saving...' : 'Save profile'}
         </button>
         {canResendEmail && savedEmail && (

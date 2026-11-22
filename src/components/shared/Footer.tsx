@@ -10,7 +10,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
   const signedIn = Boolean(getStudentSession());
   return (
     // Transparent, fading into the page colour, so the background orbits carry on behind it instead of ending at a black band
-    <footer className="w-full flex-shrink-0 bg-gradient-to-b from-transparent to-[#040711]/80 text-slate-400 py-5 mt-8 relative z-10">
+    <footer className="w-full flex-shrink-0 bg-gradient-to-b from-transparent to-[#0A0A0B]/80 text-slate-400 py-5 mt-8 relative z-10">
       {/* Hairline that fades out at both ends instead of a hard full-width border */}
       <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-slate-700/40 to-transparent" />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -29,33 +29,33 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
 
           {/* Quick Navigation Links */}
           <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-slate-400">
-            <a {...linkProps('directory', onNavigate)} className="hover:text-blue-400 transition-colors">
+            <a {...linkProps('directory', onNavigate)} className="hover:text-brand-400 transition-colors">
               Directory
             </a>
-            <a {...linkProps('companies', onNavigate)} className="hover:text-blue-400 transition-colors">
+            <a {...linkProps('companies', onNavigate)} className="hover:text-brand-400 transition-colors">
               Companies
             </a>
-            <a {...linkProps('batches', onNavigate)} className="hover:text-blue-400 transition-colors">
+            <a {...linkProps('batches', onNavigate)} className="hover:text-brand-400 transition-colors">
               Batches
             </a>
-            <a {...linkProps('analytics', onNavigate)} className="hover:text-blue-400 transition-colors">
+            <a {...linkProps('analytics', onNavigate)} className="hover:text-brand-400 transition-colors">
               Career Landscape
             </a>
-            <a {...linkProps('guidebook', onNavigate)} className="hover:text-blue-400 transition-colors">
+            <a {...linkProps('guidebook', onNavigate)} className="hover:text-brand-400 transition-colors">
               Guidebook
             </a>
-            <a {...linkProps('claim', onNavigate)} className="hover:text-blue-400 transition-colors">
+            <a {...linkProps('claim', onNavigate)} className="hover:text-brand-400 transition-colors">
               Sign up
             </a>
-            <a {...linkProps('login', onNavigate)} className="hover:text-blue-400 transition-colors">
+            <a {...linkProps('login', onNavigate)} className="hover:text-brand-400 transition-colors">
               Log in
             </a>
             {signedIn && (
-              <a {...linkProps('update_profile', onNavigate)} className="hover:text-blue-400 transition-colors">
+              <a {...linkProps('update_profile', onNavigate)} className="hover:text-brand-400 transition-colors">
                 Edit Profile
               </a>
             )}
-            <a {...linkProps('alumni_link', onNavigate)} className="hover:text-blue-400 transition-colors">
+            <a {...linkProps('alumni_link', onNavigate)} className="hover:text-brand-400 transition-colors">
               Alumni
             </a>
           </div>
@@ -66,7 +66,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
             © {new Date().getFullYear()} IBA RU Alumni Directory.
             <span className="hidden sm:inline"> A career intelligence network connecting graduates, organizations, and institutional leadership.</span>
           </span>
-          <a {...linkProps('privacy', onNavigate)} className="hover:text-blue-400 transition-colors">
+          <a {...linkProps('privacy', onNavigate)} className="hover:text-brand-400 transition-colors">
             Privacy
           </a>
         </div>
