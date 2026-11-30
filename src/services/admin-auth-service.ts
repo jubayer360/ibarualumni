@@ -49,6 +49,9 @@ type LoginResult = { success: boolean; user?: AdminUser; error?: string };
 const NO_ADMIN_ACCESS = 'This account does not have admin access.';
 const DISABLED_ACCESS = 'This admin account is turned off. Ask the Super Admin to turn it back on.';
 const USE_ADMIN_PANEL = 'This is an admin account. Sign in at /admin instead.';
+const USE_SUPER_PANEL = 'This is the Super Admin account. Sign in at /superadmin instead.';
+/** The account is fine but belongs to the other panel, so its session is kept. */
+const WRONG_PANEL = new Set([USE_ADMIN_PANEL, USE_SUPER_PANEL]);
 
 interface AccessRow {
   role?: string;
@@ -178,7 +181,9 @@ class AdminAuthService {
     const access = (data || null) as AccessRow | null;
     const adminRole = adminRoleFor(access?.role);
     if (!access || !adminRole) return { error: NO_ADMIN_ACCESS };
+    // Each panel takes only its own accounts: admins at /admin, the Super Admin at /superadmin.
     if (adminRole === 'moderator' && this.area === 'super') return { error: USE_ADMIN_PANEL };
+    if (adminRole === 'super_admin' && this.area === 'admin') return { error: USE_SUPER_PANEL };
     if (access.is_active === false) return { error: DISABLED_ACCESS };
 
     const permissions = (access.permissions || []).filter(isSection);
@@ -227,7 +232,8 @@ class AdminAuthService {
 
       const loaded = await this.loadAdminUser();
       if (!loaded.user) {
-        await client.auth.signOut();
+        // A wrong-panel account keeps its session, so its own panel stays signed in.
+        if (!WRONG_PANEL.has(loaded.error || '')) await client.auth.signOut();
         result = { success: false, error: loaded.error || NO_ADMIN_ACCESS };
         return;
       }
@@ -257,9 +263,11 @@ class AdminAuthService {
         return;
       }
       this.currentUser = null;
+      // The saved snapshot and session belong to the other panel; leave them for it.
+      if (WRONG_PANEL.has(loaded.error || '')) return;
       this.clearStoredUser();
-      // Signs out only when the session is valid but cannot use this panel.
-      if (loaded.error === NO_ADMIN_ACCESS || loaded.error === DISABLED_ACCESS || loaded.error === USE_ADMIN_PANEL) {
+      // Signs out only when the session is valid but has no usable admin access.
+      if (loaded.error === NO_ADMIN_ACCESS || loaded.error === DISABLED_ACCESS) {
         await getSupabase()?.auth.signOut();
       }
     });

@@ -39,8 +39,9 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ area = 'super', onBack
   useState(() => adminAuthService.setArea(area));
   const [user, setUser] = useState<AdminUser | null>(() => {
     const stored = adminAuthService.getCurrentUser();
-    // An admin's saved session does not open /superadmin.
-    return stored && (area === 'admin' || stored.role === 'super_admin') ? stored : null;
+    // Each panel opens only for its own accounts: the Super Admin at /superadmin, admins at /admin.
+    if (!stored) return null;
+    return (area === 'super') === (stored.role === 'super_admin') ? stored : null;
   });
   const isAuthenticated = user !== null;
   const allowedTabs = useMemo(() => allowedTabsFor(user, area), [user, area]);
