@@ -42,6 +42,10 @@ export interface AdminUser {
   fullAccess: boolean;
   /** Sections a limited admin may open. Ignored when fullAccess is true. */
   permissions: AdminSection[];
+  /** The main Super Admin: the only one who can change roles; hidden from everyone else. */
+  isMain?: boolean;
+  /** Main Super Admin only: whether other admins see its entries in Activities. */
+  showActivity?: boolean;
 }
 
 type LoginResult = { success: boolean; user?: AdminUser; error?: string };
@@ -59,6 +63,8 @@ interface AccessRow {
   full_access?: boolean;
   permissions?: string[];
   is_active?: boolean;
+  is_main?: boolean;
+  show_activity?: boolean;
 }
 
 function isSection(value: string): value is AdminSection {
@@ -118,6 +124,13 @@ class AdminAuthService {
 
   public getArea(): AdminArea {
     return this.area;
+  }
+
+  /** Keeps the saved snapshot in step after the main Super Admin flips the Activities setting. */
+  public setShowActivity(value: boolean): void {
+    if (!this.currentUser?.isMain) return;
+    this.currentUser = { ...this.currentUser, showActivity: value };
+    this.persistUser(this.currentUser, Boolean(localStorage.getItem(this.storageKey)));
   }
 
   public can(section: AdminSection): boolean {
@@ -202,6 +215,8 @@ class AdminAuthService {
         avatar_url: typeof authUser.user_metadata?.avatar_url === 'string' ? authUser.user_metadata.avatar_url : undefined,
         fullAccess,
         permissions,
+        isMain: access.is_main === true,
+        showActivity: access.show_activity === true,
       },
     };
   }

@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { RefreshCw, Search } from 'lucide-react';
 import { auditService } from '../../services/audit-service';
-import { ADMIN_SECTION_LABELS, AdminSection } from '../../services/admin-auth-service';
+import { ADMIN_SECTION_LABELS, AdminSection, adminAuthService } from '../../services/admin-auth-service';
+import { adminAccountsService } from '../../services/admin-accounts-service';
 import { AuditLog } from '../../types/database.types';
 
 type ActivityFilter = 'all' | 'writes' | 'by_admins' | 'admin_accounts' | 'rejections' | 'signups' | 'approvals';
@@ -72,7 +73,11 @@ function adminSummary(log: AuditLog): string | null {
     case 'ADMIN_CREATED':
       return `Created admin ${adminName(after)} with ${accessText(after)}`;
     case 'ADMIN_REMOVED':
-      return `Deleted admin ${adminName(before)}`;
+      return `Deleted ${(before as { role?: string }).role === 'super_admin' ? 'Super Admin' : 'admin'} ${adminName(before)}`;
+    case 'ADMIN_PROMOTED':
+      return `Made ${adminName(after)} a Super Admin`;
+    case 'ADMIN_DEMOTED':
+      return `Made ${adminName(after)} an admin again`;
     case ADMIN_SIGN_IN:
       return `Signed in at ${after.panel || 'the admin panel'}`;
     case 'ADMIN_UPDATED': {
@@ -130,6 +135,24 @@ export const AdminActivitiesView: React.FC = () => {
   const [loading, setLoading] = useState(() => auditService.isLoading());
   const [filter, setFilter] = useState<ActivityFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  // Main Super Admin only: whether other admins see its own entries here.
+  const isMain = adminAuthService.getCurrentUser()?.isMain === true;
+  const [showMine, setShowMine] = useState(() => adminAuthService.getCurrentUser()?.showActivity === true);
+  const [savingShowMine, setSavingShowMine] = useState(false);
+  const [showMineError, setShowMineError] = useState('');
+
+  const toggleShowMine = async (next: boolean) => {
+    setSavingShowMine(true);
+    setShowMineError('');
+    try {
+      await adminAccountsService.setOwnerActivityVisible(next);
+      setShowMine(next);
+    } catch (err) {
+      setShowMineError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSavingShowMine(false);
+    }
+  };
 
   useEffect(() => {
     const unsub = auditService.subscribe(() => {
@@ -186,6 +209,29 @@ export const AdminActivitiesView: React.FC = () => {
           Refresh
         </button>
       </div>
+
+      {isMain && (
+        <div className="mb-4 rounded-xl border border-slate-800 bg-[#141416]/60 px-3.5 py-3">
+          <label className="flex items-start gap-3 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={showMine}
+              disabled={savingShowMine}
+              onChange={(event) => void toggleShowMine(event.target.checked)}
+              className="mt-0.5 w-4 h-4 rounded border-slate-700 bg-[#141416] text-brand-600 focus:ring-0 cursor-pointer disabled:opacity-60"
+            />
+            <span className="min-w-0">
+              <span className="block text-sm font-medium text-slate-100">Show my activity to other admins</span>
+              <span className="block text-[11px] text-slate-400 mt-0.5">
+                {showMine
+                  ? 'Other admins and Super Admins see your entries as "Super Admin", without your email.'
+                  : 'Your entries are hidden from every other admin and Super Admin. You always see everything.'}
+              </span>
+            </span>
+          </label>
+          {showMineError && <p className="mt-2 text-xs text-red-300">{showMineError}</p>}
+        </div>
+      )}
 
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap gap-2">

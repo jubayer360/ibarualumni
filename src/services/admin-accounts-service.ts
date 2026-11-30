@@ -5,6 +5,7 @@ import { adminAuthService, AdminSection } from './admin-auth-service';
 export interface ManagedAdmin {
   user_id: string;
   email: string;
+  role: 'admin' | 'super_admin';
   display_name: string;
   full_access: boolean;
   permissions: AdminSection[];
@@ -15,6 +16,8 @@ export interface ManagedAdmin {
   /** Who added this admin. Filled in only for the Super Admin. */
   created_by_email?: string | null;
   created_by_name?: string | null;
+  /** Whether the signed-in user may change or delete this account. */
+  can_manage: boolean;
 }
 
 export interface AdminAccessInput {
@@ -77,6 +80,21 @@ export const adminAccountsService = {
       p_is_active: access.is_active,
     });
     if (error) throw new Error(error.message);
+  },
+
+  /** Main Super Admin only: make an admin a Super Admin, or back. */
+  async setRole(userId: string, role: 'admin' | 'super_admin'): Promise<void> {
+    const client = await asAdmin();
+    const { error } = await client.rpc('admin_set_role', { p_user_id: userId, p_role: role });
+    if (error) throw new Error(error.message);
+  },
+
+  /** Main Super Admin only: show or hide its own entries from other admins in Activities. */
+  async setOwnerActivityVisible(visible: boolean): Promise<void> {
+    const client = await asAdmin();
+    const { error } = await client.rpc('admin_set_owner_activity_visible', { p_visible: visible });
+    if (error) throw new Error(error.message);
+    adminAuthService.setShowActivity(visible);
   },
 
   async setPassword(userId: string, password: string): Promise<void> {

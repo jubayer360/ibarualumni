@@ -7,6 +7,8 @@ import {
   KeyRound,
   Pencil,
   Plus,
+  ArrowUpCircle,
+  ArrowDownCircle,
   Power,
   RefreshCw,
   ShieldCheck,
@@ -419,9 +421,30 @@ const AdminCard: React.FC<{
     });
   };
 
+  const isSuperTarget = admin.role === 'super_admin';
+  const viewerIsMain = adminAuthService.getCurrentUser()?.isMain === true;
+
+  const changeRole = async () => {
+    const promote = !isSuperTarget;
+    const who = admin.display_name || admin.email;
+    const ok = await confirm({
+      title: promote ? 'Make this admin a Super Admin?' : 'Make this Super Admin an admin?',
+      message: promote
+        ? `${who} will sign in at /superadmin with every section, and can add, change and delete admins. Only you can change or delete a Super Admin.`
+        : `${who} will sign in at /admin again, with the sections they had before.`,
+      confirmLabel: promote ? 'Make Super Admin' : 'Make admin',
+      danger: false,
+    });
+    if (!ok) return;
+    void run(async () => {
+      await adminAccountsService.setRole(admin.user_id, promote ? 'super_admin' : 'admin');
+      onChanged();
+    });
+  };
+
   const remove = async () => {
     const ok = await confirm({
-      title: 'Delete this admin?',
+      title: isSuperTarget ? 'Delete this Super Admin?' : 'Delete this admin?',
       message: `This removes ${admin.email}'s admin access and deletes their login. It cannot be undone; you would need to create the admin again.`,
       confirmLabel: 'Delete admin',
     });
@@ -432,7 +455,9 @@ const AdminCard: React.FC<{
     });
   };
 
-  const sections = admin.full_access
+  const sections = isSuperTarget
+    ? 'Every section, and can manage admins'
+    : admin.full_access
     ? 'All sections'
     : admin.permissions.map((s) => ADMIN_SECTION_LABELS[s] ?? s).join(' · ');
 
@@ -448,12 +473,14 @@ const AdminCard: React.FC<{
                 className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
                   !admin.is_active
                     ? 'bg-slate-500/15 text-slate-300 border-slate-500/30'
-                    : admin.full_access
+                    : isSuperTarget
+                      ? 'bg-violet-500/15 text-violet-300 border-violet-500/30'
+                      : admin.full_access
                       ? 'bg-brand-500/15 text-brand-300 border-brand-500/30'
                       : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
                 }`}
               >
-                {!admin.is_active ? 'Off' : admin.full_access ? 'Full access' : 'Limited'}
+                {!admin.is_active ? 'Off' : isSuperTarget ? 'Super Admin' : admin.full_access ? 'Full access' : 'Limited'}
               </span>
             )}
           </div>
@@ -474,15 +501,18 @@ const AdminCard: React.FC<{
             <label className="block text-xs font-medium text-slate-300 mb-1.5">Name</label>
             <input value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
           </div>
-          <AccessPicker
-            grantable={grantable}
-            fullAccess={fullAccess}
-            permissions={permissions}
-            onChange={(full, perms) => {
-              setFullAccess(full);
-              setPermissions(perms);
-            }}
-          />
+          {/* A Super Admin always has every section, so only the name is edited. */}
+          {!isSuperTarget && (
+            <AccessPicker
+              grantable={grantable}
+              fullAccess={fullAccess}
+              permissions={permissions}
+              onChange={(full, perms) => {
+                setFullAccess(full);
+                setPermissions(perms);
+              }}
+            />
+          )}
         </div>
       )}
 
@@ -495,9 +525,19 @@ const AdminCard: React.FC<{
       {error && <p className="mt-3 text-xs text-red-300 bg-red-500/10 border border-red-500/30 rounded-xl px-3 py-2">{error}</p>}
 
       <div className="mt-4 flex flex-wrap gap-2">
-        {mode === 'view' ? (
+        {!admin.can_manage ? (
+          <p className="text-[11px] text-slate-500">Only the main Super Admin can change a Super Admin.</p>
+        ) : mode === 'view' ? (
           <>
-            <ActionButton icon={Pencil} label="Edit access" onClick={() => setMode('edit')} disabled={busy} />
+            <ActionButton icon={Pencil} label={isSuperTarget ? 'Edit name' : 'Edit access'} onClick={() => setMode('edit')} disabled={busy} />
+            {viewerIsMain && (
+              <ActionButton
+                icon={isSuperTarget ? ArrowDownCircle : ArrowUpCircle}
+                label={isSuperTarget ? 'Make admin' : 'Make Super Admin'}
+                onClick={() => void changeRole()}
+                disabled={busy}
+              />
+            )}
             <ActionButton icon={KeyRound} label="Reset password" onClick={() => setMode('password')} disabled={busy} />
             <ActionButton icon={Power} label={admin.is_active ? 'Turn off' : 'Turn on'} onClick={() => void toggleActive()} disabled={busy} />
             <ActionButton icon={Trash2} label="Delete" onClick={() => void remove()} disabled={busy} danger />
@@ -510,7 +550,7 @@ const AdminCard: React.FC<{
               onClick={mode === 'edit' ? saveAccess : savePassword}
               className="px-4 py-2 rounded-lg text-xs font-semibold bg-[#157F4A] hover:bg-[#11663C] text-white disabled:opacity-60 cursor-pointer"
             >
-              {busy ? 'Saving…' : mode === 'edit' ? 'Save access' : 'Set password'}
+              {busy ? 'Saving…' : mode === 'edit' ? (isSuperTarget ? 'Save name' : 'Save access') : 'Set password'}
             </button>
             <button type="button" onClick={reset} disabled={busy} className="px-4 py-2 rounded-lg text-xs text-slate-300 border border-slate-800 hover:text-white cursor-pointer">
               Cancel
@@ -584,7 +624,9 @@ export const AdminAccountsView: React.FC = () => {
             </p>
             <p className="text-xs text-slate-500 mt-1">
               {isSuper
-                ? 'You can manage every admin. Admins can also add admins with sections they have, and manage the ones they added.'
+                ? adminAuthService.getCurrentUser()?.isMain
+                  ? 'You can manage every admin and Super Admin, and make an admin a Super Admin. Admins can also add admins with sections they have.'
+                  : 'You can manage every admin. Admins can also add admins with sections they have, and manage the ones they added.'
                 : 'You can change, turn off or delete the admins you add.'}
             </p>
           </div>

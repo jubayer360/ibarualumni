@@ -33,7 +33,8 @@ function mapRow(row: ActivityRow): AuditLog {
   return {
     id: row.id,
     actor_id: row.actor_user_id || undefined,
-    actor_name: email || role || 'System',
+    // The main Super Admin's email is withheld from other admins; show the role instead.
+    actor_name: email || (role === 'super_admin' ? 'Super Admin' : role === 'admin' ? 'Admin' : role) || 'System',
     actor_role: role || undefined,
     action: row.action,
     entity_type: row.entity_type,
