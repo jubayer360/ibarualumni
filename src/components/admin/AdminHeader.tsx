@@ -84,7 +84,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
             <div className="px-3 py-2 border-b border-slate-800 mb-1">
               <div className="text-xs font-bold text-white flex items-center gap-1.5">
                 <Shield className="w-3.5 h-3.5 text-brand-400" />
-                <span>{currentUser?.role === 'super_admin' ? 'Super Administrator' : 'Staff Admin'}</span>
+                <span>{currentUser?.role === 'super_admin' ? 'Super Administrator' : currentUser?.fullAccess ? 'Admin · Full access' : 'Admin · Limited access'}</span>
               </div>
               <div className="text-[11px] text-slate-400 truncate mt-0.5 font-mono">
                 {currentUser?.email || ''}

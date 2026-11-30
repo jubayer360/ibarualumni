@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { adminAuthService } from '../../services/admin-auth-service';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { adminAuthService, AdminArea, AdminUser, canAccess } from '../../services/admin-auth-service';
 import { AdminLoginView } from './AdminLoginView';
 import { AdminSidebar, AdminTab } from './AdminSidebar';
 import { AdminHeader } from './AdminHeader';
@@ -12,19 +12,38 @@ import { AdminActivitiesView } from './AdminActivitiesView';
 import { AdminSupabaseView } from './AdminSupabaseView';
 import { SubmissionsQueue } from './SubmissionsQueue';
 import { SeedStagingManager } from './SeedStagingManager';
+import { AdminAccountsView } from './AdminAccountsView';
 import { MarketBackdrop } from '../shared/MarketBackdrop';
 
 /** Below this width the sidebar becomes an overlay and closes after a nav click. */
 const SIDEBAR_COMPACT_MAX_PX = 1023;
 
+/** Sidebar order. 'admins' is the Super Admin's own section. */
+const TAB_ORDER: AdminTab[] = ['dashboard', 'people', 'companies', 'catalog', 'batches', 'submissions', 'roster', 'activities', 'database', 'admins'];
+
+function allowedTabsFor(user: AdminUser | null, area: AdminArea): AdminTab[] {
+  if (!user) return [];
+  return TAB_ORDER.filter((tab) =>
+    tab === 'admins' ? area === 'super' && user.role === 'super_admin' : canAccess(user, tab)
+  );
+}
+
 interface AdminLayoutProps {
+  /** 'super' is /superadmin; 'admin' is /admin for admins the Super Admin created. */
+  area?: AdminArea;
   onBackToPublic: () => void;
 }
 
-export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPublic }) => {
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() =>
-    adminAuthService.isAuthenticated()
-  );
+export const AdminLayout: React.FC<AdminLayoutProps> = ({ area = 'super', onBackToPublic }) => {
+  // Set before any session check, so the login and verify calls know which panel this is.
+  useState(() => adminAuthService.setArea(area));
+  const [user, setUser] = useState<AdminUser | null>(() => {
+    const stored = adminAuthService.getCurrentUser();
+    // An admin's saved session does not open /superadmin.
+    return stored && (area === 'admin' || stored.role === 'super_admin') ? stored : null;
+  });
+  const isAuthenticated = user !== null;
+  const allowedTabs = useMemo(() => allowedTabsFor(user, area), [user, area]);
   const [activeTab, setActiveTab] = useState<AdminTab>('dashboard');
   const [companyToAdd, setCompanyToAdd] = useState('');
   const [isCompact, setIsCompact] = useState(() =>
@@ -37,12 +56,17 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPublic }) => {
   useEffect(() => {
     let cancelled = false;
     void adminAuthService.verifySession().then((ok) => {
-      if (!cancelled) setIsAuthenticated(ok);
+      if (!cancelled) setUser(ok ? adminAuthService.getCurrentUser() : null);
     });
     return () => {
       cancelled = true;
     };
   }, []);
+
+  // Land on the first section this admin may open.
+  useEffect(() => {
+    if (allowedTabs.length > 0 && !allowedTabs.includes(activeTab)) setActiveTab(allowedTabs[0]);
+  }, [allowedTabs, activeTab]);
 
   useEffect(() => {
     const media = window.matchMedia(`(max-width: ${SIDEBAR_COMPACT_MAX_PX}px)`);
@@ -58,23 +82,27 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPublic }) => {
 
   const handleLogout = () => {
     adminAuthService.logout();
-    setIsAuthenticated(false);
+    setUser(null);
   };
 
   const handleSelectTab = useCallback((tab: AdminTab) => {
+    if (!allowedTabs.includes(tab)) return;
     setActiveTab(tab);
     if (isCompact) setSidebarOpen(false);
-  }, [isCompact]);
+  }, [isCompact, allowedTabs]);
 
   // If not logged in, show dedicated Admin Login screen
   if (!isAuthenticated) {
     return (
       <AdminLoginView
-        onLoginSuccess={() => setIsAuthenticated(true)}
+        area={area}
+        onLoginSuccess={() => setUser(adminAuthService.getCurrentUser())}
         onBackToPublic={onBackToPublic}
       />
     );
   }
+
+  const canOpen = (tab: AdminTab) => allowedTabs.includes(tab);
 
   const getTabTitles = (tab: AdminTab) => {
     switch (tab) {
@@ -123,6 +151,11 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPublic }) => {
           title: 'Database & Supabase',
           subtitle: 'Live connection diagnostics and table health for the Supabase database.'
         };
+      case 'admins':
+        return {
+          title: 'Admins',
+          subtitle: 'Create admin logins and choose which sections each one can open.'
+        };
       default:
         return {
           title: 'Dashboard',
@@ -150,6 +183,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPublic }) => {
       {/* Left Dedicated Admin Sidebar */}
       <AdminSidebar
         currentTab={activeTab}
+        allowedTabs={allowedTabs}
         onSelectTab={handleSelectTab}
         onLogout={handleLogout}
         onBackToPublic={onBackToPublic}
@@ -168,7 +202,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPublic }) => {
               subtitle={subtitle}
               onLogout={handleLogout}
               onBackToPublic={onBackToPublic}
-              onNavigateToDatabase={() => handleSelectTab('database')}
+              onNavigateToDatabase={canOpen('database') ? () => handleSelectTab('database') : undefined}
               showMenuButton={true}
               onOpenMenu={() => setSidebarOpen((prev) => !prev)}
             />
@@ -178,7 +212,10 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPublic }) => {
         <div className="max-w-[1520px] w-full mx-auto px-5 sm:px-8 py-6 sm:py-8 flex-1 flex flex-col">
           {/* Active Tab Screen */}
           <main className="flex-1">
-            {activeTab === 'dashboard' && (
+            {!allowedTabs.includes(activeTab) && (
+              <p className="text-sm text-slate-400">This account has no sections to open. Ask the Super Admin for access.</p>
+            )}
+            {allowedTabs.includes(activeTab) && activeTab === 'dashboard' && (
               <AdminDashboardView
                 onViewAllUpdates={() => handleSelectTab('submissions')}
                 onNavigateToDatabase={() => handleSelectTab('database')}
@@ -189,19 +226,20 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPublic }) => {
                 onNavigateToRoles={() => handleSelectTab('catalog')}
               />
             )}
-            {activeTab === 'people' && <AdminPeopleView />}
-            {activeTab === 'companies' && (
+            {canOpen('people') && activeTab === 'people' && <AdminPeopleView />}
+            {canOpen('companies') && activeTab === 'companies' && (
               <AdminCompaniesView
                 initialAddName={companyToAdd}
                 onInitialAddHandled={() => setCompanyToAdd('')}
               />
             )}
-            {activeTab === 'catalog' && <AdminCatalogView />}
-            {activeTab === 'batches' && <AdminBatchesView />}
-            {activeTab === 'submissions' && <SubmissionsQueue />}
-            {activeTab === 'roster' && <SeedStagingManager />}
-            {activeTab === 'activities' && <AdminActivitiesView />}
-            {activeTab === 'database' && <AdminSupabaseView />}
+            {canOpen('catalog') && activeTab === 'catalog' && <AdminCatalogView />}
+            {canOpen('batches') && activeTab === 'batches' && <AdminBatchesView />}
+            {canOpen('submissions') && activeTab === 'submissions' && <SubmissionsQueue />}
+            {canOpen('roster') && activeTab === 'roster' && <SeedStagingManager />}
+            {canOpen('activities') && activeTab === 'activities' && <AdminActivitiesView />}
+            {canOpen('database') && activeTab === 'database' && <AdminSupabaseView />}
+            {canOpen('admins') && activeTab === 'admins' && <AdminAccountsView />}
           </main>
         </div>
       </div>

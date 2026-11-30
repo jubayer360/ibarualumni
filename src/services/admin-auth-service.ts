@@ -1,6 +1,23 @@
 import type { User } from '@supabase/supabase-js';
 import { getSupabase } from '../lib/supabase';
 
+/** Sections of the admin area. The server checks the same keys (has_admin_access). */
+export const ADMIN_SECTIONS = [
+  'dashboard',
+  'people',
+  'companies',
+  'catalog',
+  'batches',
+  'submissions',
+  'roster',
+  'activities',
+  'database',
+] as const;
+export type AdminSection = (typeof ADMIN_SECTIONS)[number];
+
+/** /superadmin is the Super Admin's panel; /admin is for admins the Super Admin created. */
+export type AdminArea = 'super' | 'admin';
+
 export interface AdminUser {
   id: string;
   email: string;
@@ -8,11 +25,29 @@ export interface AdminUser {
   role: 'super_admin' | 'moderator' | 'registrar';
   initials: string;
   avatar_url?: string;
+  /** True for the Super Admin and for admins given full access. */
+  fullAccess: boolean;
+  /** Sections a limited admin may open. Ignored when fullAccess is true. */
+  permissions: AdminSection[];
 }
 
 type LoginResult = { success: boolean; user?: AdminUser; error?: string };
 
 const NO_ADMIN_ACCESS = 'This account does not have admin access.';
+const DISABLED_ACCESS = 'This admin account is turned off. Ask the Super Admin to turn it back on.';
+const USE_ADMIN_PANEL = 'This is an admin account. Sign in at /admin instead.';
+
+interface AccessRow {
+  role?: string;
+  display_name?: string;
+  full_access?: boolean;
+  permissions?: string[];
+  is_active?: boolean;
+}
+
+function isSection(value: string): value is AdminSection {
+  return (ADMIN_SECTIONS as readonly string[]).includes(value);
+}
 
 /** user_roles stores 'admin'; the admin UI calls that role 'moderator'. */
 function adminRoleFor(role: unknown): AdminUser['role'] | null {
@@ -21,7 +56,15 @@ function adminRoleFor(role: unknown): AdminUser['role'] | null {
   return null;
 }
 
-function displayName(user: User, role: AdminUser['role']): string {
+/** Whether the user may open a section. */
+export function canAccess(user: AdminUser | null, section: AdminSection): boolean {
+  if (!user) return false;
+  if (user.role === 'super_admin' || user.fullAccess) return true;
+  return user.permissions.includes(section);
+}
+
+function displayName(user: User, role: AdminUser['role'], fromAccess = ''): string {
+  if (fromAccess.trim()) return fromAccess.trim();
   const meta = user.user_metadata ?? {};
   const fromMeta = [meta.full_name, meta.name, meta.display_name].find(
     (value): value is string => typeof value === 'string' && value.trim() !== ''
@@ -46,9 +89,23 @@ class AdminAuthService {
   /** UI snapshot of the signed-in admin. Supabase keeps the real session. */
   private storageKey = 'iba_ru_admin_session';
   private authQueue: Promise<void> = Promise.resolve();
+  private area: AdminArea = 'super';
 
   constructor() {
     this.restoreSession();
+  }
+
+  /** Which panel is open. Set by the admin layout before it checks the session. */
+  public setArea(area: AdminArea): void {
+    this.area = area;
+  }
+
+  public getArea(): AdminArea {
+    return this.area;
+  }
+
+  public can(section: AdminSection): boolean {
+    return canAccess(this.currentUser, section);
   }
 
   private persistUser(user: AdminUser, rememberMe: boolean) {
@@ -76,7 +133,11 @@ class AdminAuthService {
       const stored = localStorage.getItem(this.storageKey) || sessionStorage.getItem(this.storageKey);
       if (!stored) return;
       const user = JSON.parse(stored) as AdminUser;
-      this.currentUser = user?.id && (user.role === 'super_admin' || user.role === 'moderator') ? user : null;
+      const valid = user?.id && (user.role === 'super_admin' || user.role === 'moderator');
+      // Older snapshots have no access fields; verifySession refreshes them.
+      this.currentUser = valid
+        ? { ...user, fullAccess: Boolean(user.fullAccess), permissions: Array.isArray(user.permissions) ? user.permissions : [] }
+        : null;
     } catch {
       this.currentUser = null;
     }
@@ -99,13 +160,20 @@ class AdminAuthService {
     const authUser = sessionData.session?.user;
     if (!authUser) return { error: 'Your admin session has ended. Sign in again.' };
 
-    const { data: role, error } = await client.rpc('current_user_role');
+    const { data, error } = await client.rpc('current_admin_access');
     if (error) return { error: error.message };
-    const adminRole = adminRoleFor(role);
-    if (!adminRole) return { error: NO_ADMIN_ACCESS };
+    const access = (data || null) as AccessRow | null;
+    const adminRole = adminRoleFor(access?.role);
+    if (!access || !adminRole) return { error: NO_ADMIN_ACCESS };
+    if (adminRole === 'moderator' && this.area === 'super') return { error: USE_ADMIN_PANEL };
+    if (access.is_active === false) return { error: DISABLED_ACCESS };
+
+    const permissions = (access.permissions || []).filter(isSection);
+    const fullAccess = adminRole === 'super_admin' || access.full_access === true;
+    if (!fullAccess && permissions.length === 0) return { error: NO_ADMIN_ACCESS };
 
     const email = authUser.email?.trim().toLowerCase() ?? '';
-    const name = displayName(authUser, adminRole);
+    const name = displayName(authUser, adminRole, access.display_name || '');
     return {
       user: {
         id: authUser.id,
@@ -114,6 +182,8 @@ class AdminAuthService {
         role: adminRole,
         initials: initialsFor(name, email),
         avatar_url: typeof authUser.user_metadata?.avatar_url === 'string' ? authUser.user_metadata.avatar_url : undefined,
+        fullAccess,
+        permissions,
       },
     };
   }
@@ -173,8 +243,10 @@ class AdminAuthService {
       }
       this.currentUser = null;
       this.clearStoredUser();
-      // Signs out only when the session is valid but has no admin role.
-      if (loaded.error === NO_ADMIN_ACCESS) await getSupabase()?.auth.signOut();
+      // Signs out only when the session is valid but cannot use this panel.
+      if (loaded.error === NO_ADMIN_ACCESS || loaded.error === DISABLED_ACCESS || loaded.error === USE_ADMIN_PANEL) {
+        await getSupabase()?.auth.signOut();
+      }
     });
     return ok;
   }

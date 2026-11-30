@@ -33,7 +33,8 @@ function claimLabel(status: string): string {
 }
 
 export const AdminBatchesView: React.FC = () => {
-  const isSuperAdmin = adminAuthService.getCurrentUser()?.role === 'super_admin';
+  // Student ID changes need batch access, which the server checks too.
+  const isSuperAdmin = adminAuthService.can('batches');
   const fileRef = useRef<HTMLInputElement>(null);
   const uploadBatchRef = useRef<string | null>(null);
   const [batches, setBatches] = useState<Batch[]>([]);

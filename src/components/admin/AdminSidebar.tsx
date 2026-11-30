@@ -11,16 +11,19 @@ import {
   ClipboardList,
   Upload,
   Layers,
+  ShieldCheck,
   X
 } from 'lucide-react';
 import ruLogo from '../../rulogo.png';
 import { adminProfileService } from '../../services/admin-profile-service';
 import { getSupabase } from '../../lib/supabase';
 
-export type AdminTab = 'dashboard' | 'people' | 'companies' | 'catalog' | 'batches' | 'submissions' | 'roster' | 'activities' | 'database';
+export type AdminTab = 'dashboard' | 'people' | 'companies' | 'catalog' | 'batches' | 'submissions' | 'roster' | 'activities' | 'database' | 'admins';
 
 interface AdminSidebarProps {
   currentTab: AdminTab;
+  /** Sections this admin may open; the rest are hidden. */
+  allowedTabs: AdminTab[];
   onSelectTab: (tab: AdminTab) => void;
   onLogout: () => void;
   onBackToPublic: () => void;
@@ -31,6 +34,7 @@ interface AdminSidebarProps {
 
 export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   currentTab,
+  allowedTabs,
   onSelectTab,
   onLogout,
   onBackToPublic,
@@ -43,17 +47,25 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   // Custom job title requests are not tracked in the database yet.
   const roleAlertCount = 0;
 
+  const showSubmissionCount = allowedTabs.includes('submissions');
+  const showCompanyCount = allowedTabs.includes('companies');
+
   useEffect(() => {
+    if (!showSubmissionCount && !showCompanyCount) return;
     const refreshCounts = () => {
       // Load pending submissions count
-      adminProfileService.pendingUpdates()
-        .then((rows) => setSubmissionCount(rows.length))
-        .catch(() => {/* silent */});
+      if (showSubmissionCount) {
+        adminProfileService.pendingUpdates()
+          .then((rows) => setSubmissionCount(rows.length))
+          .catch(() => {/* silent */});
+      }
 
       // Load custom company requests count
-      adminProfileService.companyRequests()
-        .then((requests) => setCompanyAlertCount(requests.length))
-        .catch(() => {/* silent */});
+      if (showCompanyCount) {
+        adminProfileService.companyRequests()
+          .then((requests) => setCompanyAlertCount(requests.length))
+          .catch(() => {/* silent */});
+      }
     };
 
     refreshCounts();
@@ -83,7 +95,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       clearInterval(interval);
       window.removeEventListener('visibilitychange', onVisible);
     };
-  }, []);
+  }, [showSubmissionCount, showCompanyCount]);
 
   const navItems: Array<{
     id: AdminTab;
@@ -118,8 +130,10 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     },
     { id: 'roster', label: 'Student IDs', icon: Upload },
     { id: 'activities', label: 'Activities', icon: FileText },
-    { id: 'database', label: 'Database & Supabase', icon: Database }
+    { id: 'database', label: 'Database & Supabase', icon: Database },
+    { id: 'admins', label: 'Admins', icon: ShieldCheck },
   ];
+  const visibleItems = navItems.filter((item) => allowedTabs.includes(item.id));
 
   const asideClass = isCompact
     ? `fixed inset-y-0 left-0 z-50 w-64 bg-[#0A0A0B] border-r border-slate-800/80 flex flex-col justify-between p-5 h-full transition-transform duration-200 ease-out overflow-y-auto ${
@@ -169,7 +183,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
 
         {/* Navigation Items */}
         <nav className="space-y-1.5">
-          {navItems.map((item) => {
+          {visibleItems.map((item) => {
             const Icon = item.icon;
             const isActive = currentTab === item.id;
 

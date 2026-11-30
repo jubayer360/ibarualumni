@@ -142,11 +142,15 @@ export default function App() {
     setRoute({ tab: 'directory', param: '' });
   }, [currentTab, activeProfileSlug]);
 
-  // Dedicated Admin Area Shell & Auth Boundary — reachable at /superadmin only
-  if (currentTab === 'admin') {
+  // Admin areas: /superadmin for the Super Admin, /admin for admins it created.
+  if (currentTab === 'admin' || currentTab === 'admin_panel') {
     return (
       <Suspense fallback={<div className="min-h-screen bg-[#0A0A0B]" role="status" aria-label="Loading" />}>
-        <AdminLayout onBackToPublic={() => goTo('home')} />
+        <AdminLayout
+          key={currentTab}
+          area={currentTab === 'admin' ? 'super' : 'admin'}
+          onBackToPublic={() => goTo('home')}
+        />
       </Suspense>
     );
   }

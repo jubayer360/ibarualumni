@@ -18,7 +18,8 @@ export type AppTab =
   | 'claim'
   | 'update_profile'
   | 'privacy'
-  | 'admin';
+  | 'admin'
+  | 'admin_panel';
 
 export interface AppRoute {
   tab: AppTab;
@@ -30,6 +31,14 @@ export interface AppRoute {
 }
 
 export const SUPERADMIN_PATH = '/superadmin';
+/** Panel for admins the Super Admin created, with the sections they were given. */
+export const ADMIN_PATH = '/admin';
+
+/** True inside /superadmin or /admin. */
+export function isAdminAreaPath(pathname: string): boolean {
+  const head = pathname.split('/').filter(Boolean)[0]?.toLowerCase() ?? '';
+  return head === SUPERADMIN_PATH.slice(1) || head === ADMIN_PATH.slice(1);
+}
 
 /** Top-level path for each tab. Tabs with a param append `/<param>`, except the directory, which uses `?q=`. */
 const TAB_PATHS: Record<AppTab, string> = {
@@ -48,6 +57,7 @@ const TAB_PATHS: Record<AppTab, string> = {
   update_profile: '/profile',
   privacy: '/privacy',
   admin: SUPERADMIN_PATH,
+  admin_panel: ADMIN_PATH,
 };
 
 /** Old or alternative spellings that should land on a canonical path. */
@@ -136,8 +146,8 @@ export function parseLocation(loc: Pick<Location, 'pathname' | 'search'> = windo
 /** The canonical URL for the current location, or null if it is already canonical. */
 export function canonicalPath(loc: Pick<Location, 'pathname' | 'search'> = window.location): string | null {
   const route = parseLocation(loc);
-  // The admin area owns everything under /superadmin.
-  if (route.tab === 'admin') return null;
+  // The admin areas own everything under /superadmin and /admin.
+  if (route.tab === 'admin' || route.tab === 'admin_panel') return null;
   const target = pathForRoute(route.tab, route.param);
   return target === `${loc.pathname}${loc.search}` ? null : target;
 }

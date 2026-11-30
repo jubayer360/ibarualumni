@@ -4,10 +4,10 @@ import { isValidUUID } from '../lib/uuid';
 import { organizationService } from './organization-service';
 import { PublicDirectoryStats, supabaseDataService } from './supabase-data-service';
 import { getStudentSession, MEMBER_ACCESS_KEY, SESSION_STORAGE_KEY } from '../lib/session';
-import { SUPERADMIN_PATH } from '../lib/router';
+import { isAdminAreaPath } from '../lib/router';
 
 function isAdminArea(): boolean {
-  return typeof window !== 'undefined' && window.location.pathname.startsWith(SUPERADMIN_PATH);
+  return typeof window !== 'undefined' && isAdminAreaPath(window.location.pathname);
 }
 
 export interface DirectoryFilterParams {

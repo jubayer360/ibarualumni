@@ -1,15 +1,17 @@
 import React, { useState } from 'react';
 import { Mail, Lock, Eye, EyeOff, ArrowRight, ArrowLeft, ShieldAlert } from 'lucide-react';
 import ruLogo from '../../rulogo.png';
-import { adminAuthService } from '../../services/admin-auth-service';
+import { adminAuthService, AdminArea } from '../../services/admin-auth-service';
 import { MarketBackdrop } from '../shared/MarketBackdrop';
 
 interface AdminLoginViewProps {
+  area?: AdminArea;
   onLoginSuccess: () => void;
   onBackToPublic: () => void;
 }
 
 export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
+  area = 'super',
   onLoginSuccess,
   onBackToPublic
 }) => {
@@ -78,10 +80,12 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
           {/* Heading & Subtitle */}
           <div className="text-center mb-7">
             <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mb-2">
-              Admin Portal
+              {area === 'admin' ? 'Admin Panel' : 'Super Admin'}
             </h1>
             <p className="text-xs sm:text-sm text-slate-400 leading-relaxed max-w-xs mx-auto">
-              Sign in to manage companies, alumni records, and database configuration.
+              {area === 'admin'
+                ? 'Sign in with the email and password the Super Admin gave you.'
+                : 'Sign in to manage companies, alumni records, admins and database configuration.'}
             </p>
           </div>
 
