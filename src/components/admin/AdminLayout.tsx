@@ -18,13 +18,14 @@ import { MarketBackdrop } from '../shared/MarketBackdrop';
 /** Below this width the sidebar becomes an overlay and closes after a nav click. */
 const SIDEBAR_COMPACT_MAX_PX = 1023;
 
-/** Sidebar order. 'admins' is the Super Admin's own section. */
+/** Sidebar order. 'admins' is open to every admin, not a section that is given out. */
 const TAB_ORDER: AdminTab[] = ['dashboard', 'people', 'companies', 'catalog', 'batches', 'submissions', 'roster', 'activities', 'database', 'admins'];
 
 function allowedTabsFor(user: AdminUser | null, area: AdminArea): AdminTab[] {
   if (!user) return [];
   return TAB_ORDER.filter((tab) =>
-    tab === 'admins' ? area === 'super' && user.role === 'super_admin' : canAccess(user, tab)
+    // Every admin may add admins (with at most their own sections) in their own panel.
+    tab === 'admins' ? (area === 'super') === (user.role === 'super_admin') : canAccess(user, tab)
   );
 }
 

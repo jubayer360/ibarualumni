@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Check,
   Copy,
@@ -14,7 +14,7 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
-import { ADMIN_SECTIONS, ADMIN_SECTION_LABELS, AdminSection } from '../../services/admin-auth-service';
+import { ADMIN_SECTIONS, ADMIN_SECTION_LABELS, AdminSection, adminAuthService } from '../../services/admin-auth-service';
 import { adminAccountsService, ManagedAdmin } from '../../services/admin-accounts-service';
 import { ADMIN_PATH } from '../../lib/router';
 import { useConfirm } from '../shared/ConfirmDialog';
@@ -55,12 +55,30 @@ function signInUrl(): string {
   return typeof window === 'undefined' ? ADMIN_PATH : `${window.location.origin}${ADMIN_PATH}`;
 }
 
-/** Full access, or a set of sections. */
+/** What the signed-in user may give: everything, or only their own sections. */
+interface Grantable {
+  isSuper: boolean;
+  full: boolean;
+  sections: AdminSection[];
+}
+
+function grantableFor(): Grantable {
+  const user = adminAuthService.getCurrentUser();
+  const isSuper = user?.role === 'super_admin';
+  if (isSuper || user?.fullAccess) return { isSuper, full: true, sections: [...ADMIN_SECTIONS] };
+  return { isSuper: false, full: false, sections: ADMIN_SECTIONS.filter((s) => user?.permissions.includes(s)) };
+}
+
+/**
+ * Full access, or a set of sections. An admin without full access sees only
+ * their own sections as checkboxes, with no access-level wording.
+ */
 const AccessPicker: React.FC<{
   fullAccess: boolean;
   permissions: AdminSection[];
+  grantable: Grantable;
   onChange: (fullAccess: boolean, permissions: AdminSection[]) => void;
-}> = ({ fullAccess, permissions, onChange }) => {
+}> = ({ fullAccess, permissions, grantable, onChange }) => {
   const toggle = (section: AdminSection) => {
     const next = permissions.includes(section)
       ? permissions.filter((s) => s !== section)
@@ -70,6 +88,7 @@ const AccessPicker: React.FC<{
 
   return (
     <div className="space-y-3">
+      {grantable.full && (
       <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Access level">
         {[
           { value: true, title: 'Full access', text: 'Every section' },
@@ -95,10 +114,11 @@ const AccessPicker: React.FC<{
           );
         })}
       </div>
+      )}
 
       {!fullAccess && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {ADMIN_SECTIONS.map((section) => {
+          {grantable.sections.map((section) => {
             const checked = permissions.includes(section);
             return (
               <label
@@ -192,7 +212,7 @@ const CopyButton: React.FC<{ text: string; label: string }> = ({ text, label }) 
 };
 
 function accessProblem(fullAccess: boolean, permissions: AdminSection[]): string | null {
-  return !fullAccess && permissions.length === 0 ? 'Choose at least one section, or give full access.' : null;
+  return !fullAccess && permissions.length === 0 ? 'Choose at least one section.' : null;
 }
 
 /** Credentials to hand over after creating an admin or resetting a password. */
@@ -236,8 +256,10 @@ const CreateAdminForm: React.FC<{
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [fullAccess, setFullAccess] = useState(false);
-  const [permissions, setPermissions] = useState<AdminSection[]>([]);
+  const grantable = useMemo(grantableFor, []);
+  // An admin starts from their own access; the Super Admin starts from nothing.
+  const [fullAccess, setFullAccess] = useState(!grantable.isSuper && grantable.full);
+  const [permissions, setPermissions] = useState<AdminSection[]>(grantable.isSuper ? [] : grantable.sections);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -293,6 +315,7 @@ const CreateAdminForm: React.FC<{
       <div>
         <p className="text-xs font-medium text-slate-300 mb-2">Access</p>
         <AccessPicker
+          grantable={grantable}
           fullAccess={fullAccess}
           permissions={permissions}
           onChange={(full, perms) => {
@@ -326,6 +349,7 @@ const AdminCard: React.FC<{
   onHandover: (handover: Handover) => void;
   confirm: ReturnType<typeof useConfirm>[0];
 }> = ({ admin, onChanged, onHandover, confirm }) => {
+  const grantable = useMemo(grantableFor, []);
   const [mode, setMode] = useState<'view' | 'edit' | 'password'>('view');
   const [name, setName] = useState(admin.display_name);
   const [fullAccess, setFullAccess] = useState(admin.full_access);
@@ -418,21 +442,29 @@ const AdminCard: React.FC<{
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-sm font-semibold text-white truncate">{admin.display_name || admin.email}</p>
-            <span
-              className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
-                !admin.is_active
-                  ? 'bg-slate-500/15 text-slate-300 border-slate-500/30'
-                  : admin.full_access
-                    ? 'bg-brand-500/15 text-brand-300 border-brand-500/30'
-                    : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-              }`}
-            >
-              {!admin.is_active ? 'Off' : admin.full_access ? 'Full access' : 'Limited'}
-            </span>
+            {/* Only the Super Admin sees access-level tags; admins see just "Off". */}
+            {(grantable.isSuper || !admin.is_active) && (
+              <span
+                className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+                  !admin.is_active
+                    ? 'bg-slate-500/15 text-slate-300 border-slate-500/30'
+                    : admin.full_access
+                      ? 'bg-brand-500/15 text-brand-300 border-brand-500/30'
+                      : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                }`}
+              >
+                {!admin.is_active ? 'Off' : admin.full_access ? 'Full access' : 'Limited'}
+              </span>
+            )}
           </div>
           {admin.display_name && <p className="text-xs text-slate-400 font-mono truncate mt-0.5">{admin.email}</p>}
           <p className="text-xs text-slate-300 mt-2">{sections}</p>
           <p className="text-[11px] text-slate-500 mt-1">Last sign-in: {formatDate(admin.last_sign_in_at)}</p>
+          {grantable.isSuper && admin.created_by_email && (
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Added by {admin.created_by_name ? `${admin.created_by_name} (${admin.created_by_email})` : admin.created_by_email}
+            </p>
+          )}
         </div>
       </div>
 
@@ -443,6 +475,7 @@ const AdminCard: React.FC<{
             <input value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
           </div>
           <AccessPicker
+            grantable={grantable}
             fullAccess={fullAccess}
             permissions={permissions}
             onChange={(full, perms) => {
@@ -518,6 +551,7 @@ export const AdminAccountsView: React.FC = () => {
   const [creating, setCreating] = useState(false);
   const [handover, setHandover] = useState<Handover | null>(null);
   const [confirm, confirmDialog] = useConfirm();
+  const isSuper = adminAuthService.getCurrentUser()?.role === 'super_admin';
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -546,9 +580,13 @@ export const AdminAccountsView: React.FC = () => {
               <a href={ADMIN_PATH} target="_blank" rel="noreferrer" className="font-mono text-brand-300 hover:text-brand-200 break-all">
                 {signInUrl()}
               </a>{' '}
-              and see only the sections you give them.
+              with the email and password you set.
             </p>
-            <p className="text-xs text-slate-500 mt-1">Only you can create, change or delete admins.</p>
+            <p className="text-xs text-slate-500 mt-1">
+              {isSuper
+                ? 'You can manage every admin. Admins can also add admins with sections they have, and manage the ones they added.'
+                : 'You can change, turn off or delete the admins you add.'}
+            </p>
           </div>
         </div>
         <div className="flex gap-2 shrink-0">

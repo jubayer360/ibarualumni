@@ -12,6 +12,9 @@ export interface ManagedAdmin {
   created_at: string;
   updated_at: string;
   last_sign_in_at: string | null;
+  /** Who added this admin. Filled in only for the Super Admin. */
+  created_by_email?: string | null;
+  created_by_name?: string | null;
 }
 
 export interface AdminAccessInput {
@@ -20,12 +23,10 @@ export interface AdminAccessInput {
   permissions: AdminSection[];
 }
 
-async function asSuperAdmin() {
+/** Any signed-in admin. The server decides which admins and sections they may touch. */
+async function asAdmin() {
   const session = await adminAuthService.ensureSupabaseSession();
-  if (!session.ok) throw new Error(session.error || 'Sign in as Super Admin.');
-  if (adminAuthService.getCurrentUser()?.role !== 'super_admin') {
-    throw new Error('Only the Super Admin can manage admins.');
-  }
+  if (!session.ok) throw new Error(session.error || 'Sign in as an admin.');
   const client = getSupabase();
   if (!client) throw new Error('The directory database is not connected.');
   return client;
@@ -33,7 +34,7 @@ async function asSuperAdmin() {
 
 /** Calls the manage-admin Edge Function and returns its JSON, or throws its error message. */
 async function invokeManageAdmin(body: Record<string, unknown>): Promise<{ status?: string; user_id?: string }> {
-  const client = await asSuperAdmin();
+  const client = await asAdmin();
   const { data, error } = await client.functions.invoke('manage-admin', { body });
   if (error) {
     let detail = error.message;
@@ -49,7 +50,7 @@ async function invokeManageAdmin(body: Record<string, unknown>): Promise<{ statu
 
 export const adminAccountsService = {
   async list(): Promise<ManagedAdmin[]> {
-    const client = await asSuperAdmin();
+    const client = await asAdmin();
     const { data, error } = await client.rpc('admin_list_admins');
     if (error) throw new Error(error.message);
     return Array.isArray(data) ? (data as ManagedAdmin[]) : [];
@@ -67,7 +68,7 @@ export const adminAccountsService = {
   },
 
   async update(userId: string, access: AdminAccessInput & { is_active: boolean }): Promise<void> {
-    const client = await asSuperAdmin();
+    const client = await asAdmin();
     const { error } = await client.rpc('admin_update_admin', {
       p_user_id: userId,
       p_display_name: access.display_name,

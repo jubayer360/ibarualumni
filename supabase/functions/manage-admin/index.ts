@@ -1,7 +1,9 @@
 // Creates, re-keys and removes admin accounts for the /admin panel.
-// Only the Super Admin may call it (checked with the caller's own session).
+// The Super Admin may manage every admin. Any other active admin may create
+// admins with at most their own access and manage only the admins they
+// created. The database functions called as the caller enforce both rules.
 //
-// Request: POST, with the Super Admin's session JWT, one of
+// Request: POST, with the caller's session JWT, one of
 //   { action: 'create', email, password, display_name, full_access, permissions }
 //   { action: 'set_password', user_id, password }
 //   { action: 'delete', user_id }
@@ -10,7 +12,7 @@
 //
 // Creating or deleting an auth user needs the service-role key, which only
 // lives here. The role rows, section access and audit entries are written by
-// admin_register_admin / admin_remove_admin, called as the Super Admin.
+// admin_register_admin / admin_remove_admin, called as the caller.
 
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
 
@@ -54,9 +56,9 @@ Deno.serve(async (req) => {
     global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
     auth: { persistSession: false },
   });
-  const { data: isSuper, error: superError } = await asCaller.rpc('is_super_admin');
-  if (superError || isSuper !== true) {
-    return json({ error: 'Only the Super Admin can manage admins.' }, 403);
+  const { data: isAdmin, error: adminError } = await asCaller.rpc('is_admin_or_super');
+  if (adminError || isAdmin !== true) {
+    return json({ error: 'Only an admin can manage admins.' }, 403);
   }
 
   let body: Record<string, unknown> = {};
@@ -82,8 +84,15 @@ Deno.serve(async (req) => {
     const badPassword = passwordProblem(password);
     if (badPassword) return json({ error: badPassword }, 400);
     if (!fullAccess && permissions.length === 0) {
-      return json({ error: 'Choose at least one section, or give full access.' }, 400);
+      return json({ error: 'Choose at least one section.' }, 400);
     }
+    // Checked before the login exists, so a refused request leaves nothing behind.
+    const { data: canGrant, error: grantError } = await asCaller.rpc('admin_can_grant', {
+      p_full_access: fullAccess,
+      p_permissions: permissions,
+    });
+    if (grantError) return json({ error: grantError.message }, 500);
+    if (canGrant !== true) return json({ error: 'You can only give sections you can open yourself.' }, 403);
 
     const created = await admin.auth.admin.createUser({
       email,
@@ -119,7 +128,7 @@ Deno.serve(async (req) => {
   const userId = String(body.user_id || '');
   if (!/^[0-9a-f-]{36}$/i.test(userId)) return json({ error: 'user_id is required.' }, 400);
 
-  // Never touch the Super Admin or a member account from here.
+  // Only admins the caller may manage: never the Super Admin, the caller, or a member account.
   const { data: managed, error: managedError } = await asCaller.rpc('admin_is_managed_admin', { p_user_id: userId });
   if (managedError) return json({ error: managedError.message }, 500);
   if (managed !== true) return json({ error: 'Admin not found.' }, 404);
