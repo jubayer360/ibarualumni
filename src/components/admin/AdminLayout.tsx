@@ -214,7 +214,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ area = 'super', onBack
           {/* Active Tab Screen */}
           <main className="flex-1">
             {!allowedTabs.includes(activeTab) && (
-              <p className="text-sm text-slate-400">This account has no sections to open. Ask the Super Admin for access.</p>
+              <p className="text-sm text-slate-400">Nothing to show here yet.</p>
             )}
             {allowedTabs.includes(activeTab) && activeTab === 'dashboard' && (
               <AdminDashboardView

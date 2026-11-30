@@ -47,7 +47,7 @@ export interface AdminUser {
 type LoginResult = { success: boolean; user?: AdminUser; error?: string };
 
 const NO_ADMIN_ACCESS = 'This account does not have admin access.';
-const DISABLED_ACCESS = 'This admin account is turned off. Ask the Super Admin to turn it back on.';
+const DISABLED_ACCESS = 'This admin account is turned off.';
 const USE_ADMIN_PANEL = 'This is an admin account. Sign in at /admin instead.';
 const USE_SUPER_PANEL = 'This is the Super Admin account. Sign in at /superadmin instead.';
 /** The account is fine but belongs to the other panel, so its session is kept. */

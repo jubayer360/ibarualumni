@@ -84,7 +84,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
             </h1>
             <p className="text-xs sm:text-sm text-slate-400 leading-relaxed max-w-xs mx-auto">
               {area === 'admin'
-                ? 'Sign in with the email and password the Super Admin gave you.'
+                ? 'Sign in with your admin email and password.'
                 : 'Sign in to manage companies, alumni records, admins and database configuration.'}
             </p>
           </div>
