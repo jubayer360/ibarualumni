@@ -15,6 +15,19 @@ export const ADMIN_SECTIONS = [
 ] as const;
 export type AdminSection = (typeof ADMIN_SECTIONS)[number];
 
+/** Sidebar names of the sections, used wherever access is described. */
+export const ADMIN_SECTION_LABELS: Record<AdminSection, string> = {
+  dashboard: 'Dashboard',
+  people: 'People',
+  companies: 'Companies',
+  catalog: 'Sectors & Roles',
+  batches: 'Batches',
+  submissions: 'Submissions',
+  roster: 'Student IDs',
+  activities: 'Activities',
+  database: 'Database & Supabase',
+};
+
 /** /superadmin is the Super Admin's panel; /admin is for admins the Super Admin created. */
 export type AdminArea = 'super' | 'admin';
 
@@ -222,6 +235,8 @@ class AdminAuthService {
       this.currentUser = loaded.user;
       this.persistUser(loaded.user, rememberMe);
       result = { success: true, user: loaded.user };
+      // Shows in Activities. A failed log entry does not block the sign-in.
+      void client.rpc('record_admin_sign_in', { p_panel: this.area }).then(() => undefined, () => undefined);
     });
     return result;
   }

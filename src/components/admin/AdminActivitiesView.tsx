@@ -1,12 +1,27 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { RefreshCw, Search } from 'lucide-react';
 import { auditService } from '../../services/audit-service';
+import { ADMIN_SECTION_LABELS, AdminSection } from '../../services/admin-auth-service';
 import { AuditLog } from '../../types/database.types';
 
-type ActivityFilter = 'all' | 'writes' | 'rejections' | 'signups' | 'approvals';
+type ActivityFilter = 'all' | 'writes' | 'by_admins' | 'admin_accounts' | 'rejections' | 'signups' | 'approvals';
+
+const ADMIN_SIGN_IN = 'ADMIN_SIGNED_IN';
+
+/** Creating, changing or removing an admin account, or an admin signing in. */
+function isAdminAccountEntry(log: AuditLog): boolean {
+  return log.action.toUpperCase().startsWith('ADMIN_');
+}
+
+/** Made by an admin the Super Admin created (not the Super Admin). */
+function isByAdmin(log: AuditLog): boolean {
+  return log.actor_role === 'admin';
+}
 
 function isWrite(log: AuditLog): boolean {
   const action = log.action.toUpperCase();
+  if (action === ADMIN_SIGN_IN) return false;
+  if (isAdminAccountEntry(log)) return true;
   if (action === 'INSERT' || action === 'UPDATE' || action === 'DELETE') return true;
   return /SAVE|DELETE|CREAT|UPSERT|IMPORT|CLAIM|LINK|MERGE/.test(action);
 }
@@ -19,6 +34,7 @@ function isRejection(log: AuditLog): boolean {
 
 function isSignup(log: AuditLog): boolean {
   const action = log.action.toUpperCase();
+  if (action === ADMIN_SIGN_IN) return false;
   return action.includes('SIGN') || log.entity_type === 'auth.users';
 }
 
@@ -26,7 +42,68 @@ function isApproval(log: AuditLog): boolean {
   return log.action.toUpperCase().includes('APPROV');
 }
 
+type AdminSnapshot = {
+  email?: string;
+  display_name?: string;
+  full_access?: boolean;
+  permissions?: string[];
+  is_active?: boolean;
+  panel?: string;
+};
+
+function accessText(snapshot: AdminSnapshot): string {
+  if (snapshot.full_access) return 'full access';
+  const sections = (snapshot.permissions || []).map((s) => ADMIN_SECTION_LABELS[s as AdminSection] ?? s);
+  return sections.length ? sections.join(', ') : 'no sections';
+}
+
+function adminName(snapshot: AdminSnapshot): string {
+  const name = snapshot.display_name?.trim();
+  const email = snapshot.email?.trim();
+  if (name && email) return `${name} (${email})`;
+  return name || email || 'an admin';
+}
+
+/** Plain-language details for admin account entries; null for other entries. */
+function adminSummary(log: AuditLog): string | null {
+  const before = (log.old_data || {}) as AdminSnapshot;
+  const after = (log.new_data || {}) as AdminSnapshot;
+  switch (log.action.toUpperCase()) {
+    case 'ADMIN_CREATED':
+      return `Created admin ${adminName(after)} with ${accessText(after)}`;
+    case 'ADMIN_REMOVED':
+      return `Deleted admin ${adminName(before)}`;
+    case ADMIN_SIGN_IN:
+      return `Signed in at ${after.panel || 'the admin panel'}`;
+    case 'ADMIN_UPDATED': {
+      const changes: string[] = [];
+      if (before.is_active !== after.is_active) changes.push(after.is_active ? 'turned on' : 'turned off');
+      if (accessText(before) !== accessText(after)) changes.push(`access ${accessText(before)} → ${accessText(after)}`);
+      if ((before.display_name || '') !== (after.display_name || '')) {
+        changes.push(`name "${before.display_name || '—'}" → "${after.display_name || '—'}"`);
+      }
+      return `Updated admin ${adminName(after)}: ${changes.length ? changes.join('; ') : 'no changes'}`;
+    }
+    default:
+      return null;
+  }
+}
+
+function roleLabel(role?: string): string | null {
+  if (role === 'super_admin') return 'Super Admin';
+  if (role === 'admin') return 'Admin';
+  return null;
+}
+
+function entityLabel(log: AuditLog): string {
+  if (log.entity_type === 'admin_access') return 'admin account';
+  if (log.entity_type === 'admin_session') return 'sign-in';
+  return log.entity_type;
+}
+
 function summary(log: AuditLog): string {
+  const readable = adminSummary(log);
+  if (readable) return readable;
   const data = (log.new_data || log.old_data || {}) as Record<string, unknown>;
   const parts = ['email', 'status', 'action', 'name', 'full_name', 'company_name', 'person_name', 'message', 'slug', 'reason', 'note', 'submitter_name']
     .filter((key) => data[key] !== undefined && data[key] !== null && String(data[key]).trim() !== '')
@@ -37,6 +114,8 @@ function summary(log: AuditLog): string {
 }
 
 function badgeClass(log: AuditLog): string {
+  if (log.action.toUpperCase() === ADMIN_SIGN_IN) return 'bg-sky-500/15 text-sky-300 border-sky-500/30';
+  if (isAdminAccountEntry(log)) return 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30';
   if (isRejection(log)) return 'bg-red-500/15 text-red-300 border-red-500/30';
   if (isSignup(log)) return 'bg-violet-500/15 text-violet-300 border-violet-500/30';
   if (isApproval(log)) return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
@@ -65,12 +144,14 @@ export const AdminActivitiesView: React.FC = () => {
   const filtered = useMemo(() => {
     return logs.filter((log) => {
       if (filter === 'writes' && !isWrite(log)) return false;
+      if (filter === 'by_admins' && !isByAdmin(log)) return false;
+      if (filter === 'admin_accounts' && !isAdminAccountEntry(log)) return false;
       if (filter === 'rejections' && !isRejection(log)) return false;
       if (filter === 'signups' && !isSignup(log)) return false;
       if (filter === 'approvals' && !isApproval(log)) return false;
       if (!searchQuery.trim()) return true;
       const q = searchQuery.toLowerCase();
-      return [log.actor_name, log.action, log.entity_type, log.entity_id, summary(log)]
+      return [log.actor_name, roleLabel(log.actor_role), log.action, entityLabel(log), log.entity_id, summary(log)]
         .join(' ')
         .toLowerCase()
         .includes(q);
@@ -80,6 +161,8 @@ export const AdminActivitiesView: React.FC = () => {
   const filters: Array<{ id: ActivityFilter; label: string; count: number }> = [
     { id: 'all', label: 'Everything', count: logs.length },
     { id: 'writes', label: 'Database writes', count: logs.filter(isWrite).length },
+    { id: 'by_admins', label: 'By admins', count: logs.filter(isByAdmin).length },
+    { id: 'admin_accounts', label: 'Admin accounts & sign-ins', count: logs.filter(isAdminAccountEntry).length },
     { id: 'rejections', label: 'Rejections', count: logs.filter(isRejection).length },
     { id: 'signups', label: 'Signups', count: logs.filter(isSignup).length },
     { id: 'approvals', label: 'Approvals', count: logs.filter(isApproval).length },
@@ -91,7 +174,7 @@ export const AdminActivitiesView: React.FC = () => {
         <div>
           <h2 className="text-xl font-bold text-white tracking-tight">Activity log</h2>
           <p className="text-xs text-slate-400 mt-0.5">
-            Every database write, rejection, and signup. Approvals are one kind of entry, not the whole log.
+            Every database write, rejection, signup and admin sign-in, with who made it. Approvals are one kind of entry, not the whole log.
           </p>
         </div>
         <button
@@ -163,8 +246,19 @@ export const AdminActivitiesView: React.FC = () => {
                   <td className="py-3 px-3 font-mono text-[11px] text-slate-400 whitespace-nowrap">
                     {new Date(log.created_at).toLocaleString()}
                   </td>
-                  <td className="py-3 px-3 font-semibold text-white whitespace-nowrap">
-                    {log.actor_name}
+                  <td className="py-3 px-3 whitespace-nowrap">
+                    <span className="block font-semibold text-white">{log.actor_name}</span>
+                    {roleLabel(log.actor_role) && (
+                      <span
+                        className={`mt-1 inline-flex rounded-full border px-1.5 py-px text-[10px] font-semibold ${
+                          log.actor_role === 'super_admin'
+                            ? 'border-brand-500/30 bg-brand-500/10 text-brand-300'
+                            : 'border-amber-500/30 bg-amber-500/10 text-amber-300'
+                        }`}
+                      >
+                        {roleLabel(log.actor_role)}
+                      </span>
+                    )}
                   </td>
                   <td className="py-3 px-3">
                     <span className={`inline-flex rounded border px-2 py-0.5 font-mono text-[10px] font-bold ${badgeClass(log)}`}>
@@ -172,7 +266,7 @@ export const AdminActivitiesView: React.FC = () => {
                     </span>
                   </td>
                   <td className="py-3 px-3 font-mono text-[11px] text-slate-300">
-                    {log.entity_type}
+                    {entityLabel(log)}
                   </td>
                   <td className="max-w-md truncate py-3 px-3 text-slate-400" title={summary(log)}>
                     {summary(log)}

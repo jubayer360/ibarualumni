@@ -14,21 +14,21 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
-import { ADMIN_SECTIONS, AdminSection } from '../../services/admin-auth-service';
+import { ADMIN_SECTIONS, ADMIN_SECTION_LABELS, AdminSection } from '../../services/admin-auth-service';
 import { adminAccountsService, ManagedAdmin } from '../../services/admin-accounts-service';
 import { ADMIN_PATH } from '../../lib/router';
 import { useConfirm } from '../shared/ConfirmDialog';
 
-const SECTION_INFO: Record<AdminSection, { label: string; hint: string }> = {
-  dashboard: { label: 'Dashboard', hint: 'Overview and pending updates' },
-  people: { label: 'People', hint: 'Edit and delete alumni profiles' },
-  companies: { label: 'Companies', hint: 'Add, edit and delete companies' },
-  catalog: { label: 'Sectors & Roles', hint: 'Sectors and job roles' },
-  batches: { label: 'Batches', hint: 'Cohorts and their student IDs' },
-  submissions: { label: 'Submissions', hint: 'Approve or reject sign-ups' },
-  roster: { label: 'Student IDs', hint: 'Import, edit and reset IDs' },
-  activities: { label: 'Activities', hint: 'Read the activity log' },
-  database: { label: 'Database & Supabase', hint: 'Connection diagnostics' },
+const SECTION_HINTS: Record<AdminSection, string> = {
+  dashboard: 'Overview and pending updates',
+  people: 'Edit and delete alumni profiles',
+  companies: 'Add, edit and delete companies',
+  catalog: 'Sectors and job roles',
+  batches: 'Cohorts and their student IDs',
+  submissions: 'Approve or reject sign-ups',
+  roster: 'Import, edit and reset IDs',
+  activities: 'Read the activity log',
+  database: 'Connection diagnostics',
 };
 
 const MIN_PASSWORD = 8;
@@ -114,8 +114,8 @@ const AccessPicker: React.FC<{
                   className="mt-0.5 w-4 h-4 rounded border-slate-700 bg-[#141416] text-brand-600 focus:ring-0 cursor-pointer"
                 />
                 <span className="min-w-0">
-                  <span className="block text-sm font-medium text-slate-100">{SECTION_INFO[section].label}</span>
-                  <span className="block text-[11px] text-slate-400">{SECTION_INFO[section].hint}</span>
+                  <span className="block text-sm font-medium text-slate-100">{ADMIN_SECTION_LABELS[section]}</span>
+                  <span className="block text-[11px] text-slate-400">{SECTION_HINTS[section]}</span>
                 </span>
               </label>
             );
@@ -410,7 +410,7 @@ const AdminCard: React.FC<{
 
   const sections = admin.full_access
     ? 'All sections'
-    : admin.permissions.map((s) => SECTION_INFO[s]?.label ?? s).join(' · ');
+    : admin.permissions.map((s) => ADMIN_SECTION_LABELS[s] ?? s).join(' · ');
 
   return (
     <li className={`${cardClass} p-4 sm:p-5 ${admin.is_active ? '' : 'opacity-80'}`}>
