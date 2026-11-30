@@ -192,7 +192,7 @@ export const AdminPeopleView: React.FC = () => {
 
       {editingId && (
         <ModalPortal>
-          <div className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center bg-black/85 backdrop-blur-md sm:p-4 animate-overlay-fade font-[Arial,Helvetica,sans-serif]">
+          <div onMouseDown={(e) => { if (e.target === e.currentTarget) { setEditingId(null); } }} className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center bg-black/85 backdrop-blur-md sm:p-4 animate-overlay-fade font-[Arial,Helvetica,sans-serif]">
             <div className="w-full sm:max-w-3xl max-h-[100dvh] sm:max-h-[90dvh] overflow-y-auto bg-[#0F0F11]/75 sm:border border-brand-500/30 sm:rounded-3xl shadow-2xl px-3 sm:px-5 pb-4 animate-pop-in">
               <AdminProfileEditor
                 profileId={editingId}

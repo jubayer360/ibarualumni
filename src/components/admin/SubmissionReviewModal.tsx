@@ -155,7 +155,7 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({ ta
 
   return (
     <ModalPortal>
-    <div className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center bg-black/85 backdrop-blur-md sm:p-4 animate-overlay-fade">
+    <div onMouseDown={(e) => { if (e.target === e.currentTarget) { if (!busy) onClose(); } }} className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center bg-black/85 backdrop-blur-md sm:p-4 animate-overlay-fade">
       <div className="w-full sm:max-w-3xl bg-[#0F0F11]/75 sm:border border-brand-500/30 sm:rounded-3xl shadow-2xl flex flex-col max-h-[100dvh] sm:max-h-[90dvh] animate-pop-in">
         {/* Header */}
         <div className="flex items-start justify-between gap-3 px-4 sm:px-6 pt-4 sm:pt-5 pb-3 border-b border-slate-800/80">

@@ -489,7 +489,7 @@ export const AdminCompaniesView: React.FC<{
       {/* ADD / EDIT COMPANY MODAL WITH LOGO UPLOAD */}
       {(isAddModalOpen || editingOrg) && (
         <ModalPortal>
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-overlay-fade">
+        <div onMouseDown={(e) => { if (e.target === e.currentTarget) { setIsAddModalOpen(false); setEditingOrg(null); } }} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-overlay-fade">
           <div className="bg-[#0F0F11]/75 border border-brand-500/30 rounded-2xl w-full max-w-lg p-6 shadow-2xl animate-pop-in max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between pb-4 border-b border-slate-800">
               <div className="flex items-center gap-2.5">
@@ -753,7 +753,7 @@ export const AdminCompaniesView: React.FC<{
       {/* QUICK UPLOAD LOGO MODAL */}
       {quickLogoOrg && (
         <ModalPortal>
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-overlay-fade">
+        <div onMouseDown={(e) => { if (e.target === e.currentTarget) { setQuickLogoOrg(null); } }} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-overlay-fade">
           <div className="bg-[#0F0F11]/75 border border-brand-500/30 rounded-2xl w-full max-w-md p-6 shadow-2xl animate-pop-in">
             <div className="flex items-center justify-between pb-4 border-b border-slate-800">
               <div className="flex items-center gap-2.5">
@@ -896,7 +896,7 @@ export const AdminCompaniesView: React.FC<{
       {/* DELETE CONFIRMATION DIALOG */}
       {deleteConfirmId && (
         <ModalPortal>
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-overlay-fade">
+        <div onMouseDown={(e) => { if (e.target === e.currentTarget) { setDeleteConfirmId(null); } }} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-overlay-fade">
           <div className="bg-[#0F0F11]/75 border border-red-500/30 rounded-2xl w-full max-w-sm p-6 shadow-2xl animate-pop-in text-center">
             <div className="w-12 h-12 flex items-center justify-center mx-auto mb-4 icon-tile icon-tile--red">
               <Trash2 className="w-6 h-6" />
