@@ -77,7 +77,7 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({ onSelectEntity, onNaviga
               onFocus={() => setIsFocused(true)}
               onBlur={() => setTimeout(() => setIsFocused(false), 250)}
               onKeyDown={handleKeyDown}
-              placeholder="Search by name, organization, batch, role, or Student ID"
+              placeholder="Search by name, organization, batch, or role"
               className="w-full py-4 pr-14 text-sm sm:text-base bg-transparent text-white placeholder:text-slate-500 focus:outline-none font-normal"
             />
 
