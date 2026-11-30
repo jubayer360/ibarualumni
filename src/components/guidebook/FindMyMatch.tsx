@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useDismissOnOutside } from '../../hooks/useDismissOnOutside';
 import {
   InternshipEntry,
   MatchPreferences,
@@ -96,6 +97,9 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
     loadSavedPreferences()
   );
   const [showIndustryMenu, setShowIndustryMenu] = useState(false);
+  const industryMenuRef = useRef<HTMLDivElement>(null);
+  const closeIndustryMenu = useCallback(() => setShowIndustryMenu(false), []);
+  useDismissOnOutside(industryMenuRef, showIndustryMenu, closeIndustryMenu);
 
   useEffect(() => {
     savePreferences(prefs);
@@ -207,7 +211,7 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
           </div>
 
           {/* 2. PREFERRED INDUSTRIES (Multi-select) */}
-          <div className="lg:col-span-3 relative bg-[#0F0F11]/90 border border-[#27272A] rounded-xl px-3.5 py-2 flex flex-col justify-center">
+          <div ref={industryMenuRef} className="lg:col-span-3 relative bg-[#0F0F11]/90 border border-[#27272A] rounded-xl px-3.5 py-2 flex flex-col justify-center">
             <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 block">
               INDUSTRY (MULTI)
             </span>
@@ -223,7 +227,7 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
             </button>
 
             {showIndustryMenu && (
-              <div className="absolute left-0 top-full mt-1.5 z-30 w-64 max-h-60 overflow-y-auto rounded-xl bg-[#141416]/70 border border-[#27272A] shadow-2xl p-2 space-y-1">
+              <div className="absolute left-0 top-full mt-1.5 z-30 w-64 max-h-60 overflow-y-auto rounded-xl bg-[#141416]/95 backdrop-blur-xl border border-[#27272A] shadow-2xl p-2 space-y-1">
                 <div className="flex items-center justify-between px-2 py-1 border-b border-[#27272A] mb-1">
                   <span className="text-[11px] font-semibold text-slate-400">
                     Select industries

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
+import { useDismissOnOutside } from '../../hooks/useDismissOnOutside';
 import { ChevronDown, Shield, LogOut, ExternalLink, Database, Menu } from 'lucide-react';
 import { adminAuthService } from '../../services/admin-auth-service';
 
@@ -22,6 +23,9 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
   onOpenMenu,
 }) => {
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const closeMenu = useCallback(() => setDropdownOpen(false), []);
+  useDismissOnOutside(menuRef, dropdownOpen, closeMenu);
   const currentUser = adminAuthService.getCurrentUser();
 
   return (
@@ -62,7 +66,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
         )}
 
         {/* Admin User Profile Affordance */}
-        <div className="relative">
+        <div className="relative" ref={menuRef}>
         <button
           onClick={() => setDropdownOpen(!dropdownOpen)}
           className="flex items-center gap-2.5 bg-[#0F0F11]/90 hover:bg-[#141416]/70 border border-slate-800 hover:border-slate-700 py-1.5 pl-2 pr-3.5 rounded-full transition-all cursor-pointer shadow-sm group"
@@ -80,7 +84,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
         </button>
 
         {dropdownOpen && (
-          <div className="absolute right-0 top-full mt-2 w-56 bg-[#0F0F11]/75 border border-slate-700/80 rounded-2xl shadow-2xl p-2 z-50 animate-in fade-in zoom-in-95 duration-150">
+          <div className="absolute right-0 top-full mt-2 w-56 bg-[#0F0F11]/95 backdrop-blur-xl border border-slate-700/80 rounded-2xl shadow-2xl p-2 z-50 animate-in fade-in zoom-in-95 duration-150">
             <div className="px-3 py-2 border-b border-slate-800 mb-1">
               <div className="text-xs font-bold text-white flex items-center gap-1.5">
                 <Shield className="w-3.5 h-3.5 text-brand-400" />
