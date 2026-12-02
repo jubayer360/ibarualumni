@@ -11,6 +11,7 @@ import { HeroSearch } from './components/home/HeroSearch';
 import { NetworkMetrics } from './components/home/NetworkMetrics';
 import { CompanyMarquee } from './components/home/CompanyMarquee';
 import { DetectedEntityType } from './services/search-service';
+import { ToolsLauncher } from './components/tools/ToolsLauncher';
 
 const SearchResultsView = lazy(() =>
   import('./components/search/SearchResultsView').then((module) => ({ default: module.SearchResultsView }))
@@ -372,6 +373,9 @@ export default function App() {
       </div>
 
       <Footer onNavigate={handleNavigate} />
+
+      {/* Members get a Tools button on every page that opens the radial tool launcher */}
+      {studentSession && <ToolsLauncher onNavigate={handleNavigate} showFab={currentTab !== 'tools'} />}
     </div>
   );
 }
