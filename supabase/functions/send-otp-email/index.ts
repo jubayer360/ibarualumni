@@ -14,8 +14,10 @@
 // this function and in the email.
 
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
+import { CODE_TEMPLATE } from './template.ts';
 
 const SENDER_NAME = 'IBA RU Alumni Directory';
+const SITE_URL = 'https://ibarualumni.vercel.app';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -70,17 +72,19 @@ function buildBodies(code: string, name: string, purpose: string): { subject: st
     'IBA RU Alumni Directory',
     'Institute of Business Administration, University of Rajshahi',
   ].join('\r\n');
-  const html = `<!doctype html>
-<html lang="en"><body style="margin:0;padding:24px;background:#f4f6f5;font-family:Arial,Helvetica,sans-serif;color:#1c2b24">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
-<table role="presentation" width="460" cellpadding="0" cellspacing="0" style="max-width:460px;background:#ffffff;border-radius:12px;padding:28px">
-<tr><td style="font-size:15px;line-height:1.6">
-<p style="margin:0 0 12px">${escapeHtml(greeting)}</p>
-<p style="margin:0 0 20px">${escapeHtml(reason)}</p>
-<p style="margin:0 0 20px;text-align:center;font-size:32px;letter-spacing:8px;font-weight:700;color:#157F4A">${escapeHtml(code)}</p>
-<p style="margin:0 0 20px;color:#52615a">It works for 10 minutes. Paste it on the page you came from.</p>
-<p style="margin:0;color:#52615a;font-size:13px">IBA RU Alumni Directory<br>Institute of Business Administration, University of Rajshahi</p>
-</td></tr></table></td></tr></table></body></html>`;
+  const values: Record<string, string> = {
+    headline: purpose === 'signup' ? 'Confirm your email' : 'Your sign-in code',
+    intro: purpose === 'signup'
+      ? 'One last step before your profile joins the IBA RU Alumni Directory.'
+      : 'Use the code below to sign in and set your password.',
+    greeting,
+    reason,
+    code,
+    site_url: SITE_URL,
+    year: String(new Date().getFullYear()),
+  };
+  const html = CODE_TEMPLATE.replace(/\{\{([a-z_]+)\}\}/g, (match, key: string) =>
+    key in values ? escapeHtml(values[key]) : match);
   return { subject: `${code} is your IBA RU Alumni Directory code`, html, text };
 }
 
