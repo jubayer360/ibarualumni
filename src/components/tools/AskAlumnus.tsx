@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Search, Send, X } from 'lucide-react';
+import { getStudentSession } from '../../lib/session';
 import {
   AdviceInbox,
   AdviceKind,
@@ -67,6 +68,14 @@ export const AskAlumnus: React.FC = () => {
     );
   }, [alumni, query]);
 
+  // You are left out of this list (you can't ask yourself), which looks like a
+  // broken search when you type your own name, so say so.
+  const searchedSelf = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const me = (getStudentSession()?.displayName || '').toLowerCase();
+    return q.length >= 3 && me.includes(q);
+  }, [query]);
+
   if (blocked) {
     return <EmptyState title="For verified members" body="Ask an alumnus opens once an admin verifies your profile. Check back soon." />;
   }
@@ -118,10 +127,20 @@ export const AskAlumnus: React.FC = () => {
             <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name, company, role or batch" className={`${inputCls} mt-0 pl-9`} />
           </div>
+          {alumni && alumni.length > 0 && (
+            <p className="text-[11px] text-slate-500">
+              {query.trim() ? `${filtered.length} of ${alumni.length} alumni` : `${alumni.length} alumni you can ask`}
+            </p>
+          )}
           {alumni === null ? (
             <div className="min-h-[30vh]" role="status" aria-label="Loading" />
           ) : filtered.length === 0 ? (
-            <EmptyState title="No alumni found" body={query ? 'Try another name or company.' : 'Verified alumni will show here.'} />
+            <EmptyState
+              title={searchedSelf ? 'That looks like you' : 'No alumni found'}
+              body={searchedSelf
+                ? `You don't appear in this list, since you can't send a request to yourself. ${alumni.length} other alumni are available to ask.`
+                : query ? `Try another name, company or batch. ${alumni.length} alumni are available to ask.` : 'Verified alumni will show here.'}
+            />
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {filtered.slice(0, 120).map((a) => (
