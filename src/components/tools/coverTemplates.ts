@@ -13,6 +13,8 @@ import { escapeHtml } from './ui';
 export interface CoverValues {
   kind: string; // "Assignment" / "Report" / "Term Paper"
   title: string;
+  /** Optional line under the title. */
+  subtitle?: string;
   courseTitle: string;
   courseCode: string;
   submittedToName: string;
@@ -24,6 +26,9 @@ export interface CoverValues {
   date: string;
   institute: string;
   university: string;
+  /** Optional extras printed at the foot of the page. */
+  wordCount?: string;
+  declaration?: string; // 'yes' to print the declaration of originality
 }
 
 export type FieldKey = keyof CoverValues;
@@ -136,6 +141,12 @@ const BASE_CSS = `
   .page { position: relative; width: 210mm; height: 297mm; padding: 24mm 22mm; overflow: hidden; display: flex; flex-direction: column; align-items: center; text-align: center; }
   .logo { width: 30mm; height: 30mm; object-fit: contain; }
   .muted { color: #444; }
+  .subtitle { font-size: 14pt; font-style: italic; color: #333; margin-top: 2mm; max-width: 160mm; }
+  .extras { width: 100%; margin-top: 6mm; font-size: 9.5pt; line-height: 1.4; text-align: left; color: #222; }
+  .extras .wc { text-align: right; font-size: 10.5pt; margin-bottom: 2mm; }
+  .extras .decl { border-top: 0.5pt solid #999; padding-top: 2.5mm; }
+  .extras .sign { display: flex; justify-content: space-between; gap: 10mm; margin-top: 7mm; }
+  .extras .sign span { flex: 1; border-top: 0.5pt solid #444; padding-top: 1mm; font-size: 9pt; }
   table.meta { border-collapse: collapse; margin: 0 auto; text-align: left; font-size: 12.5pt; }
   table.meta td { padding: 2.5pt 6pt; vertical-align: top; }
   table.meta td:first-child { font-weight: 700; white-space: nowrap; }
@@ -145,7 +156,7 @@ export const TEMPLATES: CoverTemplate[] = [
   {
     id: 'classic-assignment',
     name: 'Classic assignment',
-    fields: ['kind', 'title', 'courseTitle', 'courseCode', 'submittedToName', 'submittedToDesignation', 'studentName', 'studentId', 'batch', 'date', 'institute', 'university'],
+    fields: ['kind', 'title', 'subtitle', 'courseTitle', 'courseCode', 'submittedToName', 'submittedToDesignation', 'studentName', 'studentId', 'batch', 'date', 'institute', 'university'],
     css: `${BASE_CSS}
       .inst { font-size: 18pt; font-weight: 700; margin-top: 6mm; }
       .uni { font-size: 14pt; margin-top: 1mm; }
@@ -162,7 +173,7 @@ export const TEMPLATES: CoverTemplate[] = [
       <div class="inst">${esc(v.institute)}</div>
       <div class="uni">${esc(v.university)}</div>
       <div class="kind">${esc(v.kind)}</div>
-      <div class="title">${esc(v.title || 'Title of the assignment')}</div>
+      <div class="title">${esc(v.title || 'Title of the assignment')}</div>${v.subtitle ? `<div class=\"subtitle\">${esc(v.subtitle)}</div>` : ''}
       <div class="course">${esc(v.courseTitle)}${v.courseCode ? ` <span class="muted">(${esc(v.courseCode)})</span>` : ''}</div>
       <div class="boxes">
         <div class="box"><h3>Submitted to</h3><strong>${esc(v.submittedToName)}</strong><br/>${esc(v.submittedToDesignation)}<br/>${esc(v.institute)}<br/>${esc(v.university)}</div>
@@ -174,7 +185,7 @@ export const TEMPLATES: CoverTemplate[] = [
   {
     id: 'group-report',
     name: 'Group report',
-    fields: ['kind', 'title', 'courseTitle', 'courseCode', 'submittedToName', 'submittedToDesignation', 'groupMembers', 'batch', 'date', 'institute', 'university'],
+    fields: ['kind', 'title', 'subtitle', 'courseTitle', 'courseCode', 'submittedToName', 'submittedToDesignation', 'groupMembers', 'batch', 'date', 'institute', 'university'],
     css: `${BASE_CSS}
       .page { text-align: left; align-items: stretch; }
       .head { display: flex; align-items: center; gap: 6mm; padding-bottom: 5mm; border-bottom: 1.5pt solid #11663c; }
@@ -194,7 +205,7 @@ export const TEMPLATES: CoverTemplate[] = [
     html: (v, { esc, logo }) => `
       <div class="head"><img class="logo" src="${logo}" alt="" /><div><div class="inst">${esc(v.institute)}</div><div class="uni">${esc(v.university)}</div></div></div>
       <div class="kind">${esc(v.kind)}</div>
-      <div class="title">${esc(v.title || 'Title of the report')}</div>
+      <div class="title">${esc(v.title || 'Title of the report')}</div>${v.subtitle ? `<div class=\"subtitle\">${esc(v.subtitle)}</div>` : ''}
       <div class="course">${esc(v.courseTitle)}${v.courseCode ? ` · ${esc(v.courseCode)}` : ''}</div>
       <div class="members"><h3>Prepared by${v.batch ? ` · ${esc(v.batch)}` : ''}</h3>
         <table>${lines(v.groupMembers).map((m) => `<tr><td>${esc(m)}</td></tr>`).join('') || '<tr><td>Name, ID</td></tr>'}</table>
@@ -206,7 +217,7 @@ export const TEMPLATES: CoverTemplate[] = [
   {
     id: 'minimal',
     name: 'Minimal',
-    fields: ['kind', 'title', 'courseTitle', 'courseCode', 'submittedToName', 'submittedToDesignation', 'studentName', 'studentId', 'batch', 'date', 'institute', 'university'],
+    fields: ['kind', 'title', 'subtitle', 'courseTitle', 'courseCode', 'submittedToName', 'submittedToDesignation', 'studentName', 'studentId', 'batch', 'date', 'institute', 'university'],
     css: `${BASE_CSS}
       body { font-family: Calibri, Carlito, Arial, sans-serif; }
       .page { justify-content: center; }
@@ -219,7 +230,7 @@ export const TEMPLATES: CoverTemplate[] = [
     `,
     html: (v, { esc, logo }) => `
       <div class="kind">${esc(v.kind)}</div>
-      <div class="title">${esc(v.title || 'Title')}</div>
+      <div class="title">${esc(v.title || 'Title')}</div>${v.subtitle ? `<div class=\"subtitle\">${esc(v.subtitle)}</div>` : ''}
       <div class="rule"></div>
       <div class="course">${esc(v.courseTitle)}${v.courseCode ? ` (${esc(v.courseCode)})` : ''}</div>
       <table class="meta">
@@ -245,6 +256,7 @@ TEMPLATES.push({
 export const FIELD_LABELS: Record<FieldKey, { label: string; placeholder?: string; multiline?: boolean }> = {
   kind: { label: 'Type', placeholder: 'Assignment' },
   title: { label: 'Title', placeholder: 'Impact of Mobile Banking on Rural SMEs' },
+  subtitle: { label: 'Subtitle (optional)', placeholder: 'A study of three districts in Rajshahi' },
   courseTitle: { label: 'Course title', placeholder: 'Principles of Marketing' },
   courseCode: { label: 'Course code', placeholder: 'M101' },
   submittedToName: { label: 'Submitted to', placeholder: 'Teacher name' },
@@ -256,11 +268,21 @@ export const FIELD_LABELS: Record<FieldKey, { label: string; placeholder?: strin
   date: { label: 'Date' },
   institute: { label: 'Institute' },
   university: { label: 'University' },
+  wordCount: { label: 'Word count', placeholder: '2,450' },
+  declaration: { label: 'Declaration' },
 };
+
+/** Word count and a declaration of originality, as many universities ask for on the cover. */
+function extrasHtml(v: CoverValues): string {
+  const wc = v.wordCount?.trim();
+  if (!wc && v.declaration !== 'yes') return '';
+  const group = lines(v.groupMembers || '').length > 1;
+  return `<div class="extras">${wc ? `<div class="wc">Word count: <strong>${escapeHtml(wc)}</strong></div>` : ''}${v.declaration === 'yes' ? `<div class="decl"><strong>Declaration.</strong> ${group ? 'We declare' : 'I declare'} that this work is ${group ? 'our' : 'my'} own, that all sources used have been acknowledged, and that it has not been submitted for any other course.<div class="sign"><span>Signature</span><span>Date</span></div></div>` : ''}</div>`;
+}
 
 export function renderCover(template: CoverTemplate, values: CoverValues, logoUrl: string, background: Background, lightText = false): { html: string; css: string } {
   return {
-    html: `<div class="page">${template.html(values, { esc: escapeHtml, logo: logoUrl })}</div>`,
+    html: `<div class="page">${template.html(values, { esc: escapeHtml, logo: logoUrl })}${template.fields.length ? extrasHtml(values) : ''}</div>`,
     css: `${template.css}\n${background.css}\n${lightText ? LIGHT_TEXT_CSS : ''}\n@media print { .page { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }`,
   };
 }

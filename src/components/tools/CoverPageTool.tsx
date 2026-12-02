@@ -218,13 +218,22 @@ export const CoverPageTool: React.FC = () => {
                 return (
                   <Field key={key} label={f.label} className={f.multiline || key === 'title' ? 'sm:col-span-2' : ''}>
                     {f.multiline ? (
-                      <textarea rows={4} value={draft.values[key]} placeholder={f.placeholder} onChange={(e) => setValue(key, e.target.value)} className={inputCls} />
+                      <textarea rows={4} value={draft.values[key] ?? ''} placeholder={f.placeholder} onChange={(e) => setValue(key, e.target.value)} className={inputCls} />
                     ) : (
-                      <input value={draft.values[key]} placeholder={f.placeholder} onChange={(e) => setValue(key, e.target.value)} className={inputCls} />
+                      <input value={draft.values[key] ?? ''} placeholder={f.placeholder} onChange={(e) => setValue(key, e.target.value)} className={inputCls} />
                     )}
                   </Field>
                 );
               })}
+            </div>
+            <div className="mt-4 pt-4 border-t border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+              <Field label="Word count (optional)">
+                <input inputMode="numeric" value={draft.values.wordCount ?? ''} placeholder="2,450" onChange={(e) => setValue('wordCount', e.target.value)} className={inputCls} />
+              </Field>
+              <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer pb-2.5">
+                <input type="checkbox" checked={draft.values.declaration === 'yes'} onChange={(e) => setValue('declaration', e.target.checked ? 'yes' : '')} className="accent-[#157F4A]" />
+                Add a declaration of originality with signature line
+              </label>
             </div>
           </Panel>}
         </div>

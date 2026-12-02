@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, Copy, Download, Plus, ScanSearch, Trash2 } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, CheckCircle2, ChevronDown, ChevronUp, Copy, Lightbulb, Download, Plus, ScanSearch, Trash2 } from 'lucide-react';
 import { getStudentSession } from '../../lib/session';
 import { Field, Panel, SectionTitle, StickyActions, dangerBtn, ghostBtn, greenBtn, inputCls, printHtml } from './ui';
 import { useToolDraft, saveLabel } from './useToolDraft';
 import { CV_ACCENTS, CV_TEMPLATES, cvAccentOf, cvCss, cvTemplateOf } from './cvTemplates';
+import { STRONG_VERBS, checkCv } from './cvChecks';
 import { CV_CSS, CvData, CvEntry, CvSectionKey, SECTION_LABELS, cvToHtml, cvToText, emptyEntry, initialCv } from './cv';
 
 /** A4 at 96dpi, scaled to fit the preview column. */
@@ -42,6 +43,7 @@ export const CvBuilder: React.FC<{ onOpenAts?: () => void }> = ({ onOpenAts }) =
   const design = cvTemplateOf(cv.templateId);
   const accent = cvAccentOf(cv.accentId);
   const css = cvCss(CV_CSS, design, accent);
+  const report = useMemo(() => checkCv(cv), [cv]);
   const download = () => printHtml(`${cv.name || 'CV'} - CV`, html, css);
   const copy = async () => {
     try {
@@ -119,6 +121,8 @@ export const CvBuilder: React.FC<{ onOpenAts?: () => void }> = ({ onOpenAts }) =
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4 sm:gap-5 items-start">
         <div className={`space-y-4 ${tab === 'preview' ? 'hidden lg:block' : ''}`}>
+          <ContentScore report={report} />
+
           <Panel>
             <SectionTitle>Basics</SectionTitle>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -243,5 +247,57 @@ const CvThumb: React.FC<{ templateId: string; accent: string }> = ({ templateId,
         </span>
       ))}
     </span>
+  );
+};
+
+/** Rezi/Enhancv-style content score that updates as you type. */
+const ContentScore: React.FC<{ report: ReturnType<typeof checkCv> }> = ({ report }) => {
+  const [open, setOpen] = useState(false);
+  const tone = report.score >= 80 ? '#4ade80' : report.score >= 55 ? '#fbbf24' : '#fb7185';
+  const fixes = report.checks.filter((c) => c.level !== 'good').length + report.bullets.length;
+  return (
+    <Panel>
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="w-full flex items-center gap-4 text-left cursor-pointer">
+        <span className="relative w-14 h-14 shrink-0">
+          <svg viewBox="0 0 36 36" className="w-14 h-14 -rotate-90" aria-hidden="true">
+            <circle cx="18" cy="18" r="15.5" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="3.5" />
+            <circle cx="18" cy="18" r="15.5" fill="none" stroke={tone} strokeWidth="3.5" strokeLinecap="round" strokeDasharray={`${(report.score / 100) * 97.4} 97.4`} />
+          </svg>
+          <span className="absolute inset-0 flex items-center justify-center font-display text-base font-black text-white">{report.score}</span>
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-display text-base font-bold text-white">Content score</span>
+          <span className="block text-xs text-slate-400">{fixes ? `${fixes} suggestion${fixes === 1 ? '' : 's'} to make your CV stronger` : 'Strong content. Tailor it to each job with the ATS checker.'}</span>
+        </span>
+        {open ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
+      </button>
+      {open && (
+        <div className="mt-4 space-y-4">
+          <ul className="space-y-1.5">
+            {report.checks.map((c) => (
+              <li key={c.label} className="flex items-start gap-2 text-xs">
+                {c.level === 'good' ? <CheckCircle2 className="w-4 h-4 text-brand-400 shrink-0" /> : c.level === 'fix' ? <AlertCircle className="w-4 h-4 text-red-300 shrink-0" /> : <Lightbulb className="w-4 h-4 text-amber-300 shrink-0" />}
+                <span className={c.level === 'good' ? 'text-slate-400' : 'text-slate-200'}>{c.label}{c.detail && <span className="text-slate-500"> {c.detail}</span>}</span>
+              </li>
+            ))}
+          </ul>
+          {report.bullets.length > 0 && (
+            <div>
+              <p className="text-xs font-semibold text-slate-200 mb-2">Bullet points to improve</p>
+              <ul className="space-y-2">
+                {report.bullets.slice(0, 12).map((b, i) => (
+                  <li key={i} className="rounded-lg border border-slate-800 bg-slate-950/40 px-3 py-2">
+                    <p className="text-[11px] text-slate-500 truncate">{b.entry}</p>
+                    <p className="text-xs text-slate-200 line-clamp-2">{b.bullet}</p>
+                    <ul className="mt-1 space-y-0.5">{b.problems.map((p) => <li key={p} className="text-[11px] text-amber-200">• {p}</li>)}</ul>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-[11px] text-slate-500 mt-2">Strong openers: {STRONG_VERBS.join(', ')}.</p>
+            </div>
+          )}
+        </div>
+      )}
+    </Panel>
   );
 };

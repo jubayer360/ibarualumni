@@ -46,7 +46,7 @@ const SOFT_SKILLS = [
 ];
 
 /** Phrases recruiters read as filler. */
-const AVOID = [
+export const AVOID = [
   'team player', 'hard worker', 'hardworking', 'go-getter', 'detail-oriented', 'results-driven', 'self-starter',
   'responsible for', 'duties included', 'worked on', 'helped with', 'references available', 'synergy', 'think outside the box',
   'dynamic', 'passionate', 'best of breed',
