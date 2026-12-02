@@ -39,8 +39,10 @@ export interface CountryMarkerData {
   alumniCount: number;
   percentage: number;
   city: string;
-  xPercent: number;
-  yPercent: number;
+  /** Where the marker sits; [longitude, latitude]. Missing for countries we can't place. */
+  coordinates?: [number, number];
+  /** The country's name in the world map data, so its outline can be highlighted. */
+  mapName?: string;
   isMajor: boolean;
   hasCallout: boolean;
   region: string;
@@ -52,6 +54,53 @@ export interface HeatmapCellData {
   industry: string;
   count: number;
   intensity: number; // 0.1 to 1.0
+}
+
+interface CountryMeta {
+  code: string;
+  mapName: string;
+  /** A main city, [longitude, latitude], so markers sit where alumni actually live. */
+  coordinates: [number, number];
+  region: string;
+  aliases?: string[];
+}
+
+const COUNTRY_META: CountryMeta[] = [
+  { code: 'BD', mapName: 'Bangladesh', coordinates: [90.41, 23.81], region: 'South Asia' },
+  { code: 'IN', mapName: 'India', coordinates: [77.21, 28.61], region: 'South Asia' },
+  { code: 'PK', mapName: 'Pakistan', coordinates: [67.0, 24.86], region: 'South Asia' },
+  { code: 'NP', mapName: 'Nepal', coordinates: [85.32, 27.72], region: 'South Asia' },
+  { code: 'LK', mapName: 'Sri Lanka', coordinates: [79.86, 6.93], region: 'South Asia' },
+  { code: 'AE', mapName: 'United Arab Emirates', coordinates: [55.27, 25.2], region: 'Middle East', aliases: ['uae', 'dubai'] },
+  { code: 'SA', mapName: 'Saudi Arabia', coordinates: [46.68, 24.71], region: 'Middle East', aliases: ['ksa'] },
+  { code: 'QA', mapName: 'Qatar', coordinates: [51.53, 25.29], region: 'Middle East' },
+  { code: 'KW', mapName: 'Kuwait', coordinates: [47.98, 29.38], region: 'Middle East' },
+  { code: 'OM', mapName: 'Oman', coordinates: [58.41, 23.59], region: 'Middle East' },
+  { code: 'SG', mapName: 'Singapore', coordinates: [103.82, 1.35], region: 'Southeast Asia' },
+  { code: 'MY', mapName: 'Malaysia', coordinates: [101.69, 3.14], region: 'Southeast Asia' },
+  { code: 'TH', mapName: 'Thailand', coordinates: [100.5, 13.76], region: 'Southeast Asia' },
+  { code: 'ID', mapName: 'Indonesia', coordinates: [106.85, -6.21], region: 'Southeast Asia' },
+  { code: 'CN', mapName: 'China', coordinates: [116.4, 39.9], region: 'East Asia' },
+  { code: 'HK', mapName: 'Hong Kong', coordinates: [114.17, 22.32], region: 'East Asia' },
+  { code: 'JP', mapName: 'Japan', coordinates: [139.69, 35.69], region: 'East Asia' },
+  { code: 'KR', mapName: 'South Korea', coordinates: [126.98, 37.57], region: 'East Asia', aliases: ['korea'] },
+  { code: 'GB', mapName: 'United Kingdom', coordinates: [-0.13, 51.51], region: 'Europe', aliases: ['uk', 'england', 'great britain'] },
+  { code: 'DE', mapName: 'Germany', coordinates: [13.4, 52.52], region: 'Europe' },
+  { code: 'FR', mapName: 'France', coordinates: [2.35, 48.86], region: 'Europe' },
+  { code: 'NL', mapName: 'Netherlands', coordinates: [4.9, 52.37], region: 'Europe' },
+  { code: 'IT', mapName: 'Italy', coordinates: [12.5, 41.9], region: 'Europe' },
+  { code: 'SE', mapName: 'Sweden', coordinates: [18.07, 59.33], region: 'Europe' },
+  { code: 'FI', mapName: 'Finland', coordinates: [24.94, 60.17], region: 'Europe' },
+  { code: 'IE', mapName: 'Ireland', coordinates: [-6.26, 53.35], region: 'Europe' },
+  { code: 'US', mapName: 'United States of America', coordinates: [-74.0, 40.71], region: 'North America', aliases: ['usa', 'us', 'united states', 'america'] },
+  { code: 'CA', mapName: 'Canada', coordinates: [-79.38, 43.65], region: 'North America' },
+  { code: 'AU', mapName: 'Australia', coordinates: [151.21, -33.87], region: 'Oceania' },
+  { code: 'NZ', mapName: 'New Zealand', coordinates: [174.76, -36.85], region: 'Oceania' }
+];
+
+function findCountryMeta(name: string): CountryMeta | undefined {
+  const key = name.trim().toLowerCase();
+  return COUNTRY_META.find(m => m.mapName.toLowerCase() === key || m.aliases?.includes(key));
 }
 
 class AnalyticsService {
@@ -267,35 +316,32 @@ class AnalyticsService {
       countryMap.set(c, existing);
     });
 
-    const coords: Record<string, { code: string; x: number; y: number; region: string }> = {
-      'bangladesh': { code: 'BD', x: 71.5, y: 44.5, region: 'South Asia' },
-      'united kingdom': { code: 'GB', x: 47.5, y: 27.5, region: 'Europe' },
-      'united states': { code: 'US', x: 22.5, y: 37.0, region: 'North America' },
-      'canada': { code: 'CA', x: 20.5, y: 26.0, region: 'North America' },
-      'singapore': { code: 'SG', x: 74.8, y: 55.5, region: 'Southeast Asia' },
-      'uae': { code: 'AE', x: 61.5, y: 43.5, region: 'Middle East' },
-      'australia': { code: 'AU', x: 85.0, y: 73.5, region: 'Oceania' },
-      'germany': { code: 'DE', x: 51.0, y: 29.0, region: 'Europe' },
-      'malaysia': { code: 'MY', x: 73.5, y: 53.0, region: 'Southeast Asia' }
-    };
+    return Array.from(countryMap.entries())
+      .map(([cName, data]) => {
+        const meta = findCountryMeta(cName);
+        return {
+          name: cName,
+          code: meta?.code || cName.slice(0, 2).toUpperCase(),
+          alumniCount: data.count,
+          // Share of alumni whose location we know (approved profiles), not of the whole roster.
+          percentage: Number(((data.count / profiles.length) * 100).toFixed(1)),
+          city: data.city,
+          coordinates: meta?.coordinates,
+          mapName: meta?.mapName || cName,
+          isMajor: data.count >= 3 || cName.toLowerCase().includes('bangladesh'),
+          hasCallout: true,
+          region: meta?.region || 'Global'
+        };
+      })
+      .sort((a, b) => b.alumniCount - a.alumniCount);
+  }
 
-    return Array.from(countryMap.entries()).map(([cName, data]) => {
-      const lower = cName.toLowerCase();
-      const meta = coords[lower] || { code: cName.slice(0, 2).toUpperCase(), x: 50, y: 50, region: 'Global' };
-
-      return {
-        name: cName,
-        code: meta.code,
-        alumniCount: data.count,
-        percentage: Number(((data.count / profiles.length) * 100).toFixed(1)),
-        city: data.city,
-        xPercent: meta.x,
-        yPercent: meta.y,
-        isMajor: data.count >= 3 || lower.includes('bangladesh'),
-        hasCallout: true,
-        region: meta.region
-      };
-    });
+  /** How many people the footprint map covers, against everyone the directory lists. */
+  public getFootprintCoverage(): { located: number; directoryTotal: number } {
+    const located = profileService.getAllProfiles().length;
+    const stats = profileService.getPublicStats();
+    const directoryTotal = Math.max(profileService.getDirectoryProfiles().length, stats?.totalAlumni ?? 0, located);
+    return { located, directoryTotal };
   }
 
   // 5. Heatmap Matrix Data (Batches vs Industries)

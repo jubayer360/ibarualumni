@@ -1,27 +1,177 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MapPin, Plus, Minus, RotateCcw, ArrowRight } from 'lucide-react';
+import { geoCentroid, geoEqualEarth, geoGraticule10, geoPath } from 'd3-geo';
+import type { Feature, FeatureCollection, Geometry } from 'geojson';
+import { feature } from 'topojson-client';
+import type { GeometryCollection, Topology } from 'topojson-specification';
 import { CountryMarkerData } from '../../services/analytics-service';
 
 interface GlobalFootprintWorldMapProps {
   countries: CountryMarkerData[];
   onSelectCountry: (countryName: string) => void;
   onExploreAll?: () => void;
+  /** People the map covers (approved profiles) and everyone the directory lists. */
+  coverage?: { located: number; directoryTotal: number };
 }
+
+type CountryFeature = Feature<Geometry, { name: string }>;
+
+// The map is drawn once in this coordinate space and the view zooms within it.
+const MAP_WIDTH = 1000;
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 8;
+
+// Natural Earth outlines (world-atlas, 1:110m), loaded on demand so the page bundle stays small.
+let worldPromise: Promise<CountryFeature[]> | null = null;
+function loadWorld(): Promise<CountryFeature[]> {
+  if (!worldPromise) {
+    worldPromise = import('world-atlas/countries-110m.json').then(mod => {
+      const topology = (mod.default ?? mod) as unknown as Topology<{ countries: GeometryCollection<{ name: string }> }>;
+      const collection = feature(topology, topology.objects.countries) as FeatureCollection<Geometry, { name: string }>;
+      return collection.features.filter(f => f.properties?.name !== 'Antarctica');
+    });
+  }
+  return worldPromise;
+}
+
+const tierFor = (count: number, max: number) => {
+  const ratio = max > 0 ? count / max : 0;
+  if (ratio > 0.66) return { dot: 'w-3.5 h-3.5 bg-cyan-400 border-white shadow-[0_0_14px_rgba(34,211,238,0.95)]', glow: true };
+  if (ratio > 0.33) return { dot: 'w-3 h-3 bg-sky-500 border-white/80 shadow-[0_0_10px_rgba(14,165,233,0.8)]', glow: false };
+  if (ratio > 0.1) return { dot: 'w-2.5 h-2.5 bg-brand-500 border-brand-200/70', glow: false };
+  return { dot: 'w-2 h-2 bg-brand-700 border-brand-300/60', glow: false };
+};
 
 export const GlobalFootprintWorldMap: React.FC<GlobalFootprintWorldMapProps> = ({
   countries,
   onSelectCountry,
-  onExploreAll
+  onExploreAll,
+  coverage
 }) => {
-  const [zoomLevel, setZoomLevel] = useState<number>(1);
-  const [hoveredCountry, setHoveredCountry] = useState<CountryMarkerData | null>(null);
+  const [world, setWorld] = useState<CountryFeature[] | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [view, setView] = useState({ k: 1, cx: MAP_WIDTH / 2, cy: 0 });
+  const [hoveredCode, setHoveredCode] = useState<string | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ id: number; x: number; y: number; cx: number; cy: number; moved: boolean } | null>(null);
+  const suppressClick = useRef(false);
 
-  const handleZoomIn = () => setZoomLevel(prev => Math.min(1.6, prev + 0.2));
-  const handleZoomOut = () => setZoomLevel(prev => Math.max(0.8, prev - 0.2));
-  const handleResetZoom = () => setZoomLevel(1);
+  useEffect(() => {
+    let alive = true;
+    loadWorld()
+      .then(features => alive && setWorld(features))
+      .catch(() => alive && setLoadFailed(true));
+    return () => { alive = false; };
+  }, []);
+
+  // Equal Earth projection fitted to the map width; the height follows from the shape of the land.
+  const map = useMemo(() => {
+    if (!world) return null;
+    const collection: FeatureCollection = { type: 'FeatureCollection', features: world };
+    const projection = geoEqualEarth().fitWidth(MAP_WIDTH, collection);
+    const path = geoPath(projection);
+    const [[, y0], [, y1]] = path.bounds(collection);
+    const pad = 6;
+    projection.translate([projection.translate()[0], projection.translate()[1] - y0 + pad]);
+    const height = Math.ceil(y1 - y0 + pad * 2);
+    return {
+      projection,
+      height,
+      shapes: world.map(f => ({ name: f.properties.name, d: path(f) || '', feature: f })),
+      graticule: path(geoGraticule10()) || ''
+    };
+  }, [world]);
+
+  const mapHeight = map?.height ?? 470;
+
+  // Start (and reset) centred on the whole world.
+  useEffect(() => {
+    if (map) setView({ k: 1, cx: MAP_WIDTH / 2, cy: map.height / 2 });
+  }, [map]);
+
+  const clampView = (k: number, cx: number, cy: number) => {
+    const halfW = MAP_WIDTH / (2 * k);
+    const halfH = mapHeight / (2 * k);
+    return {
+      k,
+      cx: Math.min(MAP_WIDTH - halfW, Math.max(halfW, cx)),
+      cy: Math.min(mapHeight - halfH, Math.max(halfH, cy))
+    };
+  };
+
+  const vw = MAP_WIDTH / view.k;
+  const vh = mapHeight / view.k;
+  const vx = view.cx - vw / 2;
+  const vy = view.cy - vh / 2;
+
+  const highlighted = useMemo(() => new Set(countries.map(c => (c.mapName || c.name).toLowerCase())), [countries]);
+  const maxCount = Math.max(1, ...countries.map(c => c.alumniCount));
+
+  // Project each country to the map; fall back to the outline's centre when no city is known.
+  const markers = useMemo(() => {
+    if (!map) return [];
+    return countries.flatMap(c => {
+      let lonLat = c.coordinates;
+      if (!lonLat) {
+        const shape = map.shapes.find(s => s.name.toLowerCase() === (c.mapName || c.name).toLowerCase());
+        if (shape) lonLat = geoCentroid(shape.feature) as [number, number];
+      }
+      const point = lonLat ? map.projection(lonLat) : null;
+      return point ? [{ country: c, x: point[0], y: point[1] }] : [];
+    });
+  }, [map, countries]);
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (view.k <= 1 || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: view.cx, cy: view.cy, moved: false };
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    const el = stageRef.current;
+    if (!d || d.id !== e.pointerId || !el) return;
+    const dx = e.clientX - d.x;
+    const dy = e.clientY - d.y;
+    if (!d.moved && Math.hypot(dx, dy) < 4) return;
+    if (!d.moved) {
+      d.moved = true;
+      el.setPointerCapture(e.pointerId);
+    }
+    const unitsPerPx = vw / el.clientWidth;
+    setView(clampView(view.k, d.cx - dx * unitsPerPx, d.cy - dy * unitsPerPx));
+  };
+  const onPointerUp = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    if (d.moved) {
+      suppressClick.current = true;
+      window.setTimeout(() => { suppressClick.current = false; }, 0);
+    }
+    drag.current = null;
+  };
+
+  const select = (name: string) => {
+    if (suppressClick.current) return;
+    onSelectCountry(name);
+  };
+
+  // The callout follows the hovered country, otherwise the one with the most alumni.
+  const visibleMarkers = markers.map(m => ({
+    ...m,
+    left: ((m.x - vx) / vw) * 100,
+    top: ((m.y - vy) / vh) * 100
+  })).filter(m => m.left >= -2 && m.left <= 102 && m.top >= -2 && m.top <= 102);
+  const active = visibleMarkers.find(m => m.country.code === hoveredCode) || visibleMarkers[0];
+
+  const zoomTo = (k: number, cx = view.cx, cy = view.cy) => setView(clampView(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, k)), cx, cy));
+  // From the full world view, zoom in on the country in the callout so it stays in sight.
+  const handleZoomIn = () => (view.k === 1 && active ? zoomTo(view.k * 1.6, active.x, active.y) : zoomTo(view.k * 1.6));
+  const handleZoomOut = () => zoomTo(view.k / 1.6);
+  const handleResetZoom = () => setView({ k: 1, cx: MAP_WIDTH / 2, cy: mapHeight / 2 });
+
+  const notLocated = coverage ? Math.max(0, coverage.directoryTotal - coverage.located) : 0;
 
   return (
-    <div className="bg-[#0F0F11]/90 border border-brand-500/20 rounded-2xl p-5 sm:p-6 mb-7 backdrop-blur-md shadow-[0_8px_32px_-10px_rgba(0,0,0,0.6)] relative overflow-hidden group">
+    <div className="bg-[#0F0F11]/90 border border-brand-500/20 rounded-2xl p-4 sm:p-6 mb-7 backdrop-blur-md shadow-[0_8px_32px_-10px_rgba(0,0,0,0.6)] relative overflow-hidden">
       {/* Header */}
       <div className="flex items-start justify-between gap-4 mb-4 relative z-20">
         <div className="flex items-center gap-3">
@@ -49,245 +199,154 @@ export const GlobalFootprintWorldMap: React.FC<GlobalFootprintWorldMapProps> = (
         )}
       </div>
 
-      {/* World Map Interactive Stage */}
-      <div className="relative w-full h-[400px] sm:h-[480px] lg:h-[540px] rounded-xl overflow-hidden bg-[#0A0A0B] border border-slate-800/80 shadow-inner flex items-center justify-center select-none">
-        {/* Vector World Map Representation */}
-        <div
-          className="w-full h-full relative transition-transform duration-300 ease-out flex items-center justify-center"
-          style={{ transform: `scale(${zoomLevel})` }}
-        >
-          {/* SVG World Continents & Grid Lines */}
+      {/* Map stage: same shape as the map, so nothing is cropped at any width */}
+      <div
+        ref={stageRef}
+        className={`relative w-full rounded-xl overflow-hidden bg-[#0A0B0D] border border-slate-800/80 shadow-inner select-none ${
+          view.k > 1 ? 'cursor-grab active:cursor-grabbing' : ''
+        }`}
+        style={{ aspectRatio: `${MAP_WIDTH} / ${mapHeight}`, touchAction: view.k > 1 ? 'none' : 'pan-y' }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+      >
+        {map ? (
           <svg
-            viewBox="0 0 1000 500"
-            className="w-full h-full object-cover pointer-events-none opacity-85"
-            preserveAspectRatio="xMidYMid slice"
+            viewBox={`${vx} ${vy} ${vw} ${vh}`}
+            className="absolute inset-0 w-full h-full"
+            preserveAspectRatio="none"
+            role="img"
+            aria-label="World map of countries where IBA alumni are based"
           >
-            <defs>
-              {/* Radial gradient for Bangladesh superhub */}
-              <radialGradient id="bd-glow" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.9" />
-                <stop offset="50%" stopColor="#0284C7" stopOpacity="0.4" />
-                <stop offset="100%" stopColor="#0369A1" stopOpacity="0" />
-              </radialGradient>
-
-              {/* Grid pattern */}
-              <pattern id="map-grid" width="40" height="40" patternUnits="userSpaceOnUse">
-                <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#262626" strokeWidth="0.5" strokeDasharray="2,3" opacity="0.4" />
-              </pattern>
-            </defs>
-
-            {/* Subtle Map Coordinates Grid */}
-            <rect width="1000" height="500" fill="url(#map-grid)" />
-
-            {/* Stylized Vector World Continents */}
-            <g fill="#18181B" stroke="#27272A" strokeWidth="0.75" opacity="0.95">
-              {/* North America */}
-              <path d="M 120 70 Q 180 50 250 60 Q 320 80 300 130 Q 260 140 280 180 Q 250 220 200 210 Q 180 180 150 170 Q 120 130 110 90 Z" />
-              <path d="M 180 160 Q 240 180 230 220 Q 200 240 170 200 Z" />
-              <path d="M 140 220 Q 180 230 190 260 Q 160 270 140 230 Z" />
-              
-              {/* Greenland */}
-              <path d="M 280 30 Q 350 30 340 70 Q 290 80 280 40 Z" />
-
-              {/* South America */}
-              <path d="M 230 270 Q 300 270 330 320 Q 340 380 290 440 Q 250 450 240 370 Q 220 320 230 270 Z" />
-
-              {/* Europe */}
-              <path d="M 440 80 Q 520 70 540 120 Q 510 150 470 150 Q 430 130 440 90 Z" />
-              {/* British Isles */}
-              <path d="M 440 110 Q 470 110 465 140 Q 435 140 440 110 Z" />
-              <path d="M 425 125 Q 435 125 435 145 Q 425 145 425 125 Z" />
-              {/* Scandinavia */}
-              <path d="M 480 60 Q 540 50 530 110 Q 490 100 480 60 Z" />
-
-              {/* Africa */}
-              <path d="M 450 170 Q 560 160 580 240 Q 570 310 520 370 Q 480 370 460 300 Q 430 240 450 170 Z" />
-              {/* Madagascar */}
-              <path d="M 600 320 Q 615 320 610 360 Q 595 360 600 320 Z" />
-
-              {/* Asia & Middle East */}
-              <path d="M 540 90 Q 750 70 850 120 Q 880 180 820 220 Q 750 250 680 230 Q 640 240 600 200 Q 550 180 540 120 Z" />
-              {/* Arabian Peninsula */}
-              <path d="M 580 190 Q 640 190 630 240 Q 580 250 580 190 Z" />
-              {/* Indian Subcontinent */}
-              <path d="M 670 190 Q 740 190 730 280 Q 690 300 660 250 Q 650 210 670 190 Z" />
-              {/* Southeast Asia */}
-              <path d="M 740 220 Q 820 230 800 300 Q 760 300 740 240 Z" />
-              {/* Japan */}
-              <path d="M 850 140 Q 875 140 870 190 Q 850 190 850 140 Z" />
-
-              {/* Australia & Oceania */}
-              <path d="M 780 320 Q 900 310 890 400 Q 810 430 770 380 Q 760 340 780 320 Z" />
-              {/* New Zealand */}
-              <path d="M 910 390 Q 930 390 925 430 Q 905 430 910 390 Z" />
-            </g>
-
-            {/* Flight Connection Arcs from Bangladesh Hub */}
-            <g stroke="#3B82F6" strokeWidth="0.8" strokeDasharray="3,4" fill="none" opacity="0.35">
-              {/* BD to UK */}
-              <path d="M 715 222 Q 580 120 475 137" />
-              {/* BD to USA */}
-              <path d="M 715 222 Q 450 100 225 185" />
-              {/* BD to Canada */}
-              <path d="M 715 222 Q 430 80 205 130" />
-              {/* BD to UAE */}
-              <path d="M 715 222 Q 670 215 615 217" />
-              {/* BD to Singapore */}
-              <path d="M 715 222 Q 740 250 748 277" />
-              {/* BD to Australia */}
-              <path d="M 715 222 Q 790 300 850 367" />
+            <path d={map.graticule} fill="none" stroke="#1E2228" strokeWidth={0.5} vectorEffect="non-scaling-stroke" />
+            <g>
+              {map.shapes.map(s => {
+                const hasAlumni = highlighted.has(s.name.toLowerCase());
+                return (
+                  <path
+                    key={s.name}
+                    d={s.d}
+                    fill={hasAlumni ? 'rgba(34, 211, 238, 0.16)' : '#1A1D22'}
+                    stroke={hasAlumni ? 'rgba(34, 211, 238, 0.55)' : '#2C313A'}
+                    strokeWidth={hasAlumni ? 0.9 : 0.5}
+                    vectorEffect="non-scaling-stroke"
+                    strokeLinejoin="round"
+                  />
+                );
+              })}
             </g>
           </svg>
-
-          {/* Interactive Country Markers & Floating Callout Cards */}
-          {countries.map((c) => {
-            const isHovered = hoveredCountry?.code === c.code;
-
-            return (
-              <div
-                key={c.code}
-                className="absolute transform -translate-x-1/2 -translate-y-1/2 cursor-pointer z-10"
-                style={{
-                  left: `${c.xPercent}%`,
-                  top: `${c.yPercent}%`
-                }}
-                onMouseEnter={() => setHoveredCountry(c)}
-                onMouseLeave={() => setHoveredCountry(null)}
-                onClick={() => onSelectCountry(c.name)}
-              >
-                {/* 1. Glowing Marker Node */}
-                <div className="relative flex items-center justify-center">
-                  {/* Bangladesh Superhub Pulse */}
-                  {c.code === 'BD' && (
-                    <>
-                      <div className="absolute w-14 h-14 rounded-full bg-cyan-400/20 animate-ping pointer-events-none" />
-                      <div className="absolute w-9 h-9 rounded-full bg-cyan-400/40 pointer-events-none shadow-[0_0_20px_rgba(56,189,248,0.8)]" />
-                    </>
-                  )}
-
-                  {/* Standard Marker Glow for other countries */}
-                  {c.isMajor && c.code !== 'BD' && (
-                    <div className="absolute w-7 h-7 rounded-full bg-brand-500/30 animate-pulse pointer-events-none" />
-                  )}
-
-                  {/* Core Node Circle */}
-                  <div
-                    className={`rounded-full border transition-all ${
-                      c.code === 'BD'
-                        ? 'w-5 h-5 bg-cyan-400 border-white shadow-[0_0_15px_rgba(56,189,248,1)]'
-                        : c.isMajor
-                        ? 'w-3.5 h-3.5 bg-[#3B82F6] border-white/80 shadow-[0_0_10px_rgba(56,189,248,0.7)]'
-                        : 'w-2 h-2 bg-brand-400/80 border-brand-200/50'
-                    } ${isHovered ? 'scale-150' : 'scale-100'}`}
-                  />
-                </div>
-
-                {/* 2. Floating Callout Card matching reference design */}
-                {c.hasCallout && (
-                  <div
-                    className={`absolute z-30 transition-all duration-200 pointer-events-auto ${
-                      c.code === 'BD'
-                        ? 'top-4 left-4'
-                        : c.code === 'GB'
-                        ? 'bottom-4 -left-12'
-                        : c.code === 'US'
-                        ? 'top-4 left-2'
-                        : c.code === 'CA'
-                        ? 'bottom-4 left-0'
-                        : c.code === 'AE'
-                        ? 'top-4 -left-10'
-                        : c.code === 'SG'
-                        ? 'top-4 left-2'
-                        : 'top-4 -left-10'
-                    }`}
-                  >
-                    <div
-                      className={`bg-[#0F0F11]/90 border rounded-xl px-3 py-2 shadow-2xl backdrop-blur-md text-left transition-all ${
-                        isHovered || c.code === 'BD'
-                          ? 'border-cyan-400/60 bg-[#141416]/70 shadow-[0_0_20px_rgba(56,189,248,0.25)]'
-                          : 'border-slate-800 hover:border-slate-700'
-                      }`}
-                    >
-                      <div className="text-[11px] font-bold text-white tracking-tight flex items-center gap-1">
-                        <span>{c.name}</span>
-                      </div>
-                      <div className="text-[12px] font-black text-cyan-400 font-mono leading-tight mt-0.5">
-                        {c.alumniCount.toLocaleString()} alumni
-                      </div>
-                      <div className="text-[9.5px] text-slate-400 font-mono leading-tight mt-0.5">
-                        {c.percentage}% of network
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Hover Floating Tooltip */}
-        {hoveredCountry && !hoveredCountry.hasCallout && (
-          <div
-            className="absolute z-40 bg-[#0F0F11]/95 border border-cyan-400/50 rounded-xl px-3 py-2 shadow-2xl backdrop-blur-md pointer-events-none text-center"
-            style={{
-              left: `${hoveredCountry.xPercent}%`,
-              top: `${Math.max(12, hoveredCountry.yPercent - 10)}%`,
-              transform: 'translate(-50%, -100%)'
-            }}
-          >
-            <div className="text-xs font-bold text-white">{hoveredCountry.name}</div>
-            <div className="text-xs font-mono font-bold text-cyan-400">
-              {hoveredCountry.alumniCount} alumni • {hoveredCountry.percentage}%
-            </div>
-            <div className="text-[10px] text-slate-400">Click to view alumni →</div>
+        ) : (
+          <div className="absolute inset-0 flex items-center justify-center text-xs text-slate-500">
+            {loadFailed ? 'The map could not load. Refresh to try again.' : 'Loading map…'}
           </div>
         )}
 
-        {/* Bottom Left Map Controls & Visual Density Legend */}
-        <div className="absolute bottom-4 left-4 z-20 flex flex-col sm:flex-row items-start sm:items-center gap-3">
-          {/* Zoom Buttons */}
-          <div className="flex items-center bg-[#0F0F11]/90 border border-slate-800 rounded-xl p-1 gap-1 shadow-lg">
+        {/* Country nodes */}
+        {visibleMarkers.map(m => {
+          const tier = tierFor(m.country.alumniCount, maxCount);
+          const isActive = active?.country.code === m.country.code;
+          return (
             <button
-              onClick={handleZoomIn}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-              title="Zoom in"
+              key={m.country.code}
+              type="button"
+              className="absolute -translate-x-1/2 -translate-y-1/2 z-10 p-2 cursor-pointer"
+              style={{ left: `${m.left}%`, top: `${m.top}%` }}
+              onPointerEnter={e => e.pointerType === 'mouse' && setHoveredCode(m.country.code)}
+              onPointerLeave={e => e.pointerType === 'mouse' && setHoveredCode(null)}
+              onFocus={() => setHoveredCode(m.country.code)}
+              onBlur={() => setHoveredCode(null)}
+              onClick={() => select(m.country.name)}
+              aria-label={`${m.country.name}: ${m.country.alumniCount} alumni. Open the directory.`}
             >
-              <Plus className="w-3.5 h-3.5" />
+              <span className="relative flex items-center justify-center">
+                {tier.glow && (
+                  <>
+                    <span className="absolute w-10 h-10 rounded-full bg-cyan-400/15 animate-ping pointer-events-none" />
+                    <span className="absolute w-6 h-6 rounded-full bg-cyan-400/30 pointer-events-none" />
+                  </>
+                )}
+                <span className={`block rounded-full border transition-transform ${tier.dot} ${isActive ? 'scale-125' : ''}`} />
+              </span>
             </button>
-            <button
-              onClick={handleZoomOut}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-              title="Zoom out"
-            >
-              <Minus className="w-3.5 h-3.5" />
-            </button>
-            <button
-              onClick={handleResetZoom}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-              title="Reset world view"
-            >
-              <RotateCcw className="w-3 h-3" />
-            </button>
-          </div>
+          );
+        })}
 
-          {/* Concentration Scale Legend matching reference image */}
-          <div className="bg-[#0F0F11]/90 border border-slate-800 rounded-xl px-3 py-1.5 text-[11px] text-slate-400 flex items-center gap-2 shadow-lg select-none">
-            <span>Fewer alumni</span>
-            <div className="flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-brand-900" />
-              <span className="w-2 h-2 rounded-full bg-brand-600" />
-              <span className="w-2.5 h-2.5 rounded-full bg-sky-500" />
-              <span className="w-3 h-3 rounded-full bg-cyan-400 shadow-[0_0_8px_rgba(56,189,248,0.8)]" />
-            </div>
-            <span>More alumni</span>
-          </div>
+        {/* Callout card for the active country */}
+        {active && (
+          <button
+            type="button"
+            onClick={() => select(active.country.name)}
+            className="absolute z-20 text-left bg-[#0F0F11]/92 border border-cyan-400/60 rounded-xl px-2.5 py-1.5 sm:px-3 sm:py-2 shadow-[0_0_20px_rgba(34,211,238,0.22)] backdrop-blur-md cursor-pointer hover:border-cyan-300 transition-colors"
+            style={{
+              left: `${active.left}%`,
+              top: `${active.top}%`,
+              transform: `translate(${active.left > 55 ? 'calc(-100% - 14px)' : '14px'}, ${active.top > 55 ? 'calc(-100% - 6px)' : '6px'})`
+            }}
+          >
+            <span className="block text-[11px] font-bold text-white tracking-tight whitespace-nowrap">{active.country.name}</span>
+            <span className="block text-[12px] font-black text-cyan-400 font-mono leading-tight mt-0.5 whitespace-nowrap">
+              {active.country.alumniCount.toLocaleString()} alumni
+            </span>
+            <span className="block text-[9.5px] text-slate-400 font-mono leading-tight mt-0.5 whitespace-nowrap">
+              {active.country.percentage}% of mapped alumni
+            </span>
+          </button>
+        )}
+      </div>
+
+      {/* Controls and legend sit under the map so they never cover it on a phone */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 mt-3">
+        <div className="flex items-center bg-[#0F0F11]/90 border border-slate-800 rounded-xl p-1 gap-1 shadow-lg">
+          <button
+            onClick={handleZoomIn}
+            disabled={view.k >= MAX_ZOOM}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-transparent transition-colors cursor-pointer"
+            title="Zoom in"
+          >
+            <Plus className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={handleZoomOut}
+            disabled={view.k <= MIN_ZOOM}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-transparent transition-colors cursor-pointer"
+            title="Zoom out"
+          >
+            <Minus className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={handleResetZoom}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+            title="Reset world view"
+          >
+            <RotateCcw className="w-3 h-3" />
+          </button>
+        </div>
+
+        <div className="bg-[#0F0F11]/90 border border-slate-800 rounded-xl px-3 py-1.5 text-[11px] text-slate-400 flex items-center gap-2 shadow-lg">
+          <span>Fewer alumni</span>
+          <span className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-brand-700" />
+            <span className="w-2.5 h-2.5 rounded-full bg-brand-500" />
+            <span className="w-3 h-3 rounded-full bg-sky-500" />
+            <span className="w-3.5 h-3.5 rounded-full bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.8)]" />
+          </span>
+          <span>More alumni</span>
         </div>
       </div>
 
-      <div className="pt-3 border-t border-slate-800/80 text-center">
+      <div className="pt-3 mt-3 border-t border-slate-800/80 text-center space-y-1">
         <p className="text-[11px] text-slate-400">
-          Click on any country node or callout card to open the country-specific alumni directory
+          Tap a country node or its card to open that country's alumni directory.
+          {view.k > 1 ? ' Drag to move around the map.' : ''}
         </p>
+        {coverage && coverage.located > 0 && (
+          <p className="text-[11px] text-slate-500">
+            Based on {coverage.located.toLocaleString()} alumni with a profile
+            {notLocated > 0 ? `. ${notLocated.toLocaleString()} more in the directory have no location yet.` : '.'}
+          </p>
+        )}
       </div>
     </div>
   );
