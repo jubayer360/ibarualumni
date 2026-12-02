@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { LayoutGrid, X } from 'lucide-react';
 import { TOOLS, ToolIdentity } from './toolIdentity';
 import { pathForRoute } from '../../lib/router';
+import { AppIcon } from '../icons/AppIcon';
 
 /**
  * Members' Tools launcher. A floating Tools button (Material "speed dial"
@@ -136,7 +137,7 @@ export const ToolsLauncher: React.FC<Props> = ({ onNavigate, showFab }) => {
                   className="flex items-center gap-2 rounded-xl border border-white/10 px-3 py-3 text-xs font-semibold text-white focus:outline-none focus-visible:ring-2"
                   style={{ background: `${t.accent}1f` }}
                 >
-                  <t.icon className="w-4 h-4 shrink-0" style={{ color: t.accent }} aria-hidden="true" />
+                  <AppIcon id={t.id} className="block w-7 h-7" />
                   {t.label}
                 </a>
               ))}
@@ -166,7 +167,7 @@ export const ToolsLauncher: React.FC<Props> = ({ onNavigate, showFab }) => {
                     role="menuitem"
                     href={pathForRoute('tools', t.id)}
                     onClick={go(t)}
-                    className="group absolute left-1/2 top-1/2 flex flex-col items-center gap-1.5 w-24 -ml-12 -mt-7 focus:outline-none"
+                    className="group absolute left-1/2 top-1/2 flex flex-col items-center gap-1.5 w-24 -ml-12 -mt-[30px] focus:outline-none"
                     style={{
                       transform: shown ? `translate(${x}px, ${y}px) scale(1)` : 'translate(0, 0) scale(0.3)',
                       opacity: shown ? 1 : 0,
@@ -174,16 +175,8 @@ export const ToolsLauncher: React.FC<Props> = ({ onNavigate, showFab }) => {
                       transitionDelay: reduced ? '0ms' : `${i * 28}ms`,
                     }}
                   >
-                    <span
-                      className="w-14 h-14 rounded-full flex items-center justify-center border-2 transition-transform group-hover:scale-110 group-focus-visible:scale-110 group-focus-visible:ring-4 group-focus-visible:ring-white/30"
-                      style={{
-                        color: '#fff',
-                        background: `radial-gradient(circle at 30% 25%, ${t.accent}, ${t.accent}aa 60%, ${t.accent}66)`,
-                        borderColor: `${t.accent}`,
-                        boxShadow: `0 10px 28px -8px ${t.accent}`,
-                      }}
-                    >
-                      <t.icon className="w-6 h-6 drop-shadow" strokeWidth={2.3} aria-hidden="true" />
+                    <span className="block transition-transform group-hover:scale-110 group-focus-visible:scale-110 rounded-[22%] group-focus-visible:ring-4 group-focus-visible:ring-white/40">
+                      <AppIcon id={t.id} className="block w-[60px] h-[60px]" />
                     </span>
                     <span className="text-[11px] font-bold leading-tight text-center text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">{t.label}</span>
                   </a>
