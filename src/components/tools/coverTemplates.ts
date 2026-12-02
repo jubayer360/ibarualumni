@@ -7,6 +7,7 @@
  * - `html(v, ctx)`: the page body. Always pass user text through `ctx.esc`.
  * - `css`: page styles. The page box is `.page` (210mm × 297mm).
  */
+import type React from 'react';
 import { escapeHtml } from './ui';
 
 export interface CoverValues {
@@ -32,16 +33,90 @@ export interface Background {
   label: string;
   /** CSS for .page background / decoration. */
   css: string;
-  swatch: string;
+  /** Inline style for the small page thumbnail in the picker (34 × 48 px). */
+  thumb: React.CSSProperties;
 }
 
+/*
+ * One family of backgrounds: the same IBA green and a thin gold accent, the
+ * same 10 mm margin, and light inks that print cleanly on any printer. Ids of
+ * the older backgrounds are kept so saved drafts still open.
+ */
+const G = '#11663c';
+const GOLD = '#b08d3a';
+const corner = (pos: string) => `linear-gradient(${G},${G}) ${pos}/22mm 1.6pt no-repeat, linear-gradient(${G},${G}) ${pos}/1.6pt 22mm no-repeat`;
+
 export const BACKGROUNDS: Background[] = [
-  { id: 'plain', label: 'Plain', css: '.page{background:#fff;}', swatch: '#ffffff' },
-  { id: 'frame', label: 'Frame', css: '.page{background:#fff;} .page::before{content:"";position:absolute;inset:10mm;border:2.5pt double #157f4a;pointer-events:none;}', swatch: 'linear-gradient(#fff,#fff) padding-box, #157f4a border-box' },
-  { id: 'band', label: 'Green band', css: '.page{background:linear-gradient(#11663c,#11663c) top/100% 14mm no-repeat, linear-gradient(#11663c,#11663c) bottom/100% 6mm no-repeat, #fff;}', swatch: 'linear-gradient(#11663c 0 30%, #fff 30% 85%, #11663c 85%)' },
-  { id: 'soft', label: 'Soft tint', css: '.page{background:radial-gradient(120mm 120mm at 100% 0%, #d0f5e0, transparent 70%), radial-gradient(120mm 120mm at 0% 100%, #e0ecff, transparent 70%), #fff;}', swatch: 'linear-gradient(135deg,#d0f5e0,#fff,#e0ecff)' },
-  { id: 'navy', label: 'Navy side', css: '.page{background:linear-gradient(90deg,#1e3a5f 0 9mm,#fff 9mm);}', swatch: 'linear-gradient(90deg,#1e3a5f 0 25%,#fff 25%)' },
+  {
+    id: 'plain',
+    label: 'Plain',
+    css: '.page{background:#fff;}',
+    thumb: { background: '#fff' },
+  },
+  {
+    id: 'frame',
+    label: 'Classic frame',
+    css: `.page{background:#fff;}
+      .page::before,.page::after{content:"";position:absolute;pointer-events:none;}
+      .page::before{inset:10mm;border:1.4pt solid ${G};}
+      .page::after{inset:11.6mm;border:0.5pt solid ${G};}`,
+    thumb: { background: '#fff', boxShadow: `inset 0 0 0 2px #fff, inset 0 0 0 3px ${G}, inset 0 0 0 4px #fff, inset 0 0 0 4.5px ${G}` },
+  },
+  {
+    id: 'band',
+    label: 'Header band',
+    css: `.page{background:linear-gradient(${G},${G}) top/100% 12mm no-repeat, linear-gradient(${GOLD},${GOLD}) 0 12mm/100% 1.2mm no-repeat, linear-gradient(${G},${G}) bottom/100% 5mm no-repeat, #fff;}
+      .page{padding-top:30mm;}`,
+    thumb: { background: `linear-gradient(${G},${G}) top/100% 5px no-repeat, linear-gradient(${GOLD},${GOLD}) 0 5px/100% 1px no-repeat, linear-gradient(${G},${G}) bottom/100% 2px no-repeat, #fff` },
+  },
+  {
+    id: 'navy',
+    label: 'Side bar',
+    css: `.page{background:linear-gradient(90deg, ${G} 0 10mm, ${GOLD} 10mm 11.2mm, #fff 11.2mm);}
+      .page{padding-left:30mm;}`,
+    thumb: { background: `linear-gradient(90deg, ${G} 0 4px, ${GOLD} 4px 5px, #fff 5px)` },
+  },
+  {
+    id: 'soft',
+    label: 'Corner marks',
+    css: `.page{background:#fff;}
+      .page::before{content:"";position:absolute;inset:10mm;pointer-events:none;background:${corner('top left')}, ${corner('top right')}, ${corner('bottom left')}, ${corner('bottom right')};}`,
+    thumb: {
+      background: ['top 3px left 3px', 'top 3px right 3px', 'bottom 3px left 3px', 'bottom 3px right 3px']
+        .map((pos) => `linear-gradient(${G},${G}) ${pos}/7px 1.5px no-repeat, linear-gradient(${G},${G}) ${pos}/1.5px 7px no-repeat`)
+        .join(', ') + ', #fff',
+    },
+  },
+  {
+    id: 'tint',
+    label: 'Soft tint',
+    css: `.page{background:#f3f8f5;}
+      .page::before{content:"";position:absolute;inset:10mm;border:0.6pt solid ${G}99;pointer-events:none;}`,
+    thumb: { background: '#f3f8f5', boxShadow: `inset 0 0 0 3px #f3f8f5, inset 0 0 0 3.6px ${G}99` },
+  },
 ];
+
+/** The member's own uploaded design, used as a full-page background. */
+export function customBackground(imageUrl: string): Background {
+  const url = imageUrl.replace(/["\\]/g, '');
+  return {
+    id: 'custom',
+    label: 'My design',
+    css: `.page{background:#fff url("${url}") center/100% 100% no-repeat;}`,
+    thumb: { background: `#fff url("${url}") center/100% 100% no-repeat` },
+  };
+}
+
+/** Extra CSS when the member's design is dark and the text should be white. */
+export const LIGHT_TEXT_CSS = `
+  body, .page { color: #fff; }
+  .muted, .uni { color: #e5e7eb; }
+  .kind, .box h3, .members h3, .to h3 { color: #fff !important; }
+  .box { background: rgba(0,0,0,0.35) !important; border-color: rgba(255,255,255,0.5) !important; }
+  .head { border-bottom-color: #fff !important; }
+  .rule { background: #fff !important; }
+  .members td { border-bottom-color: rgba(255,255,255,0.4) !important; }
+`;
 
 export interface CoverTemplate {
   id: string;
@@ -74,12 +149,12 @@ export const TEMPLATES: CoverTemplate[] = [
     css: `${BASE_CSS}
       .inst { font-size: 18pt; font-weight: 700; margin-top: 6mm; }
       .uni { font-size: 14pt; margin-top: 1mm; }
-      .kind { margin-top: 16mm; font-size: 13pt; letter-spacing: 3pt; text-transform: uppercase; color: #157f4a; font-weight: 700; }
+      .kind { margin-top: 16mm; font-size: 13pt; letter-spacing: 3pt; text-transform: uppercase; color: #11663c; font-weight: 700; }
       .title { font-size: 22pt; font-weight: 700; margin-top: 4mm; line-height: 1.25; max-width: 150mm; }
       .course { margin-top: 6mm; font-size: 13pt; }
       .boxes { display: flex; gap: 10mm; width: 100%; margin-top: auto; text-align: left; }
       .box { flex: 1; border: 1px solid #999; border-radius: 3mm; padding: 5mm 6mm; font-size: 12pt; line-height: 1.5; background: rgba(255,255,255,0.85); }
-      .box h3 { margin: 0 0 2mm; font-size: 12pt; text-transform: uppercase; letter-spacing: 1pt; color: #157f4a; }
+      .box h3 { margin: 0 0 2mm; font-size: 12pt; text-transform: uppercase; letter-spacing: 1pt; color: #11663c; }
       .date { margin-top: 10mm; font-size: 12.5pt; }
     `,
     html: (v, { esc, logo }) => `
@@ -102,15 +177,15 @@ export const TEMPLATES: CoverTemplate[] = [
     fields: ['kind', 'title', 'courseTitle', 'courseCode', 'submittedToName', 'submittedToDesignation', 'groupMembers', 'batch', 'date', 'institute', 'university'],
     css: `${BASE_CSS}
       .page { text-align: left; align-items: stretch; }
-      .head { display: flex; align-items: center; gap: 6mm; padding-bottom: 5mm; border-bottom: 1.5pt solid #157f4a; }
+      .head { display: flex; align-items: center; gap: 6mm; padding-bottom: 5mm; border-bottom: 1.5pt solid #11663c; }
       .head .logo { width: 22mm; height: 22mm; }
       .head .inst { font-size: 16pt; font-weight: 700; }
       .head .uni { font-size: 12pt; }
-      .kind { margin-top: 26mm; font-size: 12pt; letter-spacing: 3pt; text-transform: uppercase; color: #157f4a; font-weight: 700; }
+      .kind { margin-top: 26mm; font-size: 12pt; letter-spacing: 3pt; text-transform: uppercase; color: #11663c; font-weight: 700; }
       .title { font-size: 26pt; font-weight: 700; margin-top: 3mm; line-height: 1.2; }
       .course { margin-top: 5mm; font-size: 13pt; }
       .members { margin-top: auto; font-size: 12pt; }
-      .members h3, .to h3 { margin: 0 0 2mm; font-size: 11.5pt; text-transform: uppercase; letter-spacing: 1pt; color: #157f4a; }
+      .members h3, .to h3 { margin: 0 0 2mm; font-size: 11.5pt; text-transform: uppercase; letter-spacing: 1pt; color: #11663c; }
       .members table { border-collapse: collapse; width: 100%; }
       .members td { border-bottom: 0.5pt solid #bbb; padding: 2pt 0; }
       .to { margin-top: 8mm; font-size: 12pt; line-height: 1.5; }
@@ -137,7 +212,7 @@ export const TEMPLATES: CoverTemplate[] = [
       .page { justify-content: center; }
       .kind { font-size: 11pt; letter-spacing: 4pt; text-transform: uppercase; color: #555; }
       .title { font-size: 28pt; font-weight: 700; margin: 5mm 0 4mm; line-height: 1.2; max-width: 160mm; }
-      .rule { width: 30mm; height: 1.5pt; background: #157f4a; margin: 4mm auto 8mm; }
+      .rule { width: 30mm; height: 1.5pt; background: #11663c; margin: 4mm auto 8mm; }
       .course { font-size: 13pt; margin-bottom: 18mm; }
       .foot { position: absolute; bottom: 24mm; left: 22mm; right: 22mm; display: flex; justify-content: space-between; text-align: left; font-size: 11.5pt; line-height: 1.5; }
       .foot .logo { width: 16mm; height: 16mm; }
@@ -158,6 +233,15 @@ export const TEMPLATES: CoverTemplate[] = [
   },
 ];
 
+/** For a finished design the member made elsewhere: their image is the whole page, no text on top. */
+TEMPLATES.push({
+  id: 'own-design',
+  name: 'My design only',
+  fields: [],
+  css: BASE_CSS,
+  html: () => '',
+});
+
 export const FIELD_LABELS: Record<FieldKey, { label: string; placeholder?: string; multiline?: boolean }> = {
   kind: { label: 'Type', placeholder: 'Assignment' },
   title: { label: 'Title', placeholder: 'Impact of Mobile Banking on Rural SMEs' },
@@ -174,9 +258,9 @@ export const FIELD_LABELS: Record<FieldKey, { label: string; placeholder?: strin
   university: { label: 'University' },
 };
 
-export function renderCover(template: CoverTemplate, values: CoverValues, logoUrl: string, background: Background): { html: string; css: string } {
+export function renderCover(template: CoverTemplate, values: CoverValues, logoUrl: string, background: Background, lightText = false): { html: string; css: string } {
   return {
     html: `<div class="page">${template.html(values, { esc: escapeHtml, logo: logoUrl })}</div>`,
-    css: `${template.css}\n${background.css}\n@media print { .page { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }`,
+    css: `${template.css}\n${background.css}\n${lightText ? LIGHT_TEXT_CSS : ''}\n@media print { .page { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }`,
   };
 }

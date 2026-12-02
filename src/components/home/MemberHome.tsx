@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ArrowRight, Briefcase, CalendarClock, Check, ExternalLink, ListChecks, Loader2,
-  MessageCircleQuestion, PenLine, Plus, Search, Bookmark, Users,
+  ArrowRight, CalendarClock, Check, ExternalLink, Loader2, PenLine, Plus, Search, Bookmark, Users,
 } from 'lucide-react';
 import { StudentSession } from '../../lib/session';
 import { linkProps } from '../../lib/router';
-import { TOOLS } from '../tools/ToolsView';
+import { TOOLS, ToolId, ToolMark } from '../tools/toolIdentity';
 import { Avatar, formatDate } from '../tools/ui';
 import { TONE_CLS, addToApplicationTracker, templateOf, todayIso } from '../tools/trackerTemplates';
 import {
@@ -44,10 +43,10 @@ function useLoad<T>(loader: () => Promise<T>) {
 
 const cardCls = 'glass-panel rounded-2xl p-4 sm:p-5 flex flex-col min-w-0 text-left';
 
-const CardHeader: React.FC<{ icon: React.ElementType; title: string; href: ReturnType<typeof linkProps>; badge?: number }> = ({ icon: Icon, title, href, badge }) => (
+const CardHeader: React.FC<{ tool: ToolId; title: string; href: ReturnType<typeof linkProps>; badge?: number }> = ({ tool, title, href, badge }) => (
   <div className="mb-3 flex items-center justify-between gap-2">
     <h2 className="flex items-center gap-2 text-sm sm:text-base font-bold text-white">
-      <Icon className="w-4 h-4 text-brand-300" aria-hidden="true" />
+      <ToolMark tool={tool} size="sm" />
       {title}
       {!!badge && (
         <span className="rounded-full bg-brand-500/20 border border-brand-500/30 px-2 py-0.5 text-[11px] font-bold text-brand-200">{badge}</span>
@@ -149,7 +148,7 @@ const TrackersCard: React.FC<{ onNavigate: MemberHomeProps['onNavigate'] }> = ({
 
   return (
     <section className={cardCls} aria-label="Up next">
-      <CardHeader icon={ListChecks} title="Up next" href={linkProps('tools', onNavigate, 'trackers')} />
+      <CardHeader tool="trackers" title="Up next" href={linkProps('tools', onNavigate, 'trackers')} />
       {trackers.state === 'loading' && <Loading />}
       {trackers.state === 'error' && <Muted>{trackers.message}</Muted>}
       {trackers.state === 'ready' && (
@@ -271,7 +270,7 @@ const AdviceCard: React.FC<{ onNavigate: MemberHomeProps['onNavigate'] }> = ({ o
 
   return (
     <section className={cardCls} aria-label="Ask an alumnus">
-      <CardHeader icon={MessageCircleQuestion} title="Ask an alumnus" href={linkProps('tools', onNavigate, 'ask')} badge={pendingIn.length} />
+      <CardHeader tool="ask" title="Ask an alumnus" href={linkProps('tools', onNavigate, 'ask')} badge={pendingIn.length} />
       {inbox.state === 'loading' && <Loading />}
       {inbox.state === 'error' && <Muted>{inbox.message}</Muted>}
       {inbox.state === 'ready' && (
@@ -373,7 +372,7 @@ const OpportunitiesCard: React.FC<{ onNavigate: MemberHomeProps['onNavigate'] }>
 
   return (
     <section className={cardCls} aria-label="Opportunities">
-      <CardHeader icon={Briefcase} title="Opportunities" href={linkProps('tools', onNavigate, 'opportunities')} />
+      <CardHeader tool="opportunities" title="Opportunities" href={linkProps('tools', onNavigate, 'opportunities')} />
       {board.state === 'loading' && <Loading />}
       {board.state === 'error' && <Muted>{board.message}</Muted>}
       {board.state === 'ready' && (
@@ -473,16 +472,13 @@ export const MemberHome: React.FC<MemberHomeProps> = ({ session, onNavigate }) =
           <CalendarClock className="w-3.5 h-3.5" aria-hidden="true" /> Member tools
         </p>
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
-          {TOOLS.map((t) => {
-            const Icon = t.icon;
-            return (
+          {TOOLS.map((t) => (
               <a key={t.id} {...linkProps('tools', onNavigate, t.id)} title={t.blurb}
-                className="surface-card surface-card--interactive flex items-center gap-2 px-3 py-2.5 cursor-pointer">
-                <Icon className="w-4 h-4 text-brand-300 shrink-0" aria-hidden="true" />
+                className="surface-card surface-card--interactive flex items-center gap-2.5 px-2.5 py-2 cursor-pointer">
+                <ToolMark tool={t} size="sm" />
                 <span className="truncate text-xs font-semibold text-white">{t.label}</span>
               </a>
-            );
-          })}
+          ))}
         </div>
       </div>
     </div>
