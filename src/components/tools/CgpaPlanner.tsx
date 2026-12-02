@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Plus, Trash2, Target, TrendingUp } from 'lucide-react';
 import { Field, Notice, Panel, SectionTitle, dangerBtn, ghostBtn, inputCls } from './ui';
 import { useToolDraft, saveLabel } from './useToolDraft';
+import { CourseGradeCalculator, DEFAULT_PARTS, GradePart, RetakeState, RetakeWhatIf } from './CgpaExtras';
 import {
   COURSE_CREDITS,
   DEFAULT_TOTAL_CREDITS,
@@ -24,7 +25,17 @@ interface CgpaDraft {
   target: string;
   planned: Record<string, string>;
   semesters: SemesterCourses[];
+  /** Which calculator is open (older drafts have none). */
+  view?: 'plan' | 'course' | 'retake';
+  parts?: GradePart[];
+  retake?: RetakeState;
 }
+
+const VIEWS: Array<{ id: NonNullable<CgpaDraft['view']>; label: string }> = [
+  { id: 'plan', label: 'CGPA target plan' },
+  { id: 'course', label: 'Course grade: what do I need?' },
+  { id: 'retake', label: 'Retake what-if' },
+];
 
 const emptySemester = (): SemesterCourses => ({
   courses: Array.from({ length: 5 }, () => ({ name: '', grade: '', credits: COURSE_CREDITS })),
@@ -105,7 +116,43 @@ export const CgpaPlanner: React.FC = () => {
       ),
     }));
 
+  const view = draft.view || 'plan';
+  const tabs = (
+    <div className="no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 flex gap-2 overflow-x-auto mb-4">
+      {VIEWS.map((v) => (
+        <button
+          key={v.id}
+          type="button"
+          onClick={() => set({ view: v.id })}
+          className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer border ${
+            view === v.id ? 'text-white border-[#818cf8]/60 bg-[#818cf8]/20' : 'bg-slate-900/80 text-slate-300 border-slate-800'
+          }`}
+        >
+          {v.label}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (view === 'course') {
+    return <>{tabs}<CourseGradeCalculator parts={draft.parts || DEFAULT_PARTS} onChange={(parts) => set({ parts })} /></>;
+  }
+  if (view === 'retake') {
+    return (
+      <>
+        {tabs}
+        <RetakeWhatIf
+          value={draft.retake || { cgpa: '', credits: '', oldGrade: '', newGrade: '', courseCredits: '3' }}
+          onChange={(retake) => set({ retake })}
+          defaults={{ cgpa: Number.isFinite(inputs.currentCgpa) ? inputs.currentCgpa : 0, credits: inputs.creditsDone || 0 }}
+        />
+      </>
+    );
+  }
+
   return (
+    <>
+    {tabs}
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4 sm:gap-5">
       <div className="space-y-4">
         <Panel>
@@ -314,5 +361,6 @@ export const CgpaPlanner: React.FC = () => {
         </p>
       </div>
     </div>
+    </>
   );
 };
