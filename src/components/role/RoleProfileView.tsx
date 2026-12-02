@@ -6,7 +6,7 @@ import { supabaseDataService } from '../../services/supabase-data-service';
 import { batchService } from '../../services/batch-service';
 import { organizationService } from '../../services/organization-service';
 import { CompanyLogo } from '../shared/CompanyLogo';
-import { VerifiedBadge } from '../shared/VerifiedBadge';
+import { isVerifiedProfile, VerifiedBadge } from '../shared/VerifiedBadge';
 import { pathForRoute } from '../../lib/router';
 import { EmploymentHistory } from '../../types/database.types';
 
@@ -170,7 +170,7 @@ export const RoleProfileView: React.FC<RoleProfileViewProps> = ({
                     <h2 className="min-w-0 truncate text-[15px] sm:text-lg font-bold tracking-tight text-white group-hover:text-brand-300">
                       {profile.official_name || profile.display_name}
                     </h2>
-                    <VerifiedBadge className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
+                    {isVerifiedProfile(profile) && <VerifiedBadge className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />}
                   </div>
                   {batch && <div className="truncate text-xs font-medium text-slate-400">{batch.name}</div>}
                   {companyName && (

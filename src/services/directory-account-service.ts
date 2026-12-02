@@ -1,6 +1,6 @@
 import { publicBatchName } from '../lib/batch-label';
 import { getSupabase, profilePhotoPublicUrl, STORAGE_BUCKETS } from '../lib/supabase';
-import { StudentSession } from '../lib/session';
+import { clearStudentSession, StudentSession } from '../lib/session';
 import { RoleDraft } from '../components/submission/RoleHistoryFields';
 import { AchievementDraft } from '../components/profile/AchievementFields';
 
@@ -59,15 +59,16 @@ function achievementsPayload(items: AchievementDraft[]) {
 
 function asSession(
   data: Record<string, unknown>,
-  fallbackPhone: string,
-  fallbackSocials?: { linkedinUrl?: string; facebookUrl?: string }
+  fallback: { token?: string; phone?: string; linkedinUrl?: string; facebookUrl?: string } = {}
 ): StudentSession {
   const employment = Array.isArray(data.employment) ? data.employment : [];
   const achievements = Array.isArray(data.achievements) ? data.achievements : [];
   return {
     profileId: String(data.profile_id),
     studentId: String(data.student_id || ''),
-    phone: String(data.phone || fallbackPhone),
+    token: String(data.session_token || fallback.token || ''),
+    verificationStatus: String(data.verification_status || 'unverified'),
+    phone: String(data.phone || fallback.phone || ''),
     displayName: String(data.full_name || ''),
     batchId: String(data.batch_id || ''),
     batchName: publicBatchName(String(data.batch_name || '')),
@@ -75,8 +76,8 @@ function asSession(
     email: String(data.email || ''),
     headline: String(data.headline || ''),
     bio: String(data.bio || ''),
-    linkedinUrl: String(data.linkedin_url || fallbackSocials?.linkedinUrl || ''),
-    facebookUrl: String(data.facebook_url || fallbackSocials?.facebookUrl || ''),
+    linkedinUrl: String(data.linkedin_url || fallback.linkedinUrl || ''),
+    facebookUrl: String(data.facebook_url || fallback.facebookUrl || ''),
     district: String(data.district || ''),
     division: String(data.division || ''),
     upazila: String(data.upazila || ''),
@@ -109,15 +110,58 @@ function asSession(
   };
 }
 
-function messageFrom(error: { message?: string } | null, data: Record<string, unknown> | null): string {
-  if (data?.status === 'already_registered' || data?.status === 'already_used') {
-    return 'This student ID already has an account. Log in with the phone number used at sign up.';
+const NOT_ON_ROSTER = 'This student ID is not found. Send an Email to hi@jubayer.pro, attaching your student id, admit card and HSC registration number';
+
+/** Plain-language text for a status the auth RPCs and the email function return. */
+function authMessage(status: string | undefined, retry?: number): string {
+  switch (status) {
+    case 'not_found':
+      return NOT_ON_ROSTER;
+    case 'not_registered':
+      return 'This student ID has no account yet. Join the Network to create one.';
+    case 'already_used':
+    case 'already_registered':
+      return 'This student ID already has an account. Log in instead.';
+    case 'no_email':
+      return 'There is no email address on this account. Email hi@jubayer.pro and an admin will help you.';
+    case 'invalid_email':
+      return 'Enter a valid email address.';
+    case 'wait':
+      return `A code was just sent. You can ask for another in ${retry ?? 60} seconds.`;
+    case 'too_many':
+      return 'Too many codes were requested. Try again in an hour.';
+    case 'wrong_code':
+      return 'That code is not right. Check the email and try again.';
+    case 'expired':
+      return 'This code has expired or was already used. Ask for a new one.';
+    case 'too_many_attempts':
+      return 'Too many wrong tries. Ask for a new code.';
+    case 'email_changed':
+      return 'The email changed after the code was sent. Ask for a new code.';
+    case 'invalid':
+      return 'The student ID or password is not right.';
+    case 'locked':
+      return `Too many wrong passwords. Try again in ${retry ?? 15} minutes, or log in with an emailed code.`;
+    case 'password_not_set':
+      return 'This account has no password yet. Use the emailed code to set one.';
+    case 'invalid_session':
+      return 'Your login expired. Log in again.';
+    default:
+      return 'Something went wrong. Try again.';
   }
-  if (data?.status === 'not_found') {
-    return 'No account matches this student ID and phone number.';
+}
+
+function messageFrom(error: { message?: string } | null, data: Record<string, unknown> | null): string {
+  if (data && typeof data.status === 'string') {
+    if (data.status === 'weak_password' && typeof data.message === 'string') return data.message;
+    return authMessage(data.status, typeof data.retry_minutes === 'number' ? data.retry_minutes : undefined);
   }
   return error?.message || 'Something went wrong. Try again.';
 }
+
+export type OtpPurpose = 'login' | 'signup';
+export type LoginState = 'has_password' | 'needs_otp' | 'not_registered';
+type Failure = { ok: false; message: string; status?: string };
 
 class DirectoryAccountService {
   public async listBatches(): Promise<DirectoryBatch[]> {
@@ -142,10 +186,10 @@ class DirectoryAccountService {
     const row = (data || null) as Record<string, unknown> | null;
     if (error || !row?.success) {
       if (row?.status === 'already_used') {
-        return { ok: false, message: 'This student ID already has an account. Log in with the phone number used at sign up.' };
+        return { ok: false, message: authMessage('already_used') };
       }
       if (row?.status === 'not_found') {
-        return { ok: false, message: 'This student ID is not found. Send an Email to hi@jubayer.pro, attaching your student id, admit card and HSC registration number' };
+        return { ok: false, message: NOT_ON_ROSTER };
       }
       return { ok: false, message: messageFrom(error, row) };
     }
@@ -158,19 +202,116 @@ class DirectoryAccountService {
     };
   }
 
-  private async syncSocialLinks(profileId: string, phone: string, linkedinUrl?: string, facebookUrl?: string): Promise<void> {
+  /** Saves LinkedIn / Facebook for a logged-in account. */
+  private async syncSocialLinks(profileId: string, token: string, linkedinUrl?: string, facebookUrl?: string): Promise<void> {
     const client = getSupabase();
     if (!client || !profileId) return;
     const { error } = await client.rpc('replace_submitted_social_links', {
       p_profile_id: profileId,
-      p_phone: phone,
+      p_token: token,
       p_linkedin: linkedinUrl || '',
       p_facebook: facebookUrl || '',
     });
     if (error) console.warn('Could not save social links:', error.message);
   }
 
-  public async register(studentId: string, input: ProfileInput): Promise<{ ok: true; session: StudentSession } | { ok: false; message: string }> {
+  /** Emails a 6-digit code. Sign-up codes go to `email`; login codes go to the address on the account. */
+  public async requestOtp(
+    purpose: OtpPurpose,
+    studentId: string,
+    email?: string
+  ): Promise<{ ok: true; maskedEmail: string } | Failure> {
+    const client = getSupabase();
+    if (!client) return { ok: false, message: 'The directory database is not connected.' };
+    const { data, error } = await client.functions.invoke('send-otp-email', {
+      body: { purpose, student_id: studentId.replace(/\D/g, ''), email: email || undefined },
+    });
+    // A non-2xx reply still carries the JSON body in error.context.
+    let body = (data || null) as Record<string, unknown> | null;
+    if (!body && error && 'context' in error) {
+      try {
+        body = await (error as { context: Response }).context.json();
+      } catch {
+        body = null;
+      }
+    }
+    if (body?.status === 'sent') return { ok: true, maskedEmail: String(body.email || '') };
+    if (typeof body?.status === 'string') {
+      return { ok: false, status: body.status, message: authMessage(body.status, Number(body.retry_after) || undefined) };
+    }
+    return { ok: false, message: typeof body?.error === 'string' ? body.error : 'The code could not be sent. Try again in a minute.' };
+  }
+
+  /** What the login form should ask for after the student ID. */
+  public async loginState(studentId: string): Promise<{ ok: true; state: LoginState } | Failure> {
+    const client = getSupabase();
+    if (!client) return { ok: false, message: 'The directory database is not connected.' };
+    const roll = studentId.replace(/\D/g, '');
+    if (!roll) return { ok: false, message: 'Enter your student ID.' };
+    const { data, error } = await client.rpc('auth_login_state', { p_student_id: roll });
+    const status = (data as { status?: string } | null)?.status;
+    if (error || !status) return { ok: false, message: error?.message || authMessage(undefined) };
+    if (status === 'has_password' || status === 'needs_otp' || status === 'not_registered') {
+      return { ok: true, state: status };
+    }
+    return { ok: false, message: authMessage(status) };
+  }
+
+  public async loginWithPassword(studentId: string, password: string): Promise<{ ok: true; session: StudentSession } | Failure> {
+    const client = getSupabase();
+    if (!client) return { ok: false, message: 'The directory database is not connected.' };
+    const { data, error } = await client.rpc('auth_login_password', {
+      p_student_id: studentId.replace(/\D/g, ''),
+      p_password: password,
+    });
+    const row = (data || null) as Record<string, unknown> | null;
+    if (error || !row?.success) return { ok: false, status: String(row?.status || ''), message: messageFrom(error, row) };
+    return { ok: true, session: asSession(row) };
+  }
+
+  /** Checks the emailed login code without using it up, before the set-password step. */
+  public async checkLoginOtp(studentId: string, code: string): Promise<{ ok: true } | Failure> {
+    const client = getSupabase();
+    if (!client) return { ok: false, message: 'The directory database is not connected.' };
+    const { data, error } = await client.rpc('auth_check_login_otp', {
+      p_student_id: studentId.replace(/\D/g, ''),
+      p_code: code.trim(),
+    });
+    const row = (data || null) as Record<string, unknown> | null;
+    if (error || !row?.success) return { ok: false, status: String(row?.status || ''), message: messageFrom(error, row) };
+    return { ok: true };
+  }
+
+  /** Uses the emailed code to set (or reset) the password and log in. */
+  public async setPasswordWithOtp(studentId: string, code: string, password: string): Promise<{ ok: true; session: StudentSession } | Failure> {
+    const client = getSupabase();
+    if (!client) return { ok: false, message: 'The directory database is not connected.' };
+    const { data, error } = await client.rpc('auth_set_password_with_otp', {
+      p_student_id: studentId.replace(/\D/g, ''),
+      p_code: code.trim(),
+      p_password: password,
+    });
+    const row = (data || null) as Record<string, unknown> | null;
+    if (error || !row?.success) return { ok: false, status: String(row?.status || ''), message: messageFrom(error, row) };
+    return { ok: true, session: asSession(row) };
+  }
+
+  public async logout(token: string): Promise<void> {
+    const client = getSupabase();
+    if (!client || !token) return;
+    await client.rpc('auth_logout', { p_token: token });
+  }
+
+  /**
+   * Creates the account: the emailed code and the chosen password confirm it.
+   * The profile goes live without the verified badge until an admin verifies the ID.
+   */
+  public async register(
+    studentId: string,
+    input: ProfileInput,
+    code: string,
+    password: string
+  ): Promise<{ ok: true; session: StudentSession } | Failure> {
     const client = getSupabase();
     if (!client) return { ok: false, message: 'The directory database is not connected.' };
     const { data, error } = await client.rpc('register_student_account', {
@@ -184,45 +325,31 @@ class DirectoryAccountService {
       p_bio: input.bio,
       p_employment: rolesPayload(input.employment),
       p_achievements: achievementsPayload(input.achievements),
+      p_code: code.trim(),
+      p_password: password,
     });
     const row = (data || null) as Record<string, unknown> | null;
-    if (row?.status === 'not_found') {
-      return { ok: false, message: 'This student ID is not found. Send an Email to hi@jubayer.pro, attaching your student id, admit card and HSC registration number' };
-    }
-    if (error || !row?.success) return { ok: false, message: messageFrom(error, row) };
-    const session = asSession(row, input.phone, { linkedinUrl: input.linkedinUrl, facebookUrl: input.facebookUrl });
+    if (error || !row?.success) return { ok: false, status: String(row?.status || ''), message: messageFrom(error, row) };
+    let session = asSession(row, { phone: input.phone, linkedinUrl: input.linkedinUrl, facebookUrl: input.facebookUrl });
     if (session.profileId && (input.linkedinUrl || input.facebookUrl)) {
-      await this.syncSocialLinks(session.profileId, input.phone, input.linkedinUrl, input.facebookUrl);
+      await this.syncSocialLinks(session.profileId, session.token, input.linkedinUrl, input.facebookUrl);
     }
     if (input.photo && session.profileId) {
-      const uploaded = await this.uploadProfilePhoto(session.profileId, input.phone, input.photo);
+      const uploaded = await this.uploadProfilePhoto(session.profileId, session.token, input.photo);
       if (uploaded) session.photoUrl = uploaded;
     }
     if (session.profileId && (input.district || input.division || input.upazila)) {
-      const saved = await this.save(studentId, input.phone, input);
-      if (saved.ok) return saved;
+      const saved = await this.save(session.token, input);
+      if (saved.ok) session = saved.session;
     }
     return { ok: true, session };
   }
 
-  public async login(studentId: string, phone: string): Promise<{ ok: true; session: StudentSession } | { ok: false; message: string }> {
-    const client = getSupabase();
-    if (!client) return { ok: false, message: 'The directory database is not connected.' };
-    const roll = studentId.replace(/\D/g, '');
-    if (!roll) return { ok: false, message: 'Enter your student ID.' };
-    const { data, error } = await client.rpc('login_student_account', { p_student_id: roll, p_phone: phone });
-    const row = (data || null) as Record<string, unknown> | null;
-    if (error || !row?.success) return { ok: false, message: messageFrom(error, row) };
-    const session = asSession(row, phone);
-    return { ok: true, session };
-  }
-
-  public async save(studentId: string, phone: string, input: ProfileInput): Promise<{ ok: true; session: StudentSession } | { ok: false; message: string }> {
+  public async save(token: string, input: ProfileInput): Promise<{ ok: true; session: StudentSession } | Failure> {
     const client = getSupabase();
     if (!client) return { ok: false, message: 'The directory database is not connected.' };
     const { data, error } = await client.rpc('save_student_profile', {
-      p_student_id: (input.studentId || studentId).replace(/\D/g, ''),
-      p_phone: phone,
+      p_token: token,
       p_full_name: input.fullName,
       p_batch_id: input.batchId,
       p_graduation_year: input.graduationYear,
@@ -236,50 +363,23 @@ class DirectoryAccountService {
       p_upazila: input.upazila || null,
     });
     const row = (data || null) as Record<string, unknown> | null;
-    if (error || !row?.success) return { ok: false, message: messageFrom(error, row) };
-    const session = asSession(row, phone, { linkedinUrl: input.linkedinUrl, facebookUrl: input.facebookUrl });
+    if (error || !row?.success) {
+      if (row?.status === 'invalid_session') clearStudentSession();
+      return { ok: false, status: String(row?.status || ''), message: messageFrom(error, row) };
+    }
+    const session = asSession(row, { token, phone: input.phone, linkedinUrl: input.linkedinUrl, facebookUrl: input.facebookUrl });
     if (session.profileId && (input.linkedinUrl || input.facebookUrl)) {
-      await this.syncSocialLinks(session.profileId, phone, input.linkedinUrl, input.facebookUrl);
+      await this.syncSocialLinks(session.profileId, token, input.linkedinUrl, input.facebookUrl);
     }
     if (input.photo && session.profileId) {
-      const uploaded = await this.uploadProfilePhoto(session.profileId, phone, input.photo);
+      const uploaded = await this.uploadProfilePhoto(session.profileId, token, input.photo);
       if (uploaded) session.photoUrl = uploaded;
     }
     return { ok: true, session };
   }
 
-  public async submitAlumni(input: ProfileInput): Promise<{ ok: true; session: StudentSession } | { ok: false; message: string }> {
-    const client = getSupabase();
-    if (!client) return { ok: false, message: 'The directory database is not connected.' };
-    const { data, error } = await client.rpc('submit_alumni_profile', {
-      p_full_name: input.fullName,
-      p_phone: input.phone,
-      p_batch_id: input.batchId,
-      p_graduation_year: input.graduationYear,
-      p_email: input.email,
-      p_headline: input.headline,
-      p_bio: input.bio,
-      p_employment: rolesPayload(input.employment),
-      p_achievements: achievementsPayload(input.achievements),
-      p_student_id: (input.studentId || '').replace(/\D/g, '') || null,
-      p_district: input.district || null,
-      p_division: input.division || null,
-      p_upazila: input.upazila || null,
-    });
-    const row = (data || null) as Record<string, unknown> | null;
-    if (error || !row?.success) return { ok: false, message: messageFrom(error, row) };
-    if (row?.profile_id && (input.linkedinUrl || input.facebookUrl)) {
-      await this.syncSocialLinks(String(row.profile_id), input.phone, input.linkedinUrl, input.facebookUrl);
-    }
-    const session = asSession(row || {}, input.phone, { linkedinUrl: input.linkedinUrl, facebookUrl: input.facebookUrl });
-    if (input.photo && session.profileId) {
-      const uploaded = await this.uploadProfilePhoto(session.profileId, input.phone, input.photo);
-      if (uploaded) session.photoUrl = uploaded;
-    }
-    return { ok: true, session };
-  }
-
-  public async uploadProfilePhoto(profileId: string, phone: string, photo: Blob): Promise<string | null> {
+  /** Stores a photo for a logged-in account and points the profile at it. */
+  public async uploadProfilePhoto(profileId: string, token: string, photo: Blob): Promise<string | null> {
     const client = getSupabase();
     if (!client || !profileId) return null;
     // A fresh object per upload: the bucket does not allow overwriting another member's photo.
@@ -290,11 +390,7 @@ class DirectoryAccountService {
       cacheControl: '31536000',
     });
     if (upload.error) return null;
-    const { data, error } = await client.rpc('set_profile_photo', {
-      p_profile_id: profileId,
-      p_phone: phone,
-      p_path: path,
-    });
+    const { data, error } = await client.rpc('set_profile_photo', { p_profile_id: profileId, p_token: token, p_path: path });
     if (error || !(data as { success?: boolean } | null)?.success) return null;
     return profilePhotoPublicUrl(path);
   }

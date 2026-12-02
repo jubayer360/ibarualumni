@@ -39,7 +39,7 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({ onSelectEntity, onNaviga
     <div className="relative w-full max-w-4xl mx-auto text-center pt-4 sm:pt-6 pb-0 px-4">
       {/* Eyebrow pill */}
       <div className="mb-5 flex justify-center">
-        <span className="eyebrow-pill">One IBA · Every batch · One network</span>
+        <span className="eyebrow-pill">One IBA, One Network</span>
       </div>
 
       {/* Main headline: words rise in, the second line carries the shine */}

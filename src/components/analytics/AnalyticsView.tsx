@@ -26,6 +26,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   const donutSegments = analyticsService.getWhereIBAWorksSegments();
   const roleBubbles = analyticsService.getCareerRoleBubbles();
   const globalCountries = analyticsService.getGlobalCountries();
+  const footprintCoverage = analyticsService.getFootprintCoverage();
 
   // If a country has been clicked on the world map, render the Country Alumni Directory drill-down
   if (selectedCountry) {
@@ -80,6 +81,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
       {/* 4. Row 2: Global IBA Footprint (Interactive World Map) */}
       <GlobalFootprintWorldMap
         countries={globalCountries}
+        coverage={footprintCoverage}
         onSelectCountry={(countryName) => setSelectedCountry(countryName)}
         onExploreAll={() => onNavigateToDirectory()}
       />

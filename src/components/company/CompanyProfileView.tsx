@@ -17,7 +17,7 @@ import { organizationService } from '../../services/organization-service';
 import { profileService } from '../../services/profile-service';
 import { batchService } from '../../services/batch-service';
 import { CompanyLogo } from '../shared/CompanyLogo';
-import { VerifiedBadge } from '../shared/VerifiedBadge';
+import { isVerifiedProfile, VerifiedBadge } from '../shared/VerifiedBadge';
 import { useLiveRecords } from '../../hooks/useLiveRecords';
 import { useFullDirectory } from '../../lib/directory-access';
 import { AppTab } from '../../lib/router';
@@ -549,7 +549,7 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
                   <div className="min-w-0 flex-1 space-y-0.5">
                     <h3 className="break-words font-bold leading-snug text-white text-sm sm:text-base group-hover:text-brand-300 transition-colors tracking-tight">
                       {alumnus.official_name || alumnus.display_name}
-                      <VerifiedBadge className="ml-1.5 w-4 h-4 align-[-2px]" />
+                      {isVerifiedProfile(alumnus) && <VerifiedBadge className="ml-1.5 w-4 h-4 align-[-2px]" />}
                     </h3>
                     {fullDirectory && (
                     <div className="text-xs text-slate-400 font-medium">

@@ -5,11 +5,13 @@ import { Navbar } from './components/shared/Navbar';
 import { Footer } from './components/shared/Footer';
 import { MarketBackdrop } from './components/shared/MarketBackdrop';
 import { MembersOnlyPage } from './components/shared/MembersOnlyGate';
+import { directoryAccountService } from './services/directory-account-service';
 import { useFullDirectory } from './lib/directory-access';
 import { HeroSearch } from './components/home/HeroSearch';
 import { NetworkMetrics } from './components/home/NetworkMetrics';
 import { CompanyMarquee } from './components/home/CompanyMarquee';
 import { DetectedEntityType } from './services/search-service';
+import { ToolsLauncher } from './components/tools/ToolsLauncher';
 
 const SearchResultsView = lazy(() =>
   import('./components/search/SearchResultsView').then((module) => ({ default: module.SearchResultsView }))
@@ -47,6 +49,12 @@ const OnboardingWizard = lazy(() =>
 const PrivacyPolicyView = lazy(() =>
   import('./components/shared/PrivacyPolicyView').then((module) => ({ default: module.PrivacyPolicyView }))
 );
+const ToolsView = lazy(() =>
+  import('./components/tools/ToolsView').then((module) => ({ default: module.ToolsView }))
+);
+const MemberHome = lazy(() =>
+  import('./components/home/MemberHome').then((module) => ({ default: module.MemberHome }))
+);
 const AdminLayout = lazy(() =>
   import('./components/admin/AdminLayout').then((module) => ({ default: module.AdminLayout }))
 );
@@ -66,9 +74,21 @@ export default function App() {
   const activeBatchCode = currentTab === 'batches' ? route.param : '';
   const activeRoleSlug = currentTab === 'roles' ? route.param : '';
   const directorySearchQuery = currentTab === 'directory' ? route.param : '';
+  const toolParam = currentTab === 'tools' ? route.param : '';
   const guidebookParam = currentTab === 'guidebook' ? route.param : '';
   const guidebookTab = guidebookParam === 'campus-ambassador' ? 'campus_ambassador' : guidebookParam === 'resources' ? 'resources' : 'internships';
   const guidebookInternshipId = guidebookParam.startsWith('internships/') ? guidebookParam.slice('internships/'.length) : null;
+
+  // A session cleared elsewhere (expired token, another tab) logs this tab out too.
+  useEffect(() => {
+    const sync = () => setStudentSessionState(getStudentSession());
+    window.addEventListener('iba-session', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('iba-session', sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
 
   // Normalize aliases and trailing slashes (e.g. /directory → /directories) and keep state in sync with back/forward.
   useEffect(() => {
@@ -126,6 +146,9 @@ export default function App() {
   };
 
   const handleSignOut = () => {
+    // End the session on the server too, so the token is dead even if it was copied.
+    const token = getStudentSession()?.token;
+    if (token) void directoryAccountService.logout(token).catch(() => {});
     clearStudentSession();
     setStudentSessionState(null);
     goTo('home');
@@ -176,6 +199,12 @@ export default function App() {
                 onSelectEntity={handleSelectEntity} 
                 onNavigate={handleNavigate} 
               />
+              {/* Logged-in members get their own dashboard: tasks, requests, opportunities, tools */}
+              {studentSession && (
+                <Suspense fallback={<div className="min-h-[16rem]" role="status" aria-label="Loading" />}>
+                  <MemberHome key={studentSession.profileId} session={studentSession} onNavigate={handleNavigate} />
+                </Suspense>
+              )}
               <NetworkMetrics onNavigate={handleNavigate} />
             </div>
 
@@ -325,6 +354,18 @@ export default function App() {
           />
         )}
 
+        {currentTab === 'tools' && (
+          studentSession ? (
+            <ToolsView key={studentSession.profileId} tool={toolParam} onNavigate={handleNavigate} />
+          ) : (
+            <LoginView
+              reason="Log in to use member tools."
+              onSuccess={refreshSession}
+              onNavigateToSignUp={() => goTo('alumni_link')}
+            />
+          )
+        )}
+
         {currentTab === 'privacy' && <PrivacyPolicyView />}
         </Suspense>
         )}
@@ -332,6 +373,9 @@ export default function App() {
       </div>
 
       <Footer onNavigate={handleNavigate} />
+
+      {/* Members get a Tools button on every page that opens the radial tool launcher */}
+      {studentSession && <ToolsLauncher onNavigate={handleNavigate} showFab={currentTab !== 'tools'} />}
     </div>
   );
 }

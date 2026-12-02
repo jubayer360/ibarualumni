@@ -1,7 +1,7 @@
 import React from 'react';
 import { ArrowRight, MapPin } from 'lucide-react';
 import { CompanyLogo } from './CompanyLogo';
-import { VerifiedBadge } from './VerifiedBadge';
+import { isVerifiedProfile, VerifiedBadge } from './VerifiedBadge';
 import { AlumniProfile } from '../../types/database.types';
 import { useFullDirectory } from '../../lib/directory-access';
 
@@ -63,7 +63,7 @@ export const DirectoryPersonCard: React.FC<DirectoryPersonCardProps> = ({
           {/* Full official name + verified badge */}
           <h2 className="break-words text-[15px] sm:text-lg font-bold leading-snug text-white group-hover:text-brand-300 transition-colors tracking-tight">
             {profile.official_name || profile.display_name}
-            <VerifiedBadge className="ml-1.5 w-4 h-4 sm:w-[18px] sm:h-[18px] align-[-2px]" />
+            {isVerifiedProfile(profile) && <VerifiedBadge className="ml-1.5 w-4 h-4 sm:w-[18px] sm:h-[18px] align-[-2px]" />}
           </h2>
 
           {/* Batch */}
