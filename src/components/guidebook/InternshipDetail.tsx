@@ -19,7 +19,7 @@ import { publicBatchName } from '../../lib/batch-label';
 import { useFullDirectory } from '../../lib/directory-access';
 import { AppTab } from '../../lib/router';
 import { MembersOnlyCard } from '../shared/MembersOnlyGate';
-import { VerifiedBadge } from '../shared/VerifiedBadge';
+import { isVerifiedProfile, VerifiedBadge } from '../shared/VerifiedBadge';
 import {
   ArrowLeft,
   ArrowRight,
@@ -423,7 +423,7 @@ export const InternshipDetail: React.FC<InternshipDetailProps> = ({
                           <span className="text-sm font-bold text-white truncate group-hover:text-brand-300 transition-colors">
                             {alumnus.display_name}
                           </span>
-                          {alumnus.is_verified !== false && <VerifiedBadge className="w-3.5 h-3.5 shrink-0" />}
+                          {isVerifiedProfile(alumnus) && <VerifiedBadge className="w-3.5 h-3.5 shrink-0" />}
                         </div>
                         <p className="text-xs text-slate-400 truncate">
                           {[alumnus.current_job_title, batch].filter(Boolean).join(' · ') || EMPTY_PLACEHOLDER}

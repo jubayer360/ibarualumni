@@ -112,9 +112,9 @@ export const SubmissionsQueue: React.FC = () => {
       const emailNote = await adminProfileService.decideSubmission(
         id,
         action === 'changes_requested' ? 'returned_for_changes' : action,
-        action === 'approved' ? 'Quick approved and published by admin' : 'Rejected by admin'
+        action === 'approved' ? 'Quick verified by admin' : 'Rejected by admin'
       );
-      setFeedback(action === 'approved' ? `Submission approved and published to the directory. ${emailNote}` : 'Submission rejected.');
+      setFeedback(action === 'approved' ? `Submission verified: the profile has the verified badge. ${emailNote}` : 'Submission rejected.');
       void profileService.syncFromSupabase({ force: true });
       await loadLiveSubmissions();
     } catch (err: any) {

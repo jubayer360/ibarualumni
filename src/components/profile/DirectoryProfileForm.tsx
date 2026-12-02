@@ -135,20 +135,13 @@ export const DirectoryProfileForm: React.FC<DirectoryProfileFormProps> = ({
     };
 
     setLoading(true);
-    if (mode === 'alumni') {
-      const result = await directoryAccountService.submitAlumni(input);
+    // Creating an account needs an emailed code and a password: that is the Join the Network page.
+    if (mode !== 'edit' || !session) {
       setLoading(false);
-      if (!result.ok) {
-        setErrorMessage(result.message);
-        return;
-      }
-      onSignedIn(result.session);
+      setErrorMessage(mode === 'edit' ? 'Log in to edit your profile.' : 'Create your account from the Join the Network page.');
       return;
     }
-
-    const result = mode === 'signup'
-      ? await directoryAccountService.register(studentId, input)
-      : await directoryAccountService.save(session?.studentId || studentId, session?.phone || phone, input);
+    const result = await directoryAccountService.save(session.token, input);
     setLoading(false);
     if (!result.ok) {
       setErrorMessage(result.message);

@@ -33,6 +33,8 @@ import { BangladeshGeoDropdown, BangladeshGeoSelection } from '../shared/Banglad
 import { ProfilePhotoField } from '../profile/ProfilePhotoField';
 import { normalizePhoneNumber } from '../../lib/phone-utils';
 import { normalizeEmail, verifyEmail } from '../../lib/email-utils';
+import { SignupConfirmModal, SignupSuccessModal } from '../auth/SignupModals';
+import { maskEmail, offerToSaveLogin } from '../auth/AuthParts';
 
 /* ─── Types ─── */
 interface OnboardingWizardProps {
@@ -581,6 +583,10 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
 
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  // Sign-up: the details wait here while the emailed code and password confirm the account.
+  const [signupConfirm, setSignupConfirm] = useState<{ maskedEmail: string } | null>(null);
+  const [signupDone, setSignupDone] = useState(false);
+  const pendingSignupRef = React.useRef<Parameters<typeof directoryAccountService.register>[1] | null>(null);
   const organizations = organizationService.getAllOrganizations();
 
   useEffect(() => {
@@ -789,7 +795,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       bio,
       linkedinUrl,
       facebookUrl,
-      studentId: mode === 'alumni' ? studentId : undefined,
+      studentId,
       district,
       division,
       upazila,
@@ -798,48 +804,65 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       achievements,
     };
 
-    setLoading(true);
-    if (mode === 'alumni') {
-      const result = await directoryAccountService.submitAlumni(input);
+    if (mode === 'signup' || mode === 'alumni') {
+      // Last stage: email a code. The code and a chosen password then create the account.
+      setLoading(true);
+      const sent = await directoryAccountService.requestOtp('signup', studentId, input.email);
       setLoading(false);
-      if (!result.ok) {
-        setErrorMessage(result.message);
+      if (!sent.ok && sent.status !== 'wait') {
+        setErrorMessage(sent.message);
         return;
       }
-      sessionResultRef.current = result.session;
-      setCurrentStep('complete');
+      pendingSignupRef.current = input;
+      setSignupConfirm({ maskedEmail: sent.ok ? sent.maskedEmail : maskEmail(input.email) });
       return;
     }
 
-    const result =
-      mode === 'signup'
-        ? await directoryAccountService.register(studentId, input)
-        : await directoryAccountService.save(
-          session?.studentId || studentId,
-          session?.phone || phone,
-          input
-        );
+    if (!session) {
+      setLoading(false);
+      setErrorMessage('Log in to edit your profile.');
+      return;
+    }
+    const result = await directoryAccountService.save(session.token, input);
     setLoading(false);
     if (!result.ok) {
       setErrorMessage(result.message);
       return;
     }
-    if (mode === 'edit') {
-      onSignedIn(result.session);
-      return;
+    onSignedIn(result.session);
+  };
+
+  const handleSignupConfirm = async (code: string, password: string): Promise<string> => {
+    const input = pendingSignupRef.current;
+    if (!input) return 'Something went wrong. Go back and submit again.';
+    const result = await directoryAccountService.register(studentId, input, code, password);
+    if (!result.ok) {
+      // The roll was taken, or is no longer on the roster: nothing more to confirm here.
+      if (result.status === 'already_used' || result.status === 'not_found') {
+        setSignupConfirm(null);
+        setErrorMessage(result.message);
+      }
+      return result.message;
     }
-    // For signup, show the completion screen, then pass session forward
-    setCurrentStep('complete');
-    // Store result session to pass on completion
+    offerToSaveLogin(studentId, password, result.session.displayName);
     sessionResultRef.current = result.session;
+    setSignupConfirm(null);
+    setSignupDone(true);
+    return '';
+  };
+
+  const handleSignupResend = async (): Promise<string> => {
+    const input = pendingSignupRef.current;
+    if (!input) return 'Something went wrong. Go back and submit again.';
+    const sent = await directoryAccountService.requestOtp('signup', studentId, input.email);
+    return sent.ok ? '' : sent.message;
   };
 
   const sessionResultRef = React.useRef<StudentSession | null>(null);
 
+  // The account exists and is logged in: go on to the profile page.
   const handleCompletionDone = () => {
-    if (mode === 'alumni' && onFinished) {
-      onFinished();
-    } else if (sessionResultRef.current) {
+    if (sessionResultRef.current) {
       onSignedIn(sessionResultRef.current);
     } else if (onFinished) {
       onFinished();
@@ -1258,11 +1281,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                   <NavButtons
                     isSubmit
                     submitLabel={
-                      mode === 'signup'
-                        ? 'Create My Account'
-                        : mode === 'edit'
-                          ? 'Save Profile'
-                          : 'Submit Profile'
+                      mode === 'edit' ? 'Save Profile' : 'Confirm My Email'
                     }
                   />
                 </form>
@@ -1281,6 +1300,18 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
           </AnimatePresence>
         </div>
       </div>
+
+      {signupConfirm && (
+        <SignupConfirmModal
+          studentId={studentId}
+          maskedEmail={signupConfirm.maskedEmail}
+          onConfirm={handleSignupConfirm}
+          onResend={handleSignupResend}
+          onCancel={() => setSignupConfirm(null)}
+        />
+      )}
+
+      {signupDone && <SignupSuccessModal onContinue={handleCompletionDone} />}
 
       {/* Welcome Popup Modal after successful lookup */}
       <AnimatePresence>

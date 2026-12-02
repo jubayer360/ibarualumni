@@ -30,11 +30,16 @@ npm run build
 `supabase/schema.sql` is a clean-install snapshot of the same result.
 `supabase/seed.sql` holds reference data (program, batches, industries).
 
-How members sign in: a member signs up with a roster student ID and a
-Bangladesh mobile number, and logs in with both. All writes go through
-`SECURITY DEFINER` RPCs that check the pair; tables have no public write
-policies. New signups stay `pending_review` until an admin approves them at
-`/superadmin`.
+How members sign in (migration `046`): a member logs in with their roster
+student ID and a password. The first time, or after forgetting it, they get a
+6-digit code by email (`send-otp-email` Edge Function) and set a password. New
+members sign up with a student ID, an emailed code and a password; their
+profile goes live at once without the verified badge. A successful login
+returns a session token (stored hashed in `student_sessions`, 30 days), and
+every member write goes through `SECURITY DEFINER` RPCs that check that token;
+tables have no public write policies. Admin "Verify & approve" at
+`/superadmin` sets `admin_verified`, which gives the badge and access to
+other members' contact details.
 
 Profile URLs: every roster student gets a random 4-character public ID
 (`public_uid`, a-z and 0-9) when an admin adds them, and their profile is at

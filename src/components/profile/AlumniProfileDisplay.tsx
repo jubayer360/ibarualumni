@@ -9,7 +9,7 @@ import {
   Tag
 } from 'lucide-react';
 import { CompanyLogo } from '../shared/CompanyLogo';
-import { VerifiedBadge } from '../shared/VerifiedBadge';
+import { isVerifiedProfile, VerifiedBadge } from '../shared/VerifiedBadge';
 import { SocialLinks } from '../shared/SocialLinks';
 import { organizationService } from '../../services/organization-service';
 import { PhotoLightbox } from './PhotoLightbox';
@@ -134,7 +134,7 @@ export const AlumniProfileDisplay: React.FC<AlumniProfileDisplayProps> = ({
   const facebookUrl = socials.find(s => s.platform === 'facebook')?.url || '';
   // Roster names with no approved profile yet show the name and batch only.
   const rosterOnly = profile.is_verified === false;
-  const showBadge = !isPreview && !rosterOnly;
+  const showBadge = !isPreview && !rosterOnly && isVerifiedProfile(profile);
   const currentRoleSlug = (rawEmployment.find(e => e.is_current && e.job_title === profile.current_job_title)
     ?? rawEmployment.find(e => e.job_title === profile.current_job_title))?.job_role_slug;
 

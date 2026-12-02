@@ -5,6 +5,7 @@ import { Navbar } from './components/shared/Navbar';
 import { Footer } from './components/shared/Footer';
 import { MarketBackdrop } from './components/shared/MarketBackdrop';
 import { MembersOnlyPage } from './components/shared/MembersOnlyGate';
+import { directoryAccountService } from './services/directory-account-service';
 import { useFullDirectory } from './lib/directory-access';
 import { HeroSearch } from './components/home/HeroSearch';
 import { NetworkMetrics } from './components/home/NetworkMetrics';
@@ -70,6 +71,17 @@ export default function App() {
   const guidebookTab = guidebookParam === 'campus-ambassador' ? 'campus_ambassador' : guidebookParam === 'resources' ? 'resources' : 'internships';
   const guidebookInternshipId = guidebookParam.startsWith('internships/') ? guidebookParam.slice('internships/'.length) : null;
 
+  // A session cleared elsewhere (expired token, another tab) logs this tab out too.
+  useEffect(() => {
+    const sync = () => setStudentSessionState(getStudentSession());
+    window.addEventListener('iba-session', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('iba-session', sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+
   // Normalize aliases and trailing slashes (e.g. /directory → /directories) and keep state in sync with back/forward.
   useEffect(() => {
     const canonical = canonicalPath();
@@ -126,6 +138,9 @@ export default function App() {
   };
 
   const handleSignOut = () => {
+    // End the session on the server too, so the token is dead even if it was copied.
+    const token = getStudentSession()?.token;
+    if (token) void directoryAccountService.logout(token).catch(() => {});
     clearStudentSession();
     setStudentSessionState(null);
     goTo('home');

@@ -140,7 +140,7 @@ class ProfileService {
   /** Identifies the logged-in student for the member check; '' when logged out. */
   private studentSessionKey(): string {
     const session = getStudentSession();
-    return session?.studentId && session.phone ? `${session.studentId}|${session.phone}` : '';
+    return session?.studentId && session.token ? `${session.studentId}|${session.token.slice(0, 12)}` : '';
   }
 
   /** Remembers whether this profile passed the member check, so the next page load can render right away. */
@@ -171,7 +171,7 @@ class ProfileService {
 
   /**
    * Loads the records this browser may see: full records for an approved member
-   * (student ID + phone checked by the database) or a signed-in admin, otherwise
+   * (session token checked by the database) or a signed-in admin, otherwise
    * the public view plus homepage counts.
    *
    * A page mounts several components that each ask for a sync; they share the one
@@ -211,7 +211,7 @@ class ProfileService {
       const publicProfilesRequest = supabaseDataService.fetchPublicProfiles();
 
       if (session && studentKey) {
-        remote = await supabaseDataService.fetchMemberProfiles(session.studentId, session.phone);
+        remote = await supabaseDataService.fetchMemberProfiles(session.token);
         if (remote.ok) {
           mode = 'member';
           memberProfileId = session.profileId;

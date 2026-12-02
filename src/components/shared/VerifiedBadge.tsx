@@ -4,7 +4,15 @@ interface VerifiedBadgeProps {
   className?: string;
 }
 
-/** Blue verified badge (src/logo_&_icon/verified_badge.svg) with a white tick. Shown beside the names of approved members. */
+/**
+ * True once an admin has verified the person's student ID. A profile is live as soon as
+ * someone signs up, but the badge waits for that check. Roster-only names are never verified.
+ */
+export function isVerifiedProfile(profile: { is_verified?: boolean; verification_status?: string }): boolean {
+  return profile.is_verified !== false && profile.verification_status === 'admin_verified';
+}
+
+/** Blue verified badge (src/logo_&_icon/verified_badge.svg) with a white tick. Shown beside the names of members an admin has verified. */
 export const VerifiedBadge: React.FC<VerifiedBadgeProps> = ({ className = 'w-4 h-4' }) => (
   <svg
     viewBox="0 0 22 22"

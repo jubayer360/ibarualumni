@@ -7803,6 +7803,2171 @@ NOTIFY pgrst, 'reload schema';
 
 DROP POLICY IF EXISTS "Public read profile photos" ON storage.objects;
 
+
+-- ==============================================================================
+-- Migration 032: Require a valid email on signup and profile save
+-- The approval email goes to alumni_profiles.contact_email, so every signup
+-- path and the profile editor now reject a missing or malformed address.
+-- normalize_email() mirrors validateEmail() in src/lib/email-utils.ts.
+-- Bodies are unchanged from the live definitions except for the email check.
+-- ==============================================================================
+
+CREATE OR REPLACE FUNCTION public.normalize_email(p_email text)
+ RETURNS text
+ LANGUAGE plpgsql
+ IMMUTABLE
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_email TEXT := lower(btrim(coalesce(p_email, '')));
+  v_local TEXT;
+BEGIN
+  IF v_email = '' OR char_length(v_email) > 254 THEN
+    RETURN NULL;
+  END IF;
+  IF v_email !~ '^[a-z0-9._%+''-]+@([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$' THEN
+    RETURN NULL;
+  END IF;
+  v_local := split_part(v_email, '@', 1);
+  IF char_length(v_local) > 64 OR v_local LIKE '.%' OR v_local LIKE '%.' OR v_email LIKE '%..%' THEN
+    RETURN NULL;
+  END IF;
+  RETURN v_email;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.register_student_account(p_student_id text, p_full_name text, p_phone text, p_batch_id uuid, p_graduation_year integer, p_email text, p_headline text, p_bio text, p_employment jsonb, p_achievements jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_student_id TEXT := btrim(coalesce(p_student_id, ''));
+  v_name TEXT := btrim(coalesce(p_full_name, ''));
+  v_phone TEXT;
+  v_email TEXT := public.normalize_email(p_email);
+  v_year INTEGER := p_graduation_year;
+  v_reg public.student_id_registry%ROWTYPE;
+  v_batch public.batches%ROWTYPE;
+  v_profile_id UUID;
+  v_slug TEXT;
+BEGIN
+  IF v_student_id !~ '^[0-9]+$' THEN
+    RETURN jsonb_build_object('success', false, 'status', 'not_found');
+  END IF;
+  IF char_length(v_name) < 2 THEN
+    RAISE EXCEPTION 'Full name is required';
+  END IF;
+  v_phone := public.normalize_phone_number(p_phone);
+  IF v_phone IS NULL THEN
+    RAISE EXCEPTION 'Enter a Bangladesh mobile number as 01XXXXXXXXX';
+  END IF;
+  IF v_email IS NULL THEN
+    RAISE EXCEPTION 'Enter a valid email address';
+  END IF;
+  IF v_year IS NOT NULL AND (v_year < 1990 OR v_year > 2100) THEN
+    RAISE EXCEPTION 'Graduation year is not valid';
+  END IF;
+
+  SELECT * INTO v_reg FROM public.student_id_registry WHERE student_id = v_student_id FOR UPDATE;
+  IF NOT FOUND OR v_reg.enabled IS NOT TRUE OR v_reg.claim_status = 'disabled' THEN
+    RETURN jsonb_build_object('success', false, 'status', 'not_found');
+  END IF;
+  IF v_reg.claimed_profile_id IS NOT NULL THEN
+    RETURN jsonb_build_object('success', false, 'status', 'already_used');
+  END IF;
+
+  SELECT * INTO v_batch FROM public.batches WHERE id = v_reg.batch_id AND is_active;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'This roll is not attached to an active batch';
+  END IF;
+
+  v_slug := trim(both '-' FROM regexp_replace(lower(v_name), '[^a-z0-9]+', '-', 'g'));
+  IF v_slug = '' THEN
+    v_slug := 'student';
+  END IF;
+  v_slug := v_slug || '-' || substr(v_reg.id::text, 1, 8);
+
+  INSERT INTO public.alumni_profiles (
+    public_slug, full_name, preferred_name, program_id, batch_id, student_id_registry_id,
+    headline, bio, contact_email, phone_local, graduation_year,
+    academic_status, career_status, profile_state, publication_status, verification_status, source_type
+  ) VALUES (
+    v_slug, v_name, v_name, v_batch.program_id, v_batch.id, v_reg.id,
+    nullif(btrim(coalesce(p_headline, '')), ''), nullif(btrim(coalesce(p_bio, '')), ''), v_email, v_phone,
+    coalesce(v_year, v_batch.graduation_year),
+    NULL, NULL, 'active', 'pending_review', 'student_id_verified', 'student_onboarding'
+  )
+  RETURNING id INTO v_profile_id;
+
+  UPDATE public.student_id_registry
+  SET official_name = coalesce(official_name, v_name),
+      seed_phone = coalesce(seed_phone, v_phone),
+      normalized_phone = v_phone,
+      claim_status = 'claimed',
+      claimed_profile_id = v_profile_id,
+      claimed_at = now(),
+      updated_at = now()
+  WHERE id = v_reg.id AND claimed_profile_id IS NULL;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'This student ID already has an account';
+  END IF;
+
+  PERFORM public.replace_submitted_roles(v_profile_id, p_employment);
+  PERFORM public.replace_submitted_achievements(v_profile_id, p_achievements);
+
+  INSERT INTO public.submissions (
+    profile_id, submission_type, status, source_type, summary, normalized_phone, current_version, submitted_at
+  ) VALUES (
+    v_profile_id, 'new_profile', 'pending', 'student_onboarding', v_name, v_phone, 1, now()
+  );
+
+  RETURN public.profile_payload(v_profile_id);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.save_student_profile(p_student_id text, p_phone text, p_full_name text, p_batch_id uuid, p_graduation_year integer, p_email text, p_headline text, p_bio text, p_employment jsonb, p_achievements jsonb, p_district text DEFAULT NULL::text, p_division text DEFAULT NULL::text, p_upazila text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_phone TEXT;
+  v_profile_id UUID;
+  v_name TEXT := btrim(coalesce(p_full_name, ''));
+  v_email TEXT := public.normalize_email(p_email);
+  v_batch public.batches%ROWTYPE;
+  v_year INTEGER := p_graduation_year;
+BEGIN
+  v_phone := public.normalize_phone_number(p_phone);
+  IF v_phone IS NULL THEN
+    RAISE EXCEPTION 'Enter a Bangladesh mobile number as 01XXXXXXXXX';
+  END IF;
+
+  SELECT claimed_profile_id INTO v_profile_id
+  FROM public.student_id_registry
+  WHERE student_id = nullif(regexp_replace(coalesce(p_student_id, ''), '\D', '', 'g'), '')
+    AND normalized_phone = v_phone
+    AND claimed_profile_id IS NOT NULL;
+
+  IF v_profile_id IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'status', 'not_found');
+  END IF;
+  IF char_length(v_name) < 2 THEN
+    RAISE EXCEPTION 'Full name is required';
+  END IF;
+  IF v_email IS NULL THEN
+    RAISE EXCEPTION 'Enter a valid email address';
+  END IF;
+  IF v_year IS NOT NULL AND (v_year < 1990 OR v_year > 2100) THEN
+    RAISE EXCEPTION 'Graduation year is not valid';
+  END IF;
+  SELECT * INTO v_batch FROM public.batches WHERE id = p_batch_id AND is_active;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Choose a batch';
+  END IF;
+
+  UPDATE public.alumni_profiles
+  SET full_name = v_name,
+      preferred_name = v_name,
+      batch_id = v_batch.id,
+      program_id = v_batch.program_id,
+      graduation_year = v_year,
+      headline = nullif(btrim(coalesce(p_headline, '')), ''),
+      bio = nullif(btrim(coalesce(p_bio, '')), ''),
+      contact_email = v_email,
+      division = coalesce(nullif(btrim(coalesce(p_division, '')), ''), division),
+      district = coalesce(nullif(btrim(coalesce(p_district, '')), ''), district),
+      upazila = coalesce(nullif(btrim(coalesce(p_upazila, '')), ''), upazila),
+      academic_status = NULL,
+      career_status = NULL,
+      updated_at = now()
+  WHERE id = v_profile_id;
+
+  UPDATE public.student_id_registry
+  SET batch_id = v_batch.id, updated_at = now()
+  WHERE claimed_profile_id = v_profile_id;
+
+  PERFORM public.replace_submitted_roles(v_profile_id, p_employment);
+  PERFORM public.replace_submitted_achievements(v_profile_id, p_achievements);
+  RETURN public.profile_payload(v_profile_id);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.submit_alumni_profile(p_full_name text, p_phone text, p_batch_id uuid, p_graduation_year integer, p_email text, p_headline text, p_bio text, p_employment jsonb, p_achievements jsonb, p_student_id text DEFAULT NULL::text, p_district text DEFAULT NULL::text, p_division text DEFAULT NULL::text, p_upazila text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_name TEXT := btrim(coalesce(p_full_name, ''));
+  v_phone TEXT;
+  v_email TEXT := public.normalize_email(p_email);
+  v_year INTEGER := p_graduation_year;
+  v_batch public.batches%ROWTYPE;
+  v_profile_id UUID;
+  v_slug TEXT;
+  v_student_id TEXT := nullif(regexp_replace(coalesce(p_student_id, ''), '\D', '', 'g'), '');
+  v_reg public.student_id_registry%ROWTYPE;
+BEGIN
+  IF char_length(v_name) < 2 THEN
+    RAISE EXCEPTION 'Full name is required';
+  END IF;
+  v_phone := public.normalize_phone_number(p_phone);
+  IF v_phone IS NULL THEN
+    RAISE EXCEPTION 'Enter a Bangladesh mobile number as 01XXXXXXXXX';
+  END IF;
+  IF v_email IS NULL THEN
+    RAISE EXCEPTION 'Enter a valid email address';
+  END IF;
+  IF v_student_id IS NULL THEN
+    RAISE EXCEPTION 'Student ID is required to sign up';
+  END IF;
+
+  SELECT * INTO v_reg FROM public.student_id_registry WHERE student_id = v_student_id FOR UPDATE;
+  IF NOT FOUND OR v_reg.enabled IS NOT TRUE OR v_reg.claim_status = 'disabled' THEN
+    RAISE EXCEPTION 'This student ID is not on the roster';
+  END IF;
+  IF v_reg.claimed_profile_id IS NOT NULL THEN
+    RAISE EXCEPTION 'This student ID already has an account';
+  END IF;
+
+  IF v_year IS NOT NULL AND (v_year < 1990 OR v_year > 2100) THEN
+    RAISE EXCEPTION 'Graduation year is not valid';
+  END IF;
+  SELECT * INTO v_batch FROM public.batches WHERE id = coalesce(p_batch_id, v_reg.batch_id) AND is_active;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Choose a batch';
+  END IF;
+
+  v_slug := trim(both '-' FROM regexp_replace(lower(v_name), '[^a-z0-9]+', '-', 'g'));
+  IF v_slug = '' THEN v_slug := 'alumnus'; END IF;
+  v_slug := v_slug || '-' || substr(md5(v_phone || clock_timestamp()::text), 1, 8);
+
+  INSERT INTO public.alumni_profiles (
+    public_slug, full_name, preferred_name, program_id, batch_id, student_id_registry_id,
+    headline, bio, contact_email, phone_local, graduation_year, division, district, upazila,
+    academic_status, career_status, profile_state, publication_status, verification_status, source_type
+  ) VALUES (
+    v_slug, v_name, v_name, v_batch.program_id, v_batch.id, v_reg.id,
+    nullif(btrim(coalesce(p_headline, '')), ''), nullif(btrim(coalesce(p_bio, '')), ''),
+    v_email, v_phone, v_year,
+    nullif(btrim(coalesce(p_division, '')), ''),
+    nullif(btrim(coalesce(p_district, '')), ''),
+    nullif(btrim(coalesce(p_upazila, '')), ''),
+    NULL, NULL, 'active', 'pending_review', 'student_id_verified', 'alumni_self_submission'
+  )
+  RETURNING id INTO v_profile_id;
+
+  UPDATE public.student_id_registry
+  SET claim_status = 'claimed',
+      claimed_profile_id = v_profile_id,
+      claimed_at = coalesce(claimed_at, now()),
+      normalized_phone = coalesce(normalized_phone, v_phone),
+      seed_phone = coalesce(seed_phone, v_phone),
+      batch_id = v_batch.id,
+      updated_at = now()
+  WHERE id = v_reg.id;
+
+  PERFORM public.replace_submitted_roles(v_profile_id, p_employment);
+  PERFORM public.replace_submitted_achievements(v_profile_id, p_achievements);
+
+  INSERT INTO public.submissions (
+    profile_id, submission_type, status, source_type, summary, normalized_phone, current_version, submitted_at
+  ) VALUES (
+    v_profile_id, 'new_profile', 'pending', 'alumni_self_submission', v_name, v_phone, 1, now()
+  );
+
+  RETURN public.profile_payload(v_profile_id);
+END;
+$function$;
+
+-- ==============================================================================
+-- Migration 033: Approval email support
+-- 1. alumni_profiles.approval_email_sent_at: set by the send-approval-email
+--    Edge Function after Gmail accepts the message, so a profile is welcomed
+--    once even if an admin retries.
+-- 2. get_gmail_credentials(): reads the Gmail OAuth client and refresh token
+--    from Supabase Vault. Only the service role (used inside the Edge
+--    Function) may call it; the browser keys cannot.
+-- The secrets themselves are written to Vault separately and never committed.
+-- ==============================================================================
+
+ALTER TABLE public.alumni_profiles
+  ADD COLUMN IF NOT EXISTS approval_email_sent_at TIMESTAMPTZ;
+
+CREATE OR REPLACE FUNCTION public.get_gmail_credentials()
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  SELECT coalesce(jsonb_object_agg(name, decrypted_secret), '{}'::jsonb)
+  FROM vault.decrypted_secrets
+  WHERE name IN ('gmail_client_id', 'gmail_client_secret', 'gmail_refresh_token', 'gmail_sender');
+$function$;
+
+REVOKE ALL ON FUNCTION public.get_gmail_credentials() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_gmail_credentials() TO service_role;
+
+-- ==============================================================================
+-- Migration 033: Members-only profile data
+-- Public visitors may see a published profile's name, batch and address only.
+-- Before this migration the publishable (anon) key could read bio, headline,
+-- employment, education, social links, activities and achievements for every
+-- published profile straight from the tables.
+--
+-- 1. anon loses SELECT on the profile tables. Table policies only let admins
+--    (and an authenticated owner) read rows directly.
+-- 2. public_alumni_profiles: the narrow public view (name, batch, address).
+-- 3. member_directory_profiles(student_id, phone): full published records for a
+--    caller whose own profile is active and published (approved).
+-- 4. public_directory_stats(): counts for the homepage (people, organizations,
+--    alumni per company) without any per-person career data.
+-- Safe to re-run.
+-- ==============================================================================
+
+-- 1. Lock the profile tables -----------------------------------------------------
+
+REVOKE SELECT ON public.alumni_profiles FROM anon;
+REVOKE SELECT (
+  id, public_slug, full_name, preferred_name, program_id, batch_id,
+  profile_photo_path, bio, headline, division, district, upazila, union_name,
+  academic_status, career_status, profile_state, publication_status,
+  verification_status, source_type, published_at, created_at, updated_at, student_id
+) ON public.alumni_profiles FROM anon;
+
+REVOKE SELECT ON
+  public.employment_records,
+  public.education_history,
+  public.profile_social_links,
+  public.alumni_activities,
+  public.achievements
+FROM anon;
+
+ALTER POLICY "Published profiles are readable" ON public.alumni_profiles
+  TO authenticated
+  USING (public.is_admin_or_super() OR public.current_user_owns_profile(id));
+
+ALTER POLICY "Published employment is readable" ON public.employment_records
+  TO authenticated
+  USING (public.is_admin_or_super() OR public.current_user_owns_profile(profile_id));
+
+ALTER POLICY "Published education is readable" ON public.education_history
+  TO authenticated
+  USING (public.is_admin_or_super() OR public.current_user_owns_profile(profile_id));
+
+ALTER POLICY "Published social links are readable" ON public.profile_social_links
+  TO authenticated
+  USING (public.is_admin_or_super() OR public.current_user_owns_profile(profile_id));
+
+ALTER POLICY "Published activities are readable" ON public.alumni_activities
+  TO authenticated
+  USING (public.is_admin_or_super() OR public.current_user_owns_profile(profile_id));
+
+ALTER POLICY "Published achievements are readable" ON public.achievements
+  TO authenticated
+  USING (public.is_admin_or_super() OR public.current_user_owns_profile(profile_id));
+
+-- 2. Public view -----------------------------------------------------------------
+-- The rows come from a SECURITY DEFINER function so the view itself can stay
+-- security_invoker (no RLS bypass on the view, no base-table grant for anon).
+
+DROP VIEW IF EXISTS public.public_alumni_profiles;
+DROP FUNCTION IF EXISTS public.public_alumni_rows();
+
+CREATE FUNCTION public.public_alumni_rows()
+RETURNS TABLE (
+  id UUID,
+  public_slug TEXT,
+  student_id TEXT,
+  full_name TEXT,
+  preferred_name TEXT,
+  program_id UUID,
+  batch_id UUID,
+  batch_code TEXT,
+  batch_number INTEGER,
+  batch_display_name TEXT,
+  program_name TEXT,
+  program_slug TEXT,
+  division TEXT,
+  district TEXT,
+  upazila TEXT,
+  union_name TEXT,
+  publication_status TEXT,
+  profile_state TEXT
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  SELECT
+    p.id, p.public_slug, p.student_id::text, p.full_name, p.preferred_name,
+    p.program_id, p.batch_id,
+    b.code, b.batch_number, b.display_name, ap.name, ap.slug,
+    p.division, p.district, p.upazila, p.union_name,
+    p.publication_status, p.profile_state
+  FROM public.alumni_profiles p
+  LEFT JOIN public.batches b ON b.id = p.batch_id
+  LEFT JOIN public.academic_programs ap ON ap.id = b.program_id
+  WHERE p.publication_status = 'published'
+    AND p.profile_state = 'active';
+$fn$;
+
+REVOKE ALL ON FUNCTION public.public_alumni_rows() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.public_alumni_rows() TO anon, authenticated;
+
+CREATE VIEW public.public_alumni_profiles
+WITH (security_invoker = true)
+AS SELECT * FROM public.public_alumni_rows();
+
+REVOKE ALL ON public.public_alumni_profiles FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.public_alumni_profiles TO anon, authenticated;
+
+-- 3. Full records for approved members -------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.member_directory_profiles(p_student_id TEXT, p_phone TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_phone TEXT := public.normalize_phone_number(p_phone);
+  v_student TEXT := nullif(regexp_replace(coalesce(p_student_id, ''), '\D', '', 'g'), '');
+  v_profiles JSONB;
+BEGIN
+  IF v_phone IS NULL OR v_student IS NULL OR NOT EXISTS (
+    SELECT 1
+    FROM public.student_id_registry r
+    JOIN public.alumni_profiles me ON me.id = r.claimed_profile_id
+    WHERE r.student_id = v_student
+      AND r.normalized_phone = v_phone
+      AND r.claim_status = 'claimed'
+      AND me.profile_state = 'active'
+      AND me.publication_status = 'published'
+  ) THEN
+    RETURN jsonb_build_object('success', false, 'status', 'not_member');
+  END IF;
+
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'id', p.id,
+    'public_slug', p.public_slug,
+    'student_id', p.student_id,
+    'full_name', p.full_name,
+    'preferred_name', p.preferred_name,
+    'program_id', p.program_id,
+    'batch_id', p.batch_id,
+    'profile_photo_path', p.profile_photo_path,
+    'bio', p.bio,
+    'headline', p.headline,
+    'division', p.division,
+    'district', p.district,
+    'upazila', p.upazila,
+    'union_name', p.union_name,
+    'academic_status', p.academic_status,
+    'career_status', p.career_status,
+    'profile_state', p.profile_state,
+    'publication_status', p.publication_status,
+    'verification_status', p.verification_status,
+    'source_type', p.source_type,
+    'published_at', p.published_at,
+    'created_at', p.created_at,
+    'updated_at', p.updated_at,
+    'batch', (
+      SELECT jsonb_build_object(
+        'id', b.id, 'code', b.code, 'batch_number', b.batch_number,
+        'display_name', b.display_name, 'admission_year', b.admission_year,
+        'graduation_year', b.graduation_year, 'is_active', b.is_active,
+        'program', (SELECT jsonb_build_object('name', ap.name, 'slug', ap.slug)
+                    FROM public.academic_programs ap WHERE ap.id = b.program_id)
+      )
+      FROM public.batches b WHERE b.id = p.batch_id
+    ),
+    'employment', (
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', r.id, 'profile_id', r.profile_id, 'company_id', r.company_id,
+        'custom_company_name', r.custom_company_name, 'custom_job_title', r.custom_job_title,
+        'location_text', r.location_text, 'start_date', r.start_date, 'end_date', r.end_date,
+        'is_current', r.is_current, 'description', r.description,
+        'company', (SELECT jsonb_build_object('id', c.id, 'name', c.name, 'slug', c.slug,
+                                              'website_url', c.website_url, 'logo_path', c.logo_path)
+                    FROM public.companies c WHERE c.id = r.company_id)
+      ) ORDER BY r.sort_order, r.created_at), '[]'::jsonb)
+      FROM public.employment_records r WHERE r.profile_id = p.id
+    ),
+    'education', (
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', e.id, 'profile_id', e.profile_id, 'custom_institution_name', e.custom_institution_name,
+        'degree', e.degree, 'field_of_study', e.field_of_study,
+        'start_year', e.start_year, 'end_year', e.end_year, 'description', e.description
+      ) ORDER BY e.sort_order, e.created_at), '[]'::jsonb)
+      FROM public.education_history e WHERE e.profile_id = p.id
+    ),
+    'socials', (
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', s.id, 'profile_id', s.profile_id, 'platform', s.platform, 'url', s.url, 'label', s.label
+      ) ORDER BY s.sort_order), '[]'::jsonb)
+      FROM public.profile_social_links s WHERE s.profile_id = p.id
+    ),
+    'activities', (
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', a.id, 'profile_id', a.profile_id, 'custom_activity_name', a.custom_activity_name,
+        'role_title', a.role_title, 'start_date', a.start_date, 'end_date', a.end_date,
+        'is_current', a.is_current, 'description', a.description
+      ) ORDER BY a.created_at), '[]'::jsonb)
+      FROM public.alumni_activities a WHERE a.profile_id = p.id
+    ),
+    'achievements', (
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', ac.id, 'kind', ac.kind, 'title', ac.title, 'event_name', ac.event_name,
+        'position', ac.position, 'organizer', ac.organizer, 'company_name', ac.company_name,
+        'year', ac.year, 'description', ac.description
+      ) ORDER BY ac.created_at), '[]'::jsonb)
+      FROM public.achievements ac WHERE ac.profile_id = p.id
+    )
+  ) ORDER BY p.created_at DESC), '[]'::jsonb)
+  INTO v_profiles
+  FROM public.alumni_profiles p
+  WHERE p.publication_status = 'published'
+    AND p.profile_state = 'active';
+
+  RETURN jsonb_build_object('success', true, 'profiles', v_profiles);
+END;
+$fn$;
+
+REVOKE ALL ON FUNCTION public.member_directory_profiles(TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.member_directory_profiles(TEXT, TEXT) TO anon, authenticated;
+
+-- 4. Homepage counts ---------------------------------------------------------------
+-- organization_count mirrors analyticsService: active company names plus each
+-- published profile's current (else first) employer, deduplicated by name.
+
+CREATE OR REPLACE FUNCTION public.public_directory_stats()
+RETURNS JSONB
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  WITH pub AS (
+    SELECT id FROM public.alumni_profiles
+    WHERE publication_status = 'published' AND profile_state = 'active'
+  ),
+  emp AS (
+    SELECT r.profile_id, r.company_id, r.is_current, r.sort_order, r.created_at,
+           lower(btrim(coalesce(nullif(btrim(r.custom_company_name), ''), c.name, ''))) AS company_name
+    FROM public.employment_records r
+    JOIN pub ON pub.id = r.profile_id
+    LEFT JOIN public.companies c ON c.id = r.company_id
+  ),
+  primary_emp AS (
+    SELECT DISTINCT ON (profile_id) profile_id, company_name
+    FROM emp
+    ORDER BY profile_id, is_current DESC, sort_order, created_at
+  ),
+  org_names AS (
+    SELECT lower(btrim(name)) AS name FROM public.companies WHERE is_active
+    UNION
+    SELECT company_name FROM primary_emp WHERE company_name <> ''
+  ),
+  company_counts AS (
+    SELECT c.id AS company_id, count(DISTINCT emp.profile_id) AS alumni_count
+    FROM public.companies c
+    JOIN emp ON emp.company_id = c.id OR emp.company_name = lower(btrim(c.name))
+    WHERE c.is_active
+    GROUP BY c.id
+  )
+  SELECT jsonb_build_object(
+    'success', true,
+    'total_alumni', (SELECT count(*) FROM pub),
+    'organization_count', (SELECT count(*) FROM org_names),
+    'companies', coalesce((
+      SELECT jsonb_agg(jsonb_build_object('company_id', company_id, 'alumni_count', alumni_count))
+      FROM company_counts
+    ), '[]'::jsonb)
+  );
+$fn$;
+
+REVOKE ALL ON FUNCTION public.public_directory_stats() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.public_directory_stats() TO anon, authenticated;
+
+NOTIFY pgrst, 'reload schema';
+
+-- ==============================================================================
+-- Migration 034: Public profile IDs, roster names in the directory, role links
+-- Student IDs are half of the member login, so they must never appear in a URL.
+--
+-- 1. public_uid: a random 4-character ID (a-z, 0-9) for every roster student,
+--    assigned automatically when an admin adds the student. Profiles take the
+--    ID of their roster row (or get their own when they have none). Profiles
+--    are shown at /profile/<public_uid>.
+-- 2. alumni_profiles.student_id (the copy used by /directories/<student_id>)
+--    and its sync triggers are removed, so the old links stop working.
+-- 3. public_alumni_profiles lists every roster name as soon as it is added.
+--    Rows with an approved profile are is_verified = true and keep the
+--    published name, batch and address. Other rows carry the name and batch only.
+-- 4. member_directory_profiles returns public_uid instead of student_id and
+--    the linked job role (id, name, slug) of each employment record.
+-- 5. public_profile_card(uid): name, short bio and photo for link previews.
+-- Safe to re-run.
+-- ==============================================================================
+
+-- 1. Public IDs -----------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.generate_public_uid()
+RETURNS TEXT
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_chars CONSTANT TEXT := 'abcdefghijklmnopqrstuvwxyz0123456789';
+  v_uid TEXT;
+BEGIN
+  LOOP
+    SELECT string_agg(substr(v_chars, 1 + floor(random() * 36)::INT, 1), '')
+      INTO v_uid
+      FROM generate_series(1, 4);
+    EXIT WHEN NOT EXISTS (SELECT 1 FROM public.student_id_registry WHERE public_uid = v_uid)
+          AND NOT EXISTS (SELECT 1 FROM public.alumni_profiles WHERE public_uid = v_uid);
+  END LOOP;
+  RETURN v_uid;
+END;
+$fn$;
+
+ALTER TABLE public.student_id_registry ADD COLUMN IF NOT EXISTS public_uid TEXT;
+ALTER TABLE public.alumni_profiles ADD COLUMN IF NOT EXISTS public_uid TEXT;
+
+-- One row per statement so each new ID sees the ones assigned before it.
+DO $do$
+DECLARE
+  v_id UUID;
+BEGIN
+  FOR v_id IN SELECT id FROM public.student_id_registry WHERE public_uid IS NULL ORDER BY created_at LOOP
+    UPDATE public.student_id_registry SET public_uid = public.generate_public_uid() WHERE id = v_id;
+  END LOOP;
+END;
+$do$;
+
+ALTER TABLE public.student_id_registry ALTER COLUMN public_uid SET DEFAULT public.generate_public_uid();
+ALTER TABLE public.student_id_registry ALTER COLUMN public_uid SET NOT NULL;
+ALTER TABLE public.student_id_registry DROP CONSTRAINT IF EXISTS student_id_registry_public_uid_format;
+ALTER TABLE public.student_id_registry ADD CONSTRAINT student_id_registry_public_uid_format
+  CHECK (public_uid ~ '^[a-z0-9]{4}$');
+CREATE UNIQUE INDEX IF NOT EXISTS student_id_registry_public_uid_key ON public.student_id_registry (public_uid);
+
+-- A profile linked to a roster row shares its ID. An unlinked profile gets its
+-- own, and a fresh one when it is unlinked, so the roster row keeps its ID alone.
+CREATE OR REPLACE FUNCTION public.sync_profile_public_uid()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+BEGIN
+  IF NEW.student_id_registry_id IS NOT NULL THEN
+    SELECT r.public_uid INTO NEW.public_uid
+      FROM public.student_id_registry r
+     WHERE r.id = NEW.student_id_registry_id;
+  ELSIF TG_OP = 'UPDATE' AND OLD.student_id_registry_id IS NOT NULL THEN
+    NEW.public_uid := public.generate_public_uid();
+  ELSIF TG_OP = 'UPDATE' THEN
+    NEW.public_uid := OLD.public_uid;
+  END IF;
+  IF NEW.public_uid IS NULL THEN
+    NEW.public_uid := public.generate_public_uid();
+  END IF;
+  RETURN NEW;
+END;
+$fn$;
+
+DROP TRIGGER IF EXISTS trg_sync_profile_public_uid ON public.alumni_profiles;
+CREATE TRIGGER trg_sync_profile_public_uid
+  BEFORE INSERT OR UPDATE OF student_id_registry_id, public_uid ON public.alumni_profiles
+  FOR EACH ROW EXECUTE FUNCTION public.sync_profile_public_uid();
+
+UPDATE public.alumni_profiles p
+   SET public_uid = r.public_uid
+  FROM public.student_id_registry r
+ WHERE r.id = p.student_id_registry_id
+   AND p.public_uid IS DISTINCT FROM r.public_uid;
+
+DO $do$
+DECLARE
+  v_id UUID;
+BEGIN
+  FOR v_id IN SELECT id FROM public.alumni_profiles WHERE public_uid IS NULL LOOP
+    UPDATE public.alumni_profiles SET public_uid = public.generate_public_uid() WHERE id = v_id;
+  END LOOP;
+END;
+$do$;
+
+ALTER TABLE public.alumni_profiles ALTER COLUMN public_uid SET NOT NULL;
+ALTER TABLE public.alumni_profiles DROP CONSTRAINT IF EXISTS alumni_profiles_public_uid_format;
+ALTER TABLE public.alumni_profiles ADD CONSTRAINT alumni_profiles_public_uid_format
+  CHECK (public_uid ~ '^[a-z0-9]{4}$');
+CREATE UNIQUE INDEX IF NOT EXISTS alumni_profiles_public_uid_key ON public.alumni_profiles (public_uid);
+
+-- Admins read the ID with the rest of the row; nobody else reads the tables.
+GRANT SELECT (public_uid) ON public.alumni_profiles TO authenticated;
+
+-- 2. Remove the student-ID copy on profiles --------------------------------------
+-- The public view and the members RPC are replaced below without it.
+
+DROP VIEW IF EXISTS public.public_alumni_profiles;
+DROP FUNCTION IF EXISTS public.public_alumni_rows();
+
+DROP TRIGGER IF EXISTS trg_sync_profile_student_id ON public.alumni_profiles;
+DROP TRIGGER IF EXISTS trg_propagate_registry_student_id ON public.student_id_registry;
+DROP FUNCTION IF EXISTS public.sync_profile_student_id();
+DROP FUNCTION IF EXISTS public.propagate_registry_student_id();
+DROP INDEX IF EXISTS public.alumni_profiles_student_id_key;
+ALTER TABLE public.alumni_profiles DROP COLUMN IF EXISTS student_id;
+
+-- 3. Public directory rows --------------------------------------------------------
+
+CREATE FUNCTION public.public_alumni_rows()
+RETURNS TABLE (
+  id UUID,
+  public_uid TEXT,
+  is_verified BOOLEAN,
+  full_name TEXT,
+  preferred_name TEXT,
+  program_id UUID,
+  batch_id UUID,
+  batch_code TEXT,
+  batch_number INTEGER,
+  batch_display_name TEXT,
+  program_name TEXT,
+  program_slug TEXT,
+  division TEXT,
+  district TEXT,
+  upazila TEXT,
+  union_name TEXT
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  SELECT
+    p.id, p.public_uid, true, p.full_name, p.preferred_name,
+    p.program_id, p.batch_id,
+    b.code, b.batch_number, b.display_name, ap.name, ap.slug,
+    p.division, p.district, p.upazila, p.union_name
+  FROM public.alumni_profiles p
+  LEFT JOIN public.batches b ON b.id = p.batch_id
+  LEFT JOIN public.academic_programs ap ON ap.id = b.program_id
+  WHERE p.publication_status = 'published'
+    AND p.profile_state = 'active'
+  UNION ALL
+  SELECT
+    r.id, r.public_uid, false, btrim(r.official_name), NULL,
+    coalesce(r.program_id, b.program_id), r.batch_id,
+    b.code, b.batch_number, b.display_name, ap.name, ap.slug,
+    NULL, NULL, NULL, NULL
+  FROM public.student_id_registry r
+  LEFT JOIN public.batches b ON b.id = r.batch_id
+  LEFT JOIN public.academic_programs ap ON ap.id = b.program_id
+  WHERE r.enabled
+    AND r.claim_status <> 'disabled'
+    AND nullif(btrim(coalesce(r.official_name, '')), '') IS NOT NULL
+    AND NOT EXISTS (
+      SELECT 1 FROM public.alumni_profiles p
+       WHERE p.student_id_registry_id = r.id
+         AND p.publication_status = 'published'
+         AND p.profile_state = 'active'
+    );
+$fn$;
+
+REVOKE ALL ON FUNCTION public.public_alumni_rows() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.public_alumni_rows() TO anon, authenticated;
+
+CREATE VIEW public.public_alumni_profiles
+WITH (security_invoker = true)
+AS SELECT * FROM public.public_alumni_rows();
+
+REVOKE ALL ON public.public_alumni_profiles FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.public_alumni_profiles TO anon, authenticated;
+
+-- 4. Full records for approved members -------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.member_directory_profiles(p_student_id TEXT, p_phone TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_phone TEXT := public.normalize_phone_number(p_phone);
+  v_student TEXT := nullif(regexp_replace(coalesce(p_student_id, ''), '\D', '', 'g'), '');
+  v_profiles JSONB;
+BEGIN
+  IF v_phone IS NULL OR v_student IS NULL OR NOT EXISTS (
+    SELECT 1
+    FROM public.student_id_registry r
+    JOIN public.alumni_profiles me ON me.id = r.claimed_profile_id
+    WHERE r.student_id = v_student
+      AND r.normalized_phone = v_phone
+      AND r.claim_status = 'claimed'
+      AND me.profile_state = 'active'
+      AND me.publication_status = 'published'
+  ) THEN
+    RETURN jsonb_build_object('success', false, 'status', 'not_member');
+  END IF;
+
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'id', p.id,
+    'public_slug', p.public_slug,
+    'public_uid', p.public_uid,
+    'full_name', p.full_name,
+    'preferred_name', p.preferred_name,
+    'program_id', p.program_id,
+    'batch_id', p.batch_id,
+    'profile_photo_path', p.profile_photo_path,
+    'bio', p.bio,
+    'headline', p.headline,
+    'division', p.division,
+    'district', p.district,
+    'upazila', p.upazila,
+    'union_name', p.union_name,
+    'academic_status', p.academic_status,
+    'career_status', p.career_status,
+    'profile_state', p.profile_state,
+    'publication_status', p.publication_status,
+    'verification_status', p.verification_status,
+    'source_type', p.source_type,
+    'published_at', p.published_at,
+    'created_at', p.created_at,
+    'updated_at', p.updated_at,
+    'batch', (
+      SELECT jsonb_build_object(
+        'id', b.id, 'code', b.code, 'batch_number', b.batch_number,
+        'display_name', b.display_name, 'admission_year', b.admission_year,
+        'graduation_year', b.graduation_year, 'is_active', b.is_active,
+        'program', (SELECT jsonb_build_object('name', ap.name, 'slug', ap.slug)
+                    FROM public.academic_programs ap WHERE ap.id = b.program_id)
+      )
+      FROM public.batches b WHERE b.id = p.batch_id
+    ),
+    'employment', (
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', r.id, 'profile_id', r.profile_id, 'company_id', r.company_id, 'job_role_id', r.job_role_id,
+        'custom_company_name', r.custom_company_name, 'custom_job_title', r.custom_job_title,
+        'location_text', r.location_text, 'start_date', r.start_date, 'end_date', r.end_date,
+        'is_current', r.is_current, 'description', r.description,
+        'company', (SELECT jsonb_build_object('id', c.id, 'name', c.name, 'slug', c.slug,
+                                              'website_url', c.website_url, 'logo_path', c.logo_path)
+                    FROM public.companies c WHERE c.id = r.company_id),
+        'job_role', (SELECT jsonb_build_object('id', jr.id, 'name', jr.name, 'slug', jr.slug)
+                     FROM public.job_roles jr WHERE jr.id = r.job_role_id AND jr.is_active)
+      ) ORDER BY r.sort_order, r.created_at), '[]'::jsonb)
+      FROM public.employment_records r WHERE r.profile_id = p.id
+    ),
+    'education', (
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', e.id, 'profile_id', e.profile_id, 'custom_institution_name', e.custom_institution_name,
+        'degree', e.degree, 'field_of_study', e.field_of_study,
+        'start_year', e.start_year, 'end_year', e.end_year, 'description', e.description
+      ) ORDER BY e.sort_order, e.created_at), '[]'::jsonb)
+      FROM public.education_history e WHERE e.profile_id = p.id
+    ),
+    'socials', (
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', s.id, 'profile_id', s.profile_id, 'platform', s.platform, 'url', s.url, 'label', s.label
+      ) ORDER BY s.sort_order), '[]'::jsonb)
+      FROM public.profile_social_links s WHERE s.profile_id = p.id
+    ),
+    'activities', (
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', a.id, 'profile_id', a.profile_id, 'custom_activity_name', a.custom_activity_name,
+        'role_title', a.role_title, 'start_date', a.start_date, 'end_date', a.end_date,
+        'is_current', a.is_current, 'description', a.description
+      ) ORDER BY a.created_at), '[]'::jsonb)
+      FROM public.alumni_activities a WHERE a.profile_id = p.id
+    ),
+    'achievements', (
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', ac.id, 'kind', ac.kind, 'title', ac.title, 'event_name', ac.event_name,
+        'position', ac.position, 'organizer', ac.organizer, 'company_name', ac.company_name,
+        'year', ac.year, 'description', ac.description
+      ) ORDER BY ac.created_at), '[]'::jsonb)
+      FROM public.achievements ac WHERE ac.profile_id = p.id
+    )
+  ) ORDER BY p.created_at DESC), '[]'::jsonb)
+  INTO v_profiles
+  FROM public.alumni_profiles p
+  WHERE p.publication_status = 'published'
+    AND p.profile_state = 'active';
+
+  RETURN jsonb_build_object('success', true, 'profiles', v_profiles);
+END;
+$fn$;
+
+REVOKE ALL ON FUNCTION public.member_directory_profiles(TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.member_directory_profiles(TEXT, TEXT) TO anon, authenticated;
+
+-- 5. Link previews -----------------------------------------------------------------
+-- Name, short bio and photo of one profile for its Open Graph tags. A roster
+-- name without an approved profile returns the name only.
+
+CREATE OR REPLACE FUNCTION public.public_profile_card(p_uid TEXT)
+RETURNS JSONB
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  SELECT coalesce(
+    (SELECT jsonb_build_object(
+              'found', true, 'verified', true, 'name', p.full_name,
+              'bio', nullif(btrim(coalesce(p.bio, '')), ''),
+              'photo_path', p.profile_photo_path)
+       FROM public.alumni_profiles p
+      WHERE p.public_uid = lower(btrim(p_uid))
+        AND p.publication_status = 'published'
+        AND p.profile_state = 'active'),
+    (SELECT jsonb_build_object('found', true, 'verified', false, 'name', btrim(r.official_name))
+       FROM public.student_id_registry r
+      WHERE r.public_uid = lower(btrim(p_uid))
+        AND r.enabled
+        AND r.claim_status <> 'disabled'
+        AND nullif(btrim(coalesce(r.official_name, '')), '') IS NOT NULL),
+    jsonb_build_object('found', false)
+  );
+$fn$;
+
+REVOKE ALL ON FUNCTION public.public_profile_card(TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.public_profile_card(TEXT) TO anon, authenticated;
+
+-- Helper and trigger functions are not API endpoints. The column default runs
+-- as the inserting role, so admins keep EXECUTE on the generator.
+REVOKE EXECUTE ON FUNCTION public.generate_public_uid() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.generate_public_uid() TO authenticated;
+REVOKE EXECUTE ON FUNCTION public.sync_profile_public_uid() FROM PUBLIC, anon, authenticated;
+
+NOTIFY pgrst, 'reload schema';
+
+-- ==============================================================================
+-- Migration 035: Public alumni profiles, contact details for members
+-- The directory and approved profiles become public again (photo, bio,
+-- career, education, achievements, social links). Only the phone number and
+-- email address stay members-only.
+--
+-- 1. directory_profile_rows(include_contact): the published records, shared
+--    by the two RPCs below. Not callable through the API.
+-- 2. public_directory_profiles(): full published records without contact
+--    details, for anyone.
+-- 3. member_directory_profiles(student_id, phone): the same records plus
+--    contact_email and phone_local, for a caller whose own profile is approved.
+-- 4. public_directory_stats(): total_alumni counts every name in the directory
+--    (approved profiles and roster names added by admins).
+-- Tables stay locked: anon still has no SELECT on the profile tables.
+-- Safe to re-run.
+-- ==============================================================================
+
+-- 1. Shared record builder -------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.directory_profile_rows(p_include_contact BOOLEAN)
+RETURNS JSONB
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'id', p.id,
+    'public_slug', p.public_slug,
+    'public_uid', p.public_uid,
+    'contact_email', CASE WHEN p_include_contact THEN p.contact_email END,
+    'phone_local', CASE WHEN p_include_contact THEN p.phone_local END,
+    'full_name', p.full_name,
+    'preferred_name', p.preferred_name,
+    'program_id', p.program_id,
+    'batch_id', p.batch_id,
+    'profile_photo_path', p.profile_photo_path,
+    'bio', p.bio,
+    'headline', p.headline,
+    'division', p.division,
+    'district', p.district,
+    'upazila', p.upazila,
+    'union_name', p.union_name,
+    'academic_status', p.academic_status,
+    'career_status', p.career_status,
+    'profile_state', p.profile_state,
+    'publication_status', p.publication_status,
+    'verification_status', p.verification_status,
+    'source_type', p.source_type,
+    'published_at', p.published_at,
+    'created_at', p.created_at,
+    'updated_at', p.updated_at,
+    'batch', (
+      SELECT jsonb_build_object(
+        'id', b.id, 'code', b.code, 'batch_number', b.batch_number,
+        'display_name', b.display_name, 'admission_year', b.admission_year,
+        'graduation_year', b.graduation_year, 'is_active', b.is_active,
+        'program', (SELECT jsonb_build_object('name', ap.name, 'slug', ap.slug)
+                    FROM public.academic_programs ap WHERE ap.id = b.program_id)
+      )
+      FROM public.batches b WHERE b.id = p.batch_id
+    ),
+    'employment', (
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', r.id, 'profile_id', r.profile_id, 'company_id', r.company_id, 'job_role_id', r.job_role_id,
+        'custom_company_name', r.custom_company_name, 'custom_job_title', r.custom_job_title,
+        'location_text', r.location_text, 'start_date', r.start_date, 'end_date', r.end_date,
+        'is_current', r.is_current, 'description', r.description,
+        'company', (SELECT jsonb_build_object('id', c.id, 'name', c.name, 'slug', c.slug,
+                                              'website_url', c.website_url, 'logo_path', c.logo_path)
+                    FROM public.companies c WHERE c.id = r.company_id),
+        'job_role', (SELECT jsonb_build_object('id', jr.id, 'name', jr.name, 'slug', jr.slug)
+                     FROM public.job_roles jr WHERE jr.id = r.job_role_id AND jr.is_active)
+      ) ORDER BY r.sort_order, r.created_at), '[]'::jsonb)
+      FROM public.employment_records r WHERE r.profile_id = p.id
+    ),
+    'education', (
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', e.id, 'profile_id', e.profile_id, 'custom_institution_name', e.custom_institution_name,
+        'degree', e.degree, 'field_of_study', e.field_of_study,
+        'start_year', e.start_year, 'end_year', e.end_year, 'description', e.description
+      ) ORDER BY e.sort_order, e.created_at), '[]'::jsonb)
+      FROM public.education_history e WHERE e.profile_id = p.id
+    ),
+    'socials', (
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', s.id, 'profile_id', s.profile_id, 'platform', s.platform, 'url', s.url, 'label', s.label
+      ) ORDER BY s.sort_order), '[]'::jsonb)
+      FROM public.profile_social_links s WHERE s.profile_id = p.id
+    ),
+    'activities', (
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', a.id, 'profile_id', a.profile_id, 'custom_activity_name', a.custom_activity_name,
+        'role_title', a.role_title, 'start_date', a.start_date, 'end_date', a.end_date,
+        'is_current', a.is_current, 'description', a.description
+      ) ORDER BY a.created_at), '[]'::jsonb)
+      FROM public.alumni_activities a WHERE a.profile_id = p.id
+    ),
+    'achievements', (
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', ac.id, 'kind', ac.kind, 'title', ac.title, 'event_name', ac.event_name,
+        'position', ac.position, 'organizer', ac.organizer, 'company_name', ac.company_name,
+        'year', ac.year, 'description', ac.description
+      ) ORDER BY ac.created_at), '[]'::jsonb)
+      FROM public.achievements ac WHERE ac.profile_id = p.id
+    )
+  ) ORDER BY p.created_at DESC), '[]'::jsonb)
+  FROM public.alumni_profiles p
+  WHERE p.publication_status = 'published'
+    AND p.profile_state = 'active';
+$fn$;
+
+REVOKE ALL ON FUNCTION public.directory_profile_rows(BOOLEAN) FROM PUBLIC, anon, authenticated;
+
+-- 2. Public records ---------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.public_directory_profiles()
+RETURNS JSONB
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  SELECT jsonb_build_object('success', true, 'profiles', public.directory_profile_rows(false));
+$fn$;
+
+REVOKE ALL ON FUNCTION public.public_directory_profiles() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.public_directory_profiles() TO anon, authenticated;
+
+-- 3. Member records (with contact details) -----------------------------------------
+
+CREATE OR REPLACE FUNCTION public.member_directory_profiles(p_student_id TEXT, p_phone TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_phone TEXT := public.normalize_phone_number(p_phone);
+  v_student TEXT := nullif(regexp_replace(coalesce(p_student_id, ''), '\D', '', 'g'), '');
+BEGIN
+  IF v_phone IS NULL OR v_student IS NULL OR NOT EXISTS (
+    SELECT 1
+    FROM public.student_id_registry r
+    JOIN public.alumni_profiles me ON me.id = r.claimed_profile_id
+    WHERE r.student_id = v_student
+      AND r.normalized_phone = v_phone
+      AND r.claim_status = 'claimed'
+      AND me.profile_state = 'active'
+      AND me.publication_status = 'published'
+  ) THEN
+    RETURN jsonb_build_object('success', false, 'status', 'not_member');
+  END IF;
+
+  RETURN jsonb_build_object('success', true, 'profiles', public.directory_profile_rows(true));
+END;
+$fn$;
+
+REVOKE ALL ON FUNCTION public.member_directory_profiles(TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.member_directory_profiles(TEXT, TEXT) TO anon, authenticated;
+
+-- 4. Homepage counts ----------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.public_directory_stats()
+RETURNS JSONB
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  WITH pub AS (
+    SELECT id FROM public.alumni_profiles
+    WHERE publication_status = 'published' AND profile_state = 'active'
+  ),
+  emp AS (
+    SELECT r.profile_id, r.company_id, r.is_current, r.sort_order, r.created_at,
+           lower(btrim(coalesce(nullif(btrim(r.custom_company_name), ''), c.name, ''))) AS company_name
+    FROM public.employment_records r
+    JOIN pub ON pub.id = r.profile_id
+    LEFT JOIN public.companies c ON c.id = r.company_id
+  ),
+  primary_emp AS (
+    SELECT DISTINCT ON (profile_id) profile_id, company_name
+    FROM emp
+    ORDER BY profile_id, is_current DESC, sort_order, created_at
+  ),
+  org_names AS (
+    SELECT lower(btrim(name)) AS name FROM public.companies WHERE is_active
+    UNION
+    SELECT company_name FROM primary_emp WHERE company_name <> ''
+  ),
+  company_counts AS (
+    SELECT c.id AS company_id, count(DISTINCT emp.profile_id) AS alumni_count
+    FROM public.companies c
+    JOIN emp ON emp.company_id = c.id OR emp.company_name = lower(btrim(c.name))
+    WHERE c.is_active
+    GROUP BY c.id
+  )
+  SELECT jsonb_build_object(
+    'success', true,
+    -- Everyone in the directory: approved profiles plus roster names not signed up yet.
+    'total_alumni', (SELECT count(*) FROM public.public_alumni_rows()),
+    'organization_count', (SELECT count(*) FROM org_names),
+    'companies', coalesce((
+      SELECT jsonb_agg(jsonb_build_object('company_id', company_id, 'alumni_count', alumni_count))
+      FROM company_counts
+    ), '[]'::jsonb)
+  );
+$fn$;
+
+REVOKE ALL ON FUNCTION public.public_directory_stats() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.public_directory_stats() TO anon, authenticated;
+
+NOTIFY pgrst, 'reload schema';
+
+-- ==============================================================================
+-- Migration 036: Admins read profile contact details with the rest of the row
+-- An admin signed in to the site loads profiles straight from alumni_profiles
+-- (RLS: admins, or the authenticated owner of the row). The contact columns
+-- were never granted, so profiles showed "No contact details listed" to admins.
+-- Anon still has no SELECT on the table; visitors get no phone or email.
+-- Safe to re-run.
+-- ==============================================================================
+
+GRANT SELECT (contact_email, phone_local) ON public.alumni_profiles TO authenticated;
+
+NOTIFY pgrst, 'reload schema';
+
+-- ==============================================================================
+-- Migration 037: Admins edit a profile's photo, location and social links
+-- admin_save_profile only covered name, contact, batch, headline, bio, roles
+-- and achievements, so photo, home location and LinkedIn/Facebook could only
+-- be changed by the member. This adds them for admins.
+--
+-- New admin_save_profile parameters default to NULL, which leaves the column
+-- unchanged, so callers that send the original 10 arguments keep working.
+-- An empty string clears the value.
+--
+-- admin_set_profile_photo points a profile at a photo the admin uploaded to
+-- the profile-photos bucket (same path rule as set_profile_photo), or clears
+-- the photo when the path is empty.
+-- Safe to re-run.
+-- ==============================================================================
+
+DROP FUNCTION IF EXISTS public.admin_save_profile(UUID, TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB);
+
+CREATE OR REPLACE FUNCTION public.admin_save_profile(
+  p_profile_id UUID,
+  p_full_name TEXT,
+  p_phone TEXT,
+  p_batch_id UUID,
+  p_graduation_year INTEGER,
+  p_email TEXT,
+  p_headline TEXT,
+  p_bio TEXT,
+  p_employment JSONB,
+  p_achievements JSONB,
+  p_division TEXT DEFAULT NULL,
+  p_district TEXT DEFAULT NULL,
+  p_upazila TEXT DEFAULT NULL,
+  p_linkedin TEXT DEFAULT NULL,
+  p_facebook TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_name TEXT := btrim(coalesce(p_full_name, ''));
+  v_phone TEXT;
+  v_batch public.batches%ROWTYPE;
+  v_year INTEGER := p_graduation_year;
+  v_linkedin TEXT := nullif(btrim(coalesce(p_linkedin, '')), '');
+  v_facebook TEXT := nullif(btrim(coalesce(p_facebook, '')), '');
+BEGIN
+  IF NOT public.is_admin_or_super() THEN
+    RAISE EXCEPTION 'Only an Admin can edit a profile';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.alumni_profiles WHERE id = p_profile_id) THEN
+    RAISE EXCEPTION 'Profile was not found';
+  END IF;
+  IF char_length(v_name) < 2 THEN
+    RAISE EXCEPTION 'Full name is required';
+  END IF;
+  v_phone := public.normalize_phone_number(p_phone);
+  IF v_phone IS NULL THEN
+    RAISE EXCEPTION 'Enter a Bangladesh mobile number as 01XXXXXXXXX';
+  END IF;
+  IF v_year IS NOT NULL AND (v_year < 1990 OR v_year > 2100) THEN
+    RAISE EXCEPTION 'Graduation year is not valid';
+  END IF;
+  SELECT * INTO v_batch FROM public.batches WHERE id = p_batch_id AND is_active;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Choose a batch';
+  END IF;
+
+  IF v_linkedin IS NOT NULL AND v_linkedin !~* '^https?://' THEN
+    v_linkedin := 'https://' || v_linkedin;
+  END IF;
+  IF v_facebook IS NOT NULL AND v_facebook !~* '^https?://' THEN
+    v_facebook := 'https://' || v_facebook;
+  END IF;
+  IF (v_linkedin IS NOT NULL AND (v_linkedin ~ '\s' OR char_length(v_linkedin) > 500))
+     OR (v_facebook IS NOT NULL AND (v_facebook ~ '\s' OR char_length(v_facebook) > 500)) THEN
+    RAISE EXCEPTION 'Enter a valid profile link';
+  END IF;
+
+  UPDATE public.alumni_profiles
+  SET full_name = v_name,
+      preferred_name = v_name,
+      batch_id = v_batch.id,
+      program_id = v_batch.program_id,
+      graduation_year = v_year,
+      headline = nullif(btrim(coalesce(p_headline, '')), ''),
+      bio = nullif(btrim(coalesce(p_bio, '')), ''),
+      contact_email = nullif(lower(btrim(coalesce(p_email, ''))), ''),
+      phone_local = v_phone,
+      division = CASE WHEN p_division IS NULL THEN division ELSE nullif(btrim(p_division), '') END,
+      district = CASE WHEN p_district IS NULL THEN district ELSE nullif(btrim(p_district), '') END,
+      upazila = CASE WHEN p_upazila IS NULL THEN upazila ELSE nullif(btrim(p_upazila), '') END,
+      updated_by = auth.uid(),
+      updated_at = now()
+  WHERE id = p_profile_id;
+
+  UPDATE public.student_id_registry
+  SET batch_id = v_batch.id,
+      normalized_phone = v_phone,
+      updated_by = auth.uid(),
+      updated_at = now()
+  WHERE claimed_profile_id = p_profile_id;
+
+  PERFORM public.replace_submitted_roles(p_profile_id, p_employment);
+  PERFORM public.replace_submitted_achievements(p_profile_id, p_achievements);
+
+  IF p_linkedin IS NOT NULL THEN
+    DELETE FROM public.profile_social_links WHERE profile_id = p_profile_id AND platform = 'linkedin';
+    IF v_linkedin IS NOT NULL THEN
+      INSERT INTO public.profile_social_links (profile_id, platform, url, label, sort_order)
+      VALUES (p_profile_id, 'linkedin', v_linkedin, 'LinkedIn', 0);
+    END IF;
+  END IF;
+  IF p_facebook IS NOT NULL THEN
+    DELETE FROM public.profile_social_links WHERE profile_id = p_profile_id AND platform = 'facebook';
+    IF v_facebook IS NOT NULL THEN
+      INSERT INTO public.profile_social_links (profile_id, platform, url, label, sort_order)
+      VALUES (p_profile_id, 'facebook', v_facebook, 'Facebook', 1);
+    END IF;
+  END IF;
+
+  PERFORM public.write_audit_log(
+    'PROFILE_EDITED_BY_ADMIN', 'alumni_profiles', p_profile_id, p_profile_id, NULL,
+    NULL, jsonb_build_object('full_name', v_name)
+  );
+
+  RETURN public.profile_payload(p_profile_id);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_set_profile_photo(p_profile_id UUID, p_path TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_path TEXT := btrim(coalesce(p_path, ''));
+BEGIN
+  IF NOT public.is_admin_or_super() THEN
+    RAISE EXCEPTION 'Only an Admin can change a profile photo';
+  END IF;
+  IF v_path <> '' AND (
+    left(v_path, 37) IS DISTINCT FROM p_profile_id::text || '/'
+    OR v_path !~ '^[0-9a-f-]{36}/[0-9a-z-]{8,64}\.jpg$'
+  ) THEN
+    RAISE EXCEPTION 'Photo path is not valid';
+  END IF;
+
+  UPDATE public.alumni_profiles
+  SET profile_photo_path = nullif(v_path, ''),
+      updated_by = auth.uid(),
+      updated_at = now()
+  WHERE id = p_profile_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Profile was not found';
+  END IF;
+
+  PERFORM public.write_audit_log(
+    CASE WHEN v_path = '' THEN 'PROFILE_PHOTO_REMOVED_BY_ADMIN' ELSE 'PROFILE_PHOTO_SET_BY_ADMIN' END,
+    'alumni_profiles', p_profile_id, p_profile_id, NULL,
+    NULL, jsonb_build_object('profile_photo_path', nullif(v_path, ''))
+  );
+
+  RETURN public.profile_payload(p_profile_id);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.admin_save_profile(UUID, TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB, TEXT, TEXT, TEXT, TEXT, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.admin_set_profile_photo(UUID, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.admin_save_profile(UUID, TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB, TEXT, TEXT, TEXT, TEXT, TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_set_profile_photo(UUID, TEXT) TO authenticated;
+
+NOTIFY pgrst, 'reload schema';
+
+-- ==============================================================================
+-- Migration 038: Company requests clear themselves once the company exists
+-- When an alumnus enters a company that is not in the catalog, a pending row
+-- lands in reference_data_suggestions and the admin dashboard warns about it.
+-- Adding that company linked the employment records but left the request
+-- pending, so the warning never went away.
+--
+-- - The companies trigger now also approves matching pending requests.
+-- - Requests that already match an active company are approved now.
+-- - admin_company_requests skips any request whose company already exists.
+-- - admin_dismiss_company_request lets an admin clear a request for good.
+-- Safe to re-run.
+-- ==============================================================================
+
+CREATE OR REPLACE FUNCTION public.link_existing_employment_to_company()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF NEW.is_active THEN
+    UPDATE public.employment_records
+    SET company_id = NEW.id
+    WHERE company_id IS NULL
+      AND (
+        public.normalize_entity_name(custom_company_name) = NEW.normalized_name
+        OR lower(btrim(custom_company_name)) = lower(btrim(NEW.name))
+        OR lower(btrim(custom_company_name)) = NEW.slug
+      );
+
+    UPDATE public.reference_data_suggestions
+    SET status = 'approved',
+        resolved_company_id = NEW.id,
+        reviewed_by = auth.uid(),
+        reviewed_at = now(),
+        review_note = coalesce(review_note, 'Resolved when the company was added to the catalog'),
+        updated_at = now()
+    WHERE entity_type = 'company'
+      AND status = 'pending'
+      AND (
+        public.normalize_entity_name(proposed_name) = NEW.normalized_name
+        OR lower(btrim(proposed_name)) = lower(btrim(NEW.name))
+        OR lower(btrim(proposed_name)) = NEW.slug
+      );
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+UPDATE public.reference_data_suggestions s
+SET status = 'approved',
+    resolved_company_id = c.id,
+    reviewed_at = now(),
+    review_note = coalesce(s.review_note, 'Resolved when the company was added to the catalog'),
+    updated_at = now()
+FROM public.companies c
+WHERE s.entity_type = 'company'
+  AND s.status = 'pending'
+  AND c.is_active
+  AND (
+    public.normalize_entity_name(s.proposed_name) = c.normalized_name
+    OR lower(btrim(s.proposed_name)) = lower(btrim(c.name))
+    OR lower(btrim(s.proposed_name)) = c.slug
+  );
+
+CREATE OR REPLACE FUNCTION public.admin_company_requests()
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF NOT public.is_admin_or_super() THEN
+    RAISE EXCEPTION 'Only an Admin can read company requests';
+  END IF;
+  RETURN coalesce((
+    SELECT jsonb_agg(jsonb_build_object(
+      'id', s.id,
+      'company_name', s.proposed_name,
+      'profile_id', s.payload->>'profile_id',
+      'person_name', s.payload->>'person_name',
+      'source', s.payload->>'source',
+      'created_at', s.created_at
+    ) ORDER BY s.created_at DESC)
+    FROM public.reference_data_suggestions s
+    WHERE s.entity_type = 'company'
+      AND s.status = 'pending'
+      AND NOT EXISTS (
+        SELECT 1 FROM public.companies c
+        WHERE c.is_active
+          AND (
+            public.normalize_entity_name(s.proposed_name) = c.normalized_name
+            OR lower(btrim(s.proposed_name)) = lower(btrim(c.name))
+            OR lower(btrim(s.proposed_name)) = c.slug
+          )
+      )
+  ), '[]'::jsonb);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_dismiss_company_request(p_request_id UUID)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF NOT public.is_admin_or_super() THEN
+    RAISE EXCEPTION 'Only an Admin can dismiss a company request';
+  END IF;
+  UPDATE public.reference_data_suggestions
+  SET status = 'cancelled',
+      reviewed_by = auth.uid(),
+      reviewed_at = now(),
+      review_note = coalesce(review_note, 'Dismissed by admin'),
+      updated_at = now()
+  WHERE id = p_request_id
+    AND entity_type = 'company'
+    AND status = 'pending';
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.admin_dismiss_company_request(UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.admin_dismiss_company_request(UUID) TO authenticated;
+
+NOTIFY pgrst, 'reload schema';
+
+-- ==============================================================================
+-- Migration 039: Employment type on directory profiles
+-- directory_profile_rows() now returns each role's employment type slug
+-- ('full-time', 'part-time', 'contract', 'internship', 'founder') so the
+-- profile page shows the type chosen in the form instead of a fixed
+-- "Full-time". Same function as migration 035 plus that one field.
+-- Safe to re-run.
+-- ==============================================================================
+
+CREATE OR REPLACE FUNCTION public.directory_profile_rows(p_include_contact BOOLEAN)
+RETURNS JSONB
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'id', p.id,
+    'public_slug', p.public_slug,
+    'public_uid', p.public_uid,
+    'contact_email', CASE WHEN p_include_contact THEN p.contact_email END,
+    'phone_local', CASE WHEN p_include_contact THEN p.phone_local END,
+    'full_name', p.full_name,
+    'preferred_name', p.preferred_name,
+    'program_id', p.program_id,
+    'batch_id', p.batch_id,
+    'profile_photo_path', p.profile_photo_path,
+    'bio', p.bio,
+    'headline', p.headline,
+    'division', p.division,
+    'district', p.district,
+    'upazila', p.upazila,
+    'union_name', p.union_name,
+    'academic_status', p.academic_status,
+    'career_status', p.career_status,
+    'profile_state', p.profile_state,
+    'publication_status', p.publication_status,
+    'verification_status', p.verification_status,
+    'source_type', p.source_type,
+    'published_at', p.published_at,
+    'created_at', p.created_at,
+    'updated_at', p.updated_at,
+    'batch', (
+      SELECT jsonb_build_object(
+        'id', b.id, 'code', b.code, 'batch_number', b.batch_number,
+        'display_name', b.display_name, 'admission_year', b.admission_year,
+        'graduation_year', b.graduation_year, 'is_active', b.is_active,
+        'program', (SELECT jsonb_build_object('name', ap.name, 'slug', ap.slug)
+                    FROM public.academic_programs ap WHERE ap.id = b.program_id)
+      )
+      FROM public.batches b WHERE b.id = p.batch_id
+    ),
+    'employment', (
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', r.id, 'profile_id', r.profile_id, 'company_id', r.company_id, 'job_role_id', r.job_role_id,
+        'custom_company_name', r.custom_company_name, 'custom_job_title', r.custom_job_title,
+        'location_text', r.location_text, 'start_date', r.start_date, 'end_date', r.end_date,
+        'is_current', r.is_current, 'description', r.description,
+        'employment_type', (SELECT t.slug FROM public.employment_types t WHERE t.id = r.employment_type_id),
+        'company', (SELECT jsonb_build_object('id', c.id, 'name', c.name, 'slug', c.slug,
+                                              'website_url', c.website_url, 'logo_path', c.logo_path)
+                    FROM public.companies c WHERE c.id = r.company_id),
+        'job_role', (SELECT jsonb_build_object('id', jr.id, 'name', jr.name, 'slug', jr.slug)
+                     FROM public.job_roles jr WHERE jr.id = r.job_role_id AND jr.is_active)
+      ) ORDER BY r.sort_order, r.created_at), '[]'::jsonb)
+      FROM public.employment_records r WHERE r.profile_id = p.id
+    ),
+    'education', (
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', e.id, 'profile_id', e.profile_id, 'custom_institution_name', e.custom_institution_name,
+        'degree', e.degree, 'field_of_study', e.field_of_study,
+        'start_year', e.start_year, 'end_year', e.end_year, 'description', e.description
+      ) ORDER BY e.sort_order, e.created_at), '[]'::jsonb)
+      FROM public.education_history e WHERE e.profile_id = p.id
+    ),
+    'socials', (
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', s.id, 'profile_id', s.profile_id, 'platform', s.platform, 'url', s.url, 'label', s.label
+      ) ORDER BY s.sort_order), '[]'::jsonb)
+      FROM public.profile_social_links s WHERE s.profile_id = p.id
+    ),
+    'activities', (
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', a.id, 'profile_id', a.profile_id, 'custom_activity_name', a.custom_activity_name,
+        'role_title', a.role_title, 'start_date', a.start_date, 'end_date', a.end_date,
+        'is_current', a.is_current, 'description', a.description
+      ) ORDER BY a.created_at), '[]'::jsonb)
+      FROM public.alumni_activities a WHERE a.profile_id = p.id
+    ),
+    'achievements', (
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', ac.id, 'kind', ac.kind, 'title', ac.title, 'event_name', ac.event_name,
+        'position', ac.position, 'organizer', ac.organizer, 'company_name', ac.company_name,
+        'year', ac.year, 'description', ac.description
+      ) ORDER BY ac.created_at), '[]'::jsonb)
+      FROM public.achievements ac WHERE ac.profile_id = p.id
+    )
+  ) ORDER BY p.created_at DESC), '[]'::jsonb)
+  FROM public.alumni_profiles p
+  WHERE p.publication_status = 'published'
+    AND p.profile_state = 'active';
+$fn$;
+
+REVOKE ALL ON FUNCTION public.directory_profile_rows(BOOLEAN) FROM PUBLIC, anon, authenticated;
+
+-- ==============================================================================
+-- Migration 040: Stricter email checks
+-- 1. normalize_email() also applies Gmail's username rule: only letters,
+--    numbers and dots, 6-30 characters before any +tag. Gmail rejects other
+--    addresses, so an approval email to them can never arrive.
+-- 2. admin_save_profile() now runs the address through normalize_email()
+--    instead of storing whatever the admin typed. An empty field still clears
+--    the email. The body is otherwise unchanged from the live definition.
+-- Every stored contact_email passed both rules when this was written.
+-- ==============================================================================
+
+CREATE OR REPLACE FUNCTION public.normalize_email(p_email text)
+ RETURNS text
+ LANGUAGE plpgsql
+ IMMUTABLE
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_email TEXT := lower(btrim(coalesce(p_email, '')));
+  v_local TEXT;
+  v_domain TEXT;
+  v_user TEXT;
+BEGIN
+  IF v_email = '' OR char_length(v_email) > 254 THEN
+    RETURN NULL;
+  END IF;
+  IF v_email !~ '^[a-z0-9._%+''-]+@([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$' THEN
+    RETURN NULL;
+  END IF;
+  v_local := split_part(v_email, '@', 1);
+  v_domain := split_part(v_email, '@', 2);
+  IF char_length(v_local) > 64 OR v_local LIKE '.%' OR v_local LIKE '%.' OR v_email LIKE '%..%' THEN
+    RETURN NULL;
+  END IF;
+  IF v_domain IN ('gmail.com', 'googlemail.com') THEN
+    v_user := split_part(v_local, '+', 1);
+    IF v_user !~ '^[a-z0-9.]{6,30}$' THEN
+      RETURN NULL;
+    END IF;
+  END IF;
+  RETURN v_email;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.admin_save_profile(p_profile_id uuid, p_full_name text, p_phone text, p_batch_id uuid, p_graduation_year integer, p_email text, p_headline text, p_bio text, p_employment jsonb, p_achievements jsonb, p_division text DEFAULT NULL::text, p_district text DEFAULT NULL::text, p_upazila text DEFAULT NULL::text, p_linkedin text DEFAULT NULL::text, p_facebook text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_name TEXT := btrim(coalesce(p_full_name, ''));
+  v_phone TEXT;
+  v_batch public.batches%ROWTYPE;
+  v_year INTEGER := p_graduation_year;
+  v_linkedin TEXT := nullif(btrim(coalesce(p_linkedin, '')), '');
+  v_facebook TEXT := nullif(btrim(coalesce(p_facebook, '')), '');
+  v_email TEXT := nullif(btrim(coalesce(p_email, '')), '');
+BEGIN
+  IF NOT public.is_admin_or_super() THEN
+    RAISE EXCEPTION 'Only an Admin can edit a profile';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.alumni_profiles WHERE id = p_profile_id) THEN
+    RAISE EXCEPTION 'Profile was not found';
+  END IF;
+  IF char_length(v_name) < 2 THEN
+    RAISE EXCEPTION 'Full name is required';
+  END IF;
+  v_phone := public.normalize_phone_number(p_phone);
+  IF v_phone IS NULL THEN
+    RAISE EXCEPTION 'Enter a Bangladesh mobile number as 01XXXXXXXXX';
+  END IF;
+  IF v_email IS NOT NULL THEN
+    v_email := public.normalize_email(v_email);
+    IF v_email IS NULL THEN
+      RAISE EXCEPTION 'Enter a valid email address';
+    END IF;
+  END IF;
+  IF v_year IS NOT NULL AND (v_year < 1990 OR v_year > 2100) THEN
+    RAISE EXCEPTION 'Graduation year is not valid';
+  END IF;
+  SELECT * INTO v_batch FROM public.batches WHERE id = p_batch_id AND is_active;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Choose a batch';
+  END IF;
+
+  IF v_linkedin IS NOT NULL AND v_linkedin !~* '^https?://' THEN
+    v_linkedin := 'https://' || v_linkedin;
+  END IF;
+  IF v_facebook IS NOT NULL AND v_facebook !~* '^https?://' THEN
+    v_facebook := 'https://' || v_facebook;
+  END IF;
+  IF (v_linkedin IS NOT NULL AND (v_linkedin ~ '\s' OR char_length(v_linkedin) > 500))
+     OR (v_facebook IS NOT NULL AND (v_facebook ~ '\s' OR char_length(v_facebook) > 500)) THEN
+    RAISE EXCEPTION 'Enter a valid profile link';
+  END IF;
+
+  UPDATE public.alumni_profiles
+  SET full_name = v_name,
+      preferred_name = v_name,
+      batch_id = v_batch.id,
+      program_id = v_batch.program_id,
+      graduation_year = v_year,
+      headline = nullif(btrim(coalesce(p_headline, '')), ''),
+      bio = nullif(btrim(coalesce(p_bio, '')), ''),
+      contact_email = v_email,
+      phone_local = v_phone,
+      division = CASE WHEN p_division IS NULL THEN division ELSE nullif(btrim(p_division), '') END,
+      district = CASE WHEN p_district IS NULL THEN district ELSE nullif(btrim(p_district), '') END,
+      upazila = CASE WHEN p_upazila IS NULL THEN upazila ELSE nullif(btrim(p_upazila), '') END,
+      updated_by = auth.uid(),
+      updated_at = now()
+  WHERE id = p_profile_id;
+
+  UPDATE public.student_id_registry
+  SET batch_id = v_batch.id,
+      normalized_phone = v_phone,
+      updated_by = auth.uid(),
+      updated_at = now()
+  WHERE claimed_profile_id = p_profile_id;
+
+  PERFORM public.replace_submitted_roles(p_profile_id, p_employment);
+  PERFORM public.replace_submitted_achievements(p_profile_id, p_achievements);
+
+  IF p_linkedin IS NOT NULL THEN
+    DELETE FROM public.profile_social_links WHERE profile_id = p_profile_id AND platform = 'linkedin';
+    IF v_linkedin IS NOT NULL THEN
+      INSERT INTO public.profile_social_links (profile_id, platform, url, label, sort_order)
+      VALUES (p_profile_id, 'linkedin', v_linkedin, 'LinkedIn', 0);
+    END IF;
+  END IF;
+  IF p_facebook IS NOT NULL THEN
+    DELETE FROM public.profile_social_links WHERE profile_id = p_profile_id AND platform = 'facebook';
+    IF v_facebook IS NOT NULL THEN
+      INSERT INTO public.profile_social_links (profile_id, platform, url, label, sort_order)
+      VALUES (p_profile_id, 'facebook', v_facebook, 'Facebook', 1);
+    END IF;
+  END IF;
+
+  PERFORM public.write_audit_log(
+    'PROFILE_EDITED_BY_ADMIN', 'alumni_profiles', p_profile_id, p_profile_id, NULL,
+    NULL, jsonb_build_object('full_name', v_name)
+  );
+
+  RETURN public.profile_payload(p_profile_id);
+END;
+$function$;
+
+-- ==============================================================================
+-- Migration 041: Members choose whether other members see their contact details
+-- 1. alumni_profiles.contact_visible (default true: today's behaviour, approved
+--    members see each other's phone and email).
+-- 2. directory_profile_rows(include_contact): leaves out contact_email and
+--    phone_local for a profile that turned contact_visible off, and returns
+--    contact_visible so the page can say the details are private.
+-- 3. profile_payload: returns contact_visible to the signed-in owner.
+-- 4. set_contact_visibility(profile_id, phone, visible): the owner (matched by
+--    phone, like set_profile_photo) turns it on or off.
+-- Admins still read contact details from the table directly.
+-- Safe to re-run.
+-- ==============================================================================
+
+-- 1. Column -------------------------------------------------------------------------
+
+ALTER TABLE public.alumni_profiles
+  ADD COLUMN IF NOT EXISTS contact_visible BOOLEAN NOT NULL DEFAULT true;
+
+-- 2. Directory records ----------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.directory_profile_rows(p_include_contact boolean)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'id', p.id,
+    'public_slug', p.public_slug,
+    'public_uid', p.public_uid,
+    'contact_visible', p.contact_visible,
+    'contact_email', CASE WHEN p_include_contact AND p.contact_visible THEN p.contact_email END,
+    'phone_local', CASE WHEN p_include_contact AND p.contact_visible THEN p.phone_local END,
+    'full_name', p.full_name,
+    'preferred_name', p.preferred_name,
+    'program_id', p.program_id,
+    'batch_id', p.batch_id,
+    'profile_photo_path', p.profile_photo_path,
+    'bio', p.bio,
+    'headline', p.headline,
+    'division', p.division,
+    'district', p.district,
+    'upazila', p.upazila,
+    'union_name', p.union_name,
+    'academic_status', p.academic_status,
+    'career_status', p.career_status,
+    'profile_state', p.profile_state,
+    'publication_status', p.publication_status,
+    'verification_status', p.verification_status,
+    'source_type', p.source_type,
+    'published_at', p.published_at,
+    'created_at', p.created_at,
+    'updated_at', p.updated_at,
+    'batch', (
+      SELECT jsonb_build_object(
+        'id', b.id, 'code', b.code, 'batch_number', b.batch_number,
+        'display_name', b.display_name, 'admission_year', b.admission_year,
+        'graduation_year', b.graduation_year, 'is_active', b.is_active,
+        'program', (SELECT jsonb_build_object('name', ap.name, 'slug', ap.slug)
+                    FROM public.academic_programs ap WHERE ap.id = b.program_id)
+      )
+      FROM public.batches b WHERE b.id = p.batch_id
+    ),
+    'employment', (
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', r.id, 'profile_id', r.profile_id, 'company_id', r.company_id, 'job_role_id', r.job_role_id,
+        'custom_company_name', r.custom_company_name, 'custom_job_title', r.custom_job_title,
+        'location_text', r.location_text, 'start_date', r.start_date, 'end_date', r.end_date,
+        'is_current', r.is_current, 'description', r.description,
+        'employment_type', (SELECT t.slug FROM public.employment_types t WHERE t.id = r.employment_type_id),
+        'company', (SELECT jsonb_build_object('id', c.id, 'name', c.name, 'slug', c.slug,
+                                              'website_url', c.website_url, 'logo_path', c.logo_path)
+                    FROM public.companies c WHERE c.id = r.company_id),
+        'job_role', (SELECT jsonb_build_object('id', jr.id, 'name', jr.name, 'slug', jr.slug)
+                     FROM public.job_roles jr WHERE jr.id = r.job_role_id AND jr.is_active)
+      ) ORDER BY r.sort_order, r.created_at), '[]'::jsonb)
+      FROM public.employment_records r WHERE r.profile_id = p.id
+    ),
+    'education', (
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', e.id, 'profile_id', e.profile_id, 'custom_institution_name', e.custom_institution_name,
+        'degree', e.degree, 'field_of_study', e.field_of_study,
+        'start_year', e.start_year, 'end_year', e.end_year, 'description', e.description
+      ) ORDER BY e.sort_order, e.created_at), '[]'::jsonb)
+      FROM public.education_history e WHERE e.profile_id = p.id
+    ),
+    'socials', (
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', s.id, 'profile_id', s.profile_id, 'platform', s.platform, 'url', s.url, 'label', s.label
+      ) ORDER BY s.sort_order), '[]'::jsonb)
+      FROM public.profile_social_links s WHERE s.profile_id = p.id
+    ),
+    'activities', (
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', a.id, 'profile_id', a.profile_id, 'custom_activity_name', a.custom_activity_name,
+        'role_title', a.role_title, 'start_date', a.start_date, 'end_date', a.end_date,
+        'is_current', a.is_current, 'description', a.description
+      ) ORDER BY a.created_at), '[]'::jsonb)
+      FROM public.alumni_activities a WHERE a.profile_id = p.id
+    ),
+    'achievements', (
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', ac.id, 'kind', ac.kind, 'title', ac.title, 'event_name', ac.event_name,
+        'position', ac.position, 'organizer', ac.organizer, 'company_name', ac.company_name,
+        'year', ac.year, 'description', ac.description
+      ) ORDER BY ac.created_at), '[]'::jsonb)
+      FROM public.achievements ac WHERE ac.profile_id = p.id
+    )
+  ) ORDER BY p.created_at DESC), '[]'::jsonb)
+  FROM public.alumni_profiles p
+  WHERE p.publication_status = 'published'
+    AND p.profile_state = 'active';
+$function$
+;
+
+REVOKE ALL ON FUNCTION public.directory_profile_rows(BOOLEAN) FROM PUBLIC, anon, authenticated;
+
+-- 3. Owner payload ---------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.profile_payload(p_profile_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_profile public.alumni_profiles%ROWTYPE;
+  v_batch public.batches%ROWTYPE;
+  v_student TEXT;
+  v_roles JSONB;
+  v_achievements JSONB;
+BEGIN
+  SELECT * INTO v_profile FROM public.alumni_profiles WHERE id = p_profile_id;
+  IF NOT FOUND THEN
+    RETURN NULL;
+  END IF;
+  SELECT * INTO v_batch FROM public.batches WHERE id = v_profile.batch_id;
+  SELECT student_id INTO v_student
+  FROM public.student_id_registry
+  WHERE id = v_profile.student_id_registry_id;
+
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'organization_name', r.custom_company_name,
+    'job_title', r.custom_job_title,
+    'employment_type', replace(coalesce(t.slug, 'part-time'), '-', '_'),
+    'start_year', to_char(r.start_date, 'YYYY'),
+    'end_year', to_char(r.end_date, 'YYYY'),
+    'is_current', r.is_current
+  ) ORDER BY r.sort_order), '[]'::jsonb)
+  INTO v_roles
+  FROM public.employment_records r
+  LEFT JOIN public.employment_types t ON t.id = r.employment_type_id
+  WHERE r.profile_id = p_profile_id;
+
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'kind', a.kind,
+    'company_name', a.company_name,
+    'title', a.title,
+    'year', a.year,
+    'experience', CASE WHEN a.kind = 'campus_ambassador' THEN a.description ELSE NULL END,
+    'event_name', a.event_name,
+    'position', a.position,
+    'organizer', a.organizer,
+    'details', CASE WHEN a.kind = 'competition' THEN a.description ELSE NULL END
+  ) ORDER BY a.created_at), '[]'::jsonb)
+  INTO v_achievements
+  FROM public.achievements a
+  WHERE a.profile_id = p_profile_id;
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'profile_id', v_profile.id,
+    'slug', v_profile.public_slug,
+    'student_id', v_student,
+    'full_name', v_profile.full_name,
+    'phone', v_profile.phone_local,
+    'email', v_profile.contact_email,
+    'headline', v_profile.headline,
+    'bio', v_profile.bio,
+    'district', v_profile.district,
+    'division', v_profile.division,
+    'upazila', v_profile.upazila,
+    'profile_photo_path', v_profile.profile_photo_path,
+    'batch_id', v_profile.batch_id,
+    'batch_name', v_batch.display_name,
+    'graduation_year', v_profile.graduation_year,
+    'contact_visible', v_profile.contact_visible,
+    'linkedin_url', (SELECT url FROM public.profile_social_links WHERE profile_id = p_profile_id AND platform = 'linkedin' LIMIT 1),
+    'facebook_url', (SELECT url FROM public.profile_social_links WHERE profile_id = p_profile_id AND platform = 'facebook' LIMIT 1),
+    'employment', v_roles,
+    'achievements', v_achievements
+  );
+END;
+$function$
+;
+
+-- 4. Owner toggle ----------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.set_contact_visibility(p_profile_id UUID, p_phone TEXT, p_visible BOOLEAN)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_phone TEXT := public.normalize_phone_number(p_phone);
+BEGIN
+  IF v_phone IS NULL OR p_profile_id IS NULL OR p_visible IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'status', 'not_found');
+  END IF;
+  UPDATE public.alumni_profiles
+  SET contact_visible = p_visible,
+      updated_at = now()
+  WHERE id = p_profile_id
+    AND phone_local = v_phone;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'status', 'not_found');
+  END IF;
+  RETURN public.profile_payload(p_profile_id);
+END;
+$fn$;
+
+REVOKE ALL ON FUNCTION public.set_contact_visibility(UUID, TEXT, BOOLEAN) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.set_contact_visibility(UUID, TEXT, BOOLEAN) TO anon, authenticated;
+
+NOTIFY pgrst, 'reload schema';
+
+-- ==============================================================================
+-- Migration 042: Remove the contact sharing switch (undoes 041)
+-- Approved members see every published profile's phone number and email
+-- again, with no per-member opt-out.
+-- 1. directory_profile_rows and profile_payload go back to their pre-041
+--    versions (no contact_visible).
+-- 2. set_contact_visibility is dropped.
+-- 3. alumni_profiles.contact_visible is dropped.
+-- Safe to re-run.
+-- ==============================================================================
+
+-- 1. Functions without the flag --------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.directory_profile_rows(p_include_contact boolean)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'id', p.id,
+    'public_slug', p.public_slug,
+    'public_uid', p.public_uid,
+    'contact_email', CASE WHEN p_include_contact THEN p.contact_email END,
+    'phone_local', CASE WHEN p_include_contact THEN p.phone_local END,
+    'full_name', p.full_name,
+    'preferred_name', p.preferred_name,
+    'program_id', p.program_id,
+    'batch_id', p.batch_id,
+    'profile_photo_path', p.profile_photo_path,
+    'bio', p.bio,
+    'headline', p.headline,
+    'division', p.division,
+    'district', p.district,
+    'upazila', p.upazila,
+    'union_name', p.union_name,
+    'academic_status', p.academic_status,
+    'career_status', p.career_status,
+    'profile_state', p.profile_state,
+    'publication_status', p.publication_status,
+    'verification_status', p.verification_status,
+    'source_type', p.source_type,
+    'published_at', p.published_at,
+    'created_at', p.created_at,
+    'updated_at', p.updated_at,
+    'batch', (
+      SELECT jsonb_build_object(
+        'id', b.id, 'code', b.code, 'batch_number', b.batch_number,
+        'display_name', b.display_name, 'admission_year', b.admission_year,
+        'graduation_year', b.graduation_year, 'is_active', b.is_active,
+        'program', (SELECT jsonb_build_object('name', ap.name, 'slug', ap.slug)
+                    FROM public.academic_programs ap WHERE ap.id = b.program_id)
+      )
+      FROM public.batches b WHERE b.id = p.batch_id
+    ),
+    'employment', (
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', r.id, 'profile_id', r.profile_id, 'company_id', r.company_id, 'job_role_id', r.job_role_id,
+        'custom_company_name', r.custom_company_name, 'custom_job_title', r.custom_job_title,
+        'location_text', r.location_text, 'start_date', r.start_date, 'end_date', r.end_date,
+        'is_current', r.is_current, 'description', r.description,
+        'employment_type', (SELECT t.slug FROM public.employment_types t WHERE t.id = r.employment_type_id),
+        'company', (SELECT jsonb_build_object('id', c.id, 'name', c.name, 'slug', c.slug,
+                                              'website_url', c.website_url, 'logo_path', c.logo_path)
+                    FROM public.companies c WHERE c.id = r.company_id),
+        'job_role', (SELECT jsonb_build_object('id', jr.id, 'name', jr.name, 'slug', jr.slug)
+                     FROM public.job_roles jr WHERE jr.id = r.job_role_id AND jr.is_active)
+      ) ORDER BY r.sort_order, r.created_at), '[]'::jsonb)
+      FROM public.employment_records r WHERE r.profile_id = p.id
+    ),
+    'education', (
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', e.id, 'profile_id', e.profile_id, 'custom_institution_name', e.custom_institution_name,
+        'degree', e.degree, 'field_of_study', e.field_of_study,
+        'start_year', e.start_year, 'end_year', e.end_year, 'description', e.description
+      ) ORDER BY e.sort_order, e.created_at), '[]'::jsonb)
+      FROM public.education_history e WHERE e.profile_id = p.id
+    ),
+    'socials', (
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', s.id, 'profile_id', s.profile_id, 'platform', s.platform, 'url', s.url, 'label', s.label
+      ) ORDER BY s.sort_order), '[]'::jsonb)
+      FROM public.profile_social_links s WHERE s.profile_id = p.id
+    ),
+    'activities', (
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', a.id, 'profile_id', a.profile_id, 'custom_activity_name', a.custom_activity_name,
+        'role_title', a.role_title, 'start_date', a.start_date, 'end_date', a.end_date,
+        'is_current', a.is_current, 'description', a.description
+      ) ORDER BY a.created_at), '[]'::jsonb)
+      FROM public.alumni_activities a WHERE a.profile_id = p.id
+    ),
+    'achievements', (
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', ac.id, 'kind', ac.kind, 'title', ac.title, 'event_name', ac.event_name,
+        'position', ac.position, 'organizer', ac.organizer, 'company_name', ac.company_name,
+        'year', ac.year, 'description', ac.description
+      ) ORDER BY ac.created_at), '[]'::jsonb)
+      FROM public.achievements ac WHERE ac.profile_id = p.id
+    )
+  ) ORDER BY p.created_at DESC), '[]'::jsonb)
+  FROM public.alumni_profiles p
+  WHERE p.publication_status = 'published'
+    AND p.profile_state = 'active';
+$function$
+;
+
+REVOKE ALL ON FUNCTION public.directory_profile_rows(BOOLEAN) FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.profile_payload(p_profile_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_profile public.alumni_profiles%ROWTYPE;
+  v_batch public.batches%ROWTYPE;
+  v_student TEXT;
+  v_roles JSONB;
+  v_achievements JSONB;
+BEGIN
+  SELECT * INTO v_profile FROM public.alumni_profiles WHERE id = p_profile_id;
+  IF NOT FOUND THEN
+    RETURN NULL;
+  END IF;
+  SELECT * INTO v_batch FROM public.batches WHERE id = v_profile.batch_id;
+  SELECT student_id INTO v_student
+  FROM public.student_id_registry
+  WHERE id = v_profile.student_id_registry_id;
+
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'organization_name', r.custom_company_name,
+    'job_title', r.custom_job_title,
+    'employment_type', replace(coalesce(t.slug, 'part-time'), '-', '_'),
+    'start_year', to_char(r.start_date, 'YYYY'),
+    'end_year', to_char(r.end_date, 'YYYY'),
+    'is_current', r.is_current
+  ) ORDER BY r.sort_order), '[]'::jsonb)
+  INTO v_roles
+  FROM public.employment_records r
+  LEFT JOIN public.employment_types t ON t.id = r.employment_type_id
+  WHERE r.profile_id = p_profile_id;
+
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'kind', a.kind,
+    'company_name', a.company_name,
+    'title', a.title,
+    'year', a.year,
+    'experience', CASE WHEN a.kind = 'campus_ambassador' THEN a.description ELSE NULL END,
+    'event_name', a.event_name,
+    'position', a.position,
+    'organizer', a.organizer,
+    'details', CASE WHEN a.kind = 'competition' THEN a.description ELSE NULL END
+  ) ORDER BY a.created_at), '[]'::jsonb)
+  INTO v_achievements
+  FROM public.achievements a
+  WHERE a.profile_id = p_profile_id;
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'profile_id', v_profile.id,
+    'slug', v_profile.public_slug,
+    'student_id', v_student,
+    'full_name', v_profile.full_name,
+    'phone', v_profile.phone_local,
+    'email', v_profile.contact_email,
+    'headline', v_profile.headline,
+    'bio', v_profile.bio,
+    'district', v_profile.district,
+    'division', v_profile.division,
+    'upazila', v_profile.upazila,
+    'profile_photo_path', v_profile.profile_photo_path,
+    'batch_id', v_profile.batch_id,
+    'batch_name', v_batch.display_name,
+    'graduation_year', v_profile.graduation_year,
+    'linkedin_url', (SELECT url FROM public.profile_social_links WHERE profile_id = p_profile_id AND platform = 'linkedin' LIMIT 1),
+    'facebook_url', (SELECT url FROM public.profile_social_links WHERE profile_id = p_profile_id AND platform = 'facebook' LIMIT 1),
+    'employment', v_roles,
+    'achievements', v_achievements
+  );
+END;
+$function$
+;
+
+-- 2. Switch RPC ------------------------------------------------------------------------
+
+DROP FUNCTION IF EXISTS public.set_contact_visibility(UUID, TEXT, BOOLEAN);
+
+-- 3. Column ----------------------------------------------------------------------------
+
+ALTER TABLE public.alumni_profiles DROP COLUMN IF EXISTS contact_visible;
+
+NOTIFY pgrst, 'reload schema';
+
 -- ==============================================================================
 -- Guidebook: internship and campus ambassador programmes students can browse
 -- at /guidebook, plus the shared playbook and research queue.
@@ -7881,3 +10046,2241 @@ CREATE POLICY "Admins manage guidebook settings" ON public.guidebook_settings
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.guidebook_programmes, public.guidebook_settings FROM anon;
 GRANT SELECT ON public.guidebook_programmes, public.guidebook_settings TO anon, authenticated;
 GRANT INSERT, UPDATE, DELETE ON public.guidebook_programmes, public.guidebook_settings TO authenticated;
+
+-- ==============================================================================
+-- Migration 044
+-- ==============================================================================
+-- Admin accounts with section-level access.
+--
+-- The super admin creates admin accounts (email + password) from /superadmin.
+-- Each admin signs in at /admin and sees only the sections they were given.
+-- The server enforces the same sections: every admin RPC checks
+-- has_admin_access(<sections>) instead of the old any-admin check.
+--
+-- Account creation itself runs in the manage-admin Edge Function, because
+-- creating an auth user needs the service-role key. That function calls
+-- admin_register_admin / admin_remove_admin below as the signed-in super
+-- admin, so the role rows and audit entries are written here.
+
+-- ---------------------------------------------------------------------------
+-- 1. Access table
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS public.admin_access (
+  user_id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  display_name TEXT NOT NULL DEFAULT '',
+  full_access BOOLEAN NOT NULL DEFAULT false,
+  permissions TEXT[] NOT NULL DEFAULT '{}',
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  created_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT admin_access_known_sections CHECK (
+    permissions <@ ARRAY['dashboard','people','companies','catalog','batches','submissions','roster','activities','database']::TEXT[]
+  )
+);
+
+ALTER TABLE public.admin_access ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Admins read their own access" ON public.admin_access;
+CREATE POLICY "Admins read their own access"
+  ON public.admin_access
+  FOR SELECT
+  TO authenticated
+  USING (user_id = (SELECT auth.uid()) OR public.is_super_admin());
+
+REVOKE ALL ON public.admin_access FROM anon, authenticated;
+GRANT SELECT ON public.admin_access TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 2. Role checks
+-- ---------------------------------------------------------------------------
+
+-- An 'admin' role only counts while its admin_access row is active, so a
+-- disabled admin loses every admin read policy at once.
+CREATE OR REPLACE FUNCTION public.is_admin_or_super()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.user_roles r
+    WHERE r.user_id = auth.uid()
+      AND (
+        r.role = 'super_admin'
+        OR (
+          r.role = 'admin'
+          AND EXISTS (
+            SELECT 1 FROM public.admin_access a
+            WHERE a.user_id = r.user_id AND a.is_active
+          )
+        )
+      )
+  );
+$fn$;
+
+-- True for the super admin, and for an active admin with full access or with
+-- any of the given sections.
+CREATE OR REPLACE FUNCTION public.has_admin_access(p_sections TEXT[])
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  SELECT public.is_super_admin() OR EXISTS (
+    SELECT 1
+    FROM public.user_roles r
+    JOIN public.admin_access a ON a.user_id = r.user_id
+    WHERE r.user_id = auth.uid()
+      AND r.role = 'admin'
+      AND a.is_active
+      AND (a.full_access OR a.permissions && p_sections)
+  );
+$fn$;
+
+REVOKE ALL ON FUNCTION public.has_admin_access(TEXT[]) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.has_admin_access(TEXT[]) TO authenticated;
+
+-- What the signed-in user may open in the admin area.
+CREATE OR REPLACE FUNCTION public.current_admin_access()
+RETURNS JSONB
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  SELECT CASE
+    WHEN r.role = 'super_admin' THEN jsonb_build_object(
+      'role', 'super_admin',
+      'display_name', '',
+      'full_access', true,
+      'permissions', '[]'::jsonb,
+      'is_active', true
+    )
+    WHEN r.role = 'admin' AND a.user_id IS NOT NULL THEN jsonb_build_object(
+      'role', 'admin',
+      'display_name', a.display_name,
+      'full_access', a.full_access,
+      'permissions', to_jsonb(a.permissions),
+      'is_active', a.is_active
+    )
+    ELSE NULL
+  END
+  FROM public.user_roles r
+  LEFT JOIN public.admin_access a ON a.user_id = r.user_id
+  WHERE r.user_id = auth.uid()
+  LIMIT 1;
+$fn$;
+
+REVOKE ALL ON FUNCTION public.current_admin_access() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.current_admin_access() TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 3. Section checks on existing admin RPCs
+-- ---------------------------------------------------------------------------
+-- Rewrites the role check inside each function to has_admin_access(...).
+-- Functions that were super-admin only (batches, student IDs) become open to
+-- admins given that section.
+
+DO $do$
+DECLARE
+  v_map CONSTANT JSONB := $map$
+  {
+    "admin_list_profiles": ["people"],
+    "admin_save_profile": ["people"],
+    "admin_delete_profile_signup": ["people"],
+    "admin_profile_payload": ["people","submissions"],
+    "admin_set_profile_photo": ["people","submissions"],
+    "admin_pending_updates": ["dashboard","submissions"],
+    "admin_list_submissions": ["submissions"],
+    "admin_decide_submission": ["submissions"],
+    "admin_delete_submission": ["submissions"],
+    "create_company_for_submission": ["submissions","companies"],
+    "admin_company_requests": ["dashboard","companies","submissions"],
+    "admin_dismiss_company_request": ["companies","submissions"],
+    "save_directory_company": ["companies","submissions"],
+    "delete_directory_company": ["companies"],
+    "save_directory_industry": ["catalog","companies"],
+    "delete_directory_industry": ["catalog"],
+    "save_directory_job_role": ["catalog","companies","submissions"],
+    "delete_directory_job_role": ["catalog"],
+    "upsert_batch": ["batches"],
+    "preview_student_id_import": ["batches","roster"],
+    "commit_student_id_import": ["batches","roster"],
+    "delete_registry_student": ["batches","roster"],
+    "update_registry_student": ["batches","roster"],
+    "reset_student_id_claim": ["roster"],
+    "list_activity_log": ["activities"]
+  }
+  $map$::JSONB;
+  v_name TEXT;
+  v_sections TEXT;
+  v_fn RECORD;
+  v_def TEXT;
+  v_new TEXT;
+BEGIN
+  FOR v_name IN SELECT jsonb_object_keys(v_map) LOOP
+    SELECT string_agg(quote_literal(s), ',')
+      INTO v_sections
+      FROM jsonb_array_elements_text(v_map -> v_name) s;
+
+    FOR v_fn IN
+      SELECT p.oid
+      FROM pg_proc p
+      JOIN pg_namespace n ON n.oid = p.pronamespace
+      WHERE n.nspname = 'public' AND p.proname = v_name AND p.prokind = 'f'
+    LOOP
+      v_def := pg_get_functiondef(v_fn.oid);
+      v_new := regexp_replace(
+        v_def,
+        '(public\.)?is_(admin_or_super|super_admin)\(\)',
+        format('public.has_admin_access(ARRAY[%s]::TEXT[])', v_sections),
+        'g'
+      );
+      IF v_new = v_def THEN
+        RAISE EXCEPTION 'No role check found in %', v_name;
+      END IF;
+      EXECUTE v_new;
+    END LOOP;
+  END LOOP;
+END;
+$do$;
+
+-- Roster screens read these tables directly.
+DROP POLICY IF EXISTS "Super admins read student imports" ON public.student_id_imports;
+DROP POLICY IF EXISTS "Admins read student imports" ON public.student_id_imports;
+CREATE POLICY "Admins read student imports"
+  ON public.student_id_imports
+  FOR SELECT
+  TO authenticated
+  USING (public.has_admin_access(ARRAY['batches','roster']::TEXT[]));
+
+DROP POLICY IF EXISTS "Super admins read claim attempts" ON public.student_id_claim_attempts;
+DROP POLICY IF EXISTS "Admins read claim attempts" ON public.student_id_claim_attempts;
+CREATE POLICY "Admins read claim attempts"
+  ON public.student_id_claim_attempts
+  FOR SELECT
+  TO authenticated
+  USING (public.has_admin_access(ARRAY['roster']::TEXT[]));
+
+-- ---------------------------------------------------------------------------
+-- 4. Admin management (super admin only)
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.admin_clean_permissions(p_permissions TEXT[])
+RETURNS TEXT[]
+LANGUAGE sql
+IMMUTABLE
+SET search_path = ''
+AS $fn$
+  SELECT coalesce(array_agg(DISTINCT s ORDER BY s), '{}')
+  FROM unnest(coalesce(p_permissions, '{}')) s
+  WHERE s = ANY (ARRAY['dashboard','people','companies','catalog','batches','submissions','roster','activities','database']);
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.admin_list_admins()
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+BEGIN
+  IF NOT public.is_super_admin() THEN
+    RAISE EXCEPTION 'Only the Super Admin can manage admins';
+  END IF;
+
+  RETURN coalesce((
+    SELECT jsonb_agg(to_jsonb(row_data) ORDER BY row_data.created_at DESC)
+    FROM (
+      SELECT
+        a.user_id,
+        u.email,
+        a.display_name,
+        a.full_access,
+        a.permissions,
+        a.is_active,
+        a.created_at,
+        a.updated_at,
+        u.last_sign_in_at
+      FROM public.admin_access a
+      JOIN public.user_roles r ON r.user_id = a.user_id AND r.role = 'admin'
+      JOIN auth.users u ON u.id = a.user_id
+    ) row_data
+  ), '[]'::jsonb);
+END;
+$fn$;
+
+-- Called by the manage-admin Edge Function right after it creates the auth user.
+CREATE OR REPLACE FUNCTION public.admin_register_admin(
+  p_user_id UUID,
+  p_display_name TEXT,
+  p_full_access BOOLEAN,
+  p_permissions TEXT[]
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_perms TEXT[] := public.admin_clean_permissions(p_permissions);
+  v_row public.admin_access;
+BEGIN
+  IF NOT public.is_super_admin() THEN
+    RAISE EXCEPTION 'Only the Super Admin can manage admins';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM auth.users WHERE id = p_user_id) THEN
+    RAISE EXCEPTION 'Account not found';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.user_roles WHERE user_id = p_user_id) THEN
+    RAISE EXCEPTION 'This account already has a role';
+  END IF;
+  IF NOT coalesce(p_full_access, false) AND cardinality(v_perms) = 0 THEN
+    RAISE EXCEPTION 'Choose at least one section, or give full access';
+  END IF;
+
+  INSERT INTO public.user_roles (user_id, role, granted_by)
+  VALUES (p_user_id, 'admin', auth.uid());
+
+  INSERT INTO public.admin_access (user_id, display_name, full_access, permissions, created_by)
+  VALUES (p_user_id, left(btrim(coalesce(p_display_name, '')), 120), coalesce(p_full_access, false), v_perms, auth.uid())
+  RETURNING * INTO v_row;
+
+  PERFORM public.write_audit_log(
+    'ADMIN_CREATED', 'admin_access', p_user_id, NULL, NULL, NULL,
+    jsonb_build_object('display_name', v_row.display_name, 'full_access', v_row.full_access, 'permissions', v_row.permissions)
+  );
+
+  RETURN jsonb_build_object('success', true);
+END;
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.admin_update_admin(
+  p_user_id UUID,
+  p_display_name TEXT,
+  p_full_access BOOLEAN,
+  p_permissions TEXT[],
+  p_is_active BOOLEAN
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_perms TEXT[] := public.admin_clean_permissions(p_permissions);
+  v_before public.admin_access;
+  v_after public.admin_access;
+BEGIN
+  IF NOT public.is_super_admin() THEN
+    RAISE EXCEPTION 'Only the Super Admin can manage admins';
+  END IF;
+
+  SELECT a.* INTO v_before
+  FROM public.admin_access a
+  JOIN public.user_roles r ON r.user_id = a.user_id AND r.role = 'admin'
+  WHERE a.user_id = p_user_id
+  FOR UPDATE OF a;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Admin not found';
+  END IF;
+  IF NOT coalesce(p_full_access, false) AND cardinality(v_perms) = 0 THEN
+    RAISE EXCEPTION 'Choose at least one section, or give full access';
+  END IF;
+
+  UPDATE public.admin_access
+  SET display_name = left(btrim(coalesce(p_display_name, '')), 120),
+      full_access = coalesce(p_full_access, false),
+      permissions = v_perms,
+      is_active = coalesce(p_is_active, true),
+      updated_at = now()
+  WHERE user_id = p_user_id
+  RETURNING * INTO v_after;
+
+  PERFORM public.write_audit_log(
+    'ADMIN_UPDATED', 'admin_access', p_user_id, NULL, NULL,
+    jsonb_build_object('display_name', v_before.display_name, 'full_access', v_before.full_access, 'permissions', v_before.permissions, 'is_active', v_before.is_active),
+    jsonb_build_object('display_name', v_after.display_name, 'full_access', v_after.full_access, 'permissions', v_after.permissions, 'is_active', v_after.is_active)
+  );
+
+  RETURN jsonb_build_object('success', true);
+END;
+$fn$;
+
+-- Removes the admin role. The Edge Function then deletes the auth account.
+CREATE OR REPLACE FUNCTION public.admin_remove_admin(p_user_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_before public.admin_access;
+BEGIN
+  IF NOT public.is_super_admin() THEN
+    RAISE EXCEPTION 'Only the Super Admin can manage admins';
+  END IF;
+
+  SELECT a.* INTO v_before
+  FROM public.admin_access a
+  JOIN public.user_roles r ON r.user_id = a.user_id AND r.role = 'admin'
+  WHERE a.user_id = p_user_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Admin not found';
+  END IF;
+
+  DELETE FROM public.admin_access WHERE user_id = p_user_id;
+  DELETE FROM public.user_roles WHERE user_id = p_user_id AND role = 'admin';
+
+  PERFORM public.write_audit_log(
+    'ADMIN_REMOVED', 'admin_access', p_user_id, NULL, NULL,
+    jsonb_build_object('display_name', v_before.display_name, 'full_access', v_before.full_access, 'permissions', v_before.permissions),
+    NULL
+  );
+
+  RETURN jsonb_build_object('success', true);
+END;
+$fn$;
+
+-- Lets the Edge Function confirm a target is a removable admin before it
+-- touches the auth account (never the super admin or an alumni account).
+CREATE OR REPLACE FUNCTION public.admin_is_managed_admin(p_user_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  SELECT public.is_super_admin() AND EXISTS (
+    SELECT 1 FROM public.user_roles r
+    JOIN public.admin_access a ON a.user_id = r.user_id
+    WHERE r.user_id = p_user_id AND r.role = 'admin'
+  );
+$fn$;
+
+REVOKE ALL ON FUNCTION public.admin_clean_permissions(TEXT[]) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.admin_list_admins() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.admin_register_admin(UUID, TEXT, BOOLEAN, TEXT[]) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.admin_update_admin(UUID, TEXT, BOOLEAN, TEXT[], BOOLEAN) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.admin_remove_admin(UUID) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.admin_is_managed_admin(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_clean_permissions(TEXT[]) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_list_admins() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_register_admin(UUID, TEXT, BOOLEAN, TEXT[]) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_update_admin(UUID, TEXT, BOOLEAN, TEXT[], BOOLEAN) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_remove_admin(UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_is_managed_admin(UUID) TO authenticated;
+
+-- Ends every session of an admin after a password reset. Service role only:
+-- the manage-admin Edge Function calls it once the new password is set.
+CREATE OR REPLACE FUNCTION public.admin_end_sessions(p_user_id UUID)
+RETURNS VOID
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  DELETE FROM auth.sessions
+  WHERE user_id = p_user_id
+    AND EXISTS (SELECT 1 FROM public.user_roles WHERE user_id = p_user_id AND role = 'admin');
+$fn$;
+
+REVOKE ALL ON FUNCTION public.admin_end_sessions(UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_end_sessions(UUID) TO service_role;
+
+-- ==============================================================================
+-- Migration 045
+-- ==============================================================================
+-- Activity log polish for admin accounts.
+--
+-- 1. Admin account entries (ADMIN_CREATED / UPDATED / REMOVED) now store the
+--    admin's email, so the log still names them after the login is deleted.
+-- 2. Admin sign-ins are logged as ADMIN_SIGNED_IN, with the panel used.
+
+-- What the log keeps about an admin account. Email is read now, while the
+-- auth account still exists.
+CREATE OR REPLACE FUNCTION public.admin_audit_payload(p_row public.admin_access)
+RETURNS JSONB
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  SELECT jsonb_build_object(
+    'email', (SELECT u.email FROM auth.users u WHERE u.id = p_row.user_id),
+    'display_name', p_row.display_name,
+    'full_access', p_row.full_access,
+    'permissions', to_jsonb(p_row.permissions),
+    'is_active', p_row.is_active
+  );
+$fn$;
+
+REVOKE ALL ON FUNCTION public.admin_audit_payload(public.admin_access) FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.admin_register_admin(
+  p_user_id UUID,
+  p_display_name TEXT,
+  p_full_access BOOLEAN,
+  p_permissions TEXT[]
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_perms TEXT[] := public.admin_clean_permissions(p_permissions);
+  v_row public.admin_access;
+BEGIN
+  IF NOT public.is_super_admin() THEN
+    RAISE EXCEPTION 'Only the Super Admin can manage admins';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM auth.users WHERE id = p_user_id) THEN
+    RAISE EXCEPTION 'Account not found';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.user_roles WHERE user_id = p_user_id) THEN
+    RAISE EXCEPTION 'This account already has a role';
+  END IF;
+  IF NOT coalesce(p_full_access, false) AND cardinality(v_perms) = 0 THEN
+    RAISE EXCEPTION 'Choose at least one section, or give full access';
+  END IF;
+
+  INSERT INTO public.user_roles (user_id, role, granted_by)
+  VALUES (p_user_id, 'admin', auth.uid());
+
+  INSERT INTO public.admin_access (user_id, display_name, full_access, permissions, created_by)
+  VALUES (p_user_id, left(btrim(coalesce(p_display_name, '')), 120), coalesce(p_full_access, false), v_perms, auth.uid())
+  RETURNING * INTO v_row;
+
+  PERFORM public.write_audit_log(
+    'ADMIN_CREATED', 'admin_access', p_user_id, NULL, NULL, NULL,
+    public.admin_audit_payload(v_row)
+  );
+
+  RETURN jsonb_build_object('success', true);
+END;
+$fn$;
+
+
+CREATE OR REPLACE FUNCTION public.admin_update_admin(
+  p_user_id UUID,
+  p_display_name TEXT,
+  p_full_access BOOLEAN,
+  p_permissions TEXT[],
+  p_is_active BOOLEAN
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_perms TEXT[] := public.admin_clean_permissions(p_permissions);
+  v_before public.admin_access;
+  v_after public.admin_access;
+BEGIN
+  IF NOT public.is_super_admin() THEN
+    RAISE EXCEPTION 'Only the Super Admin can manage admins';
+  END IF;
+
+  SELECT a.* INTO v_before
+  FROM public.admin_access a
+  JOIN public.user_roles r ON r.user_id = a.user_id AND r.role = 'admin'
+  WHERE a.user_id = p_user_id
+  FOR UPDATE OF a;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Admin not found';
+  END IF;
+  IF NOT coalesce(p_full_access, false) AND cardinality(v_perms) = 0 THEN
+    RAISE EXCEPTION 'Choose at least one section, or give full access';
+  END IF;
+
+  UPDATE public.admin_access
+  SET display_name = left(btrim(coalesce(p_display_name, '')), 120),
+      full_access = coalesce(p_full_access, false),
+      permissions = v_perms,
+      is_active = coalesce(p_is_active, true),
+      updated_at = now()
+  WHERE user_id = p_user_id
+  RETURNING * INTO v_after;
+
+  PERFORM public.write_audit_log(
+    'ADMIN_UPDATED', 'admin_access', p_user_id, NULL, NULL,
+    public.admin_audit_payload(v_before),
+    public.admin_audit_payload(v_after)
+  );
+
+  RETURN jsonb_build_object('success', true);
+END;
+$fn$;
+
+
+CREATE OR REPLACE FUNCTION public.admin_remove_admin(p_user_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_before public.admin_access;
+BEGIN
+  IF NOT public.is_super_admin() THEN
+    RAISE EXCEPTION 'Only the Super Admin can manage admins';
+  END IF;
+
+  SELECT a.* INTO v_before
+  FROM public.admin_access a
+  JOIN public.user_roles r ON r.user_id = a.user_id AND r.role = 'admin'
+  WHERE a.user_id = p_user_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Admin not found';
+  END IF;
+
+  DELETE FROM public.admin_access WHERE user_id = p_user_id;
+  DELETE FROM public.user_roles WHERE user_id = p_user_id AND role = 'admin';
+
+  PERFORM public.write_audit_log(
+    'ADMIN_REMOVED', 'admin_access', p_user_id, NULL, NULL,
+    public.admin_audit_payload(v_before),
+    NULL
+  );
+
+  RETURN jsonb_build_object('success', true);
+END;
+$fn$;
+
+
+-- Called by the admin panel right after a successful sign-in.
+CREATE OR REPLACE FUNCTION public.record_admin_sign_in(p_panel TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+BEGIN
+  IF NOT public.is_admin_or_super() THEN
+    RAISE EXCEPTION 'Only an Admin can record a sign-in';
+  END IF;
+
+  PERFORM public.write_audit_log(
+    'ADMIN_SIGNED_IN', 'admin_session', auth.uid(), NULL, NULL, NULL,
+    jsonb_build_object(
+      'email', (SELECT u.email FROM auth.users u WHERE u.id = auth.uid()),
+      'panel', CASE WHEN p_panel = 'super' THEN '/superadmin' ELSE '/admin' END
+    )
+  );
+
+  RETURN jsonb_build_object('success', true);
+END;
+$fn$;
+
+REVOKE ALL ON FUNCTION public.record_admin_sign_in(TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.record_admin_sign_in(TEXT) TO authenticated;
+
+-- ==============================================================================
+-- Migration 046
+-- ==============================================================================
+-- Student sign-in with an email code (OTP) and a password.
+--
+-- Before: student ID + phone number was the password, and the phone number was
+-- sent with every save / member RPC.
+--
+-- Now:
+--   * Existing accounts: student ID -> email code -> set a password. After that,
+--     student ID + password. "Forgot password" is the same email-code route.
+--   * New accounts: the last sign-up step emails a code; the code plus a chosen
+--     password create the account. The profile is live at once, without the
+--     verified badge. An admin verifying the ID (approving the submission) sets
+--     verification_status = 'admin_verified', which shows the badge and opens the
+--     members-only pages.
+--   * Every RPC that used the phone number as a credential takes a server-issued
+--     session token instead. Only a hash of the token is stored.
+--
+-- Codes are emailed by the send-otp-email edge function, which is the only
+-- caller of issue_auth_otp / invalidate_auth_otp (service role).
+
+-- ---------------------------------------------------------------- tables
+
+CREATE TABLE IF NOT EXISTS public.student_credentials (
+  registry_id UUID PRIMARY KEY REFERENCES public.student_id_registry(id) ON DELETE CASCADE,
+  password_hash TEXT NOT NULL,
+  password_set_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  failed_attempts INTEGER NOT NULL DEFAULT 0,
+  locked_until TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS public.auth_otps (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  purpose TEXT NOT NULL CHECK (purpose IN ('login', 'signup')),
+  student_id TEXT NOT NULL,
+  email TEXT NOT NULL,
+  code_hash TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS auth_otps_lookup_idx ON public.auth_otps (purpose, student_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.student_sessions (
+  token_hash TEXT PRIMARY KEY,
+  profile_id UUID NOT NULL REFERENCES public.alumni_profiles(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS student_sessions_profile_idx ON public.student_sessions (profile_id);
+
+-- Reachable only through the SECURITY DEFINER functions below.
+ALTER TABLE public.student_credentials ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.auth_otps ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.student_sessions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.student_credentials, public.auth_otps, public.student_sessions FROM PUBLIC, anon, authenticated;
+
+-- ---------------------------------------------------------------- helpers
+
+CREATE OR REPLACE FUNCTION public.auth_normalize_student_id(p_student_id TEXT)
+RETURNS TEXT
+LANGUAGE sql
+IMMUTABLE
+SET search_path = ''
+AS $fn$
+  SELECT nullif(regexp_replace(coalesce(p_student_id, ''), '\D', '', 'g'), '');
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.auth_hash_token(p_token TEXT)
+RETURNS TEXT
+LANGUAGE sql
+IMMUTABLE
+SET search_path = ''
+AS $fn$
+  SELECT encode(sha256(convert_to(coalesce(p_token, ''), 'UTF8')), 'hex');
+$fn$;
+
+/** The profile a live session token belongs to, or NULL. */
+CREATE OR REPLACE FUNCTION public.auth_session_profile(p_token TEXT)
+RETURNS UUID
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  SELECT s.profile_id
+  FROM public.student_sessions s
+  JOIN public.student_id_registry r
+    ON r.claimed_profile_id = s.profile_id AND r.claim_status = 'claimed'
+  WHERE s.token_hash = public.auth_hash_token(p_token)
+    AND s.expires_at > now();
+$fn$;
+
+/** Opens a session for a profile and returns the raw token (shown once). */
+CREATE OR REPLACE FUNCTION public.auth_issue_session(p_profile_id UUID)
+RETURNS TEXT
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_token TEXT := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
+BEGIN
+  DELETE FROM public.student_sessions WHERE profile_id = p_profile_id AND expires_at < now();
+  -- Keep the 9 newest, so the new one makes 10.
+  DELETE FROM public.student_sessions
+  WHERE profile_id = p_profile_id
+    AND token_hash NOT IN (
+      SELECT token_hash FROM public.student_sessions
+      WHERE profile_id = p_profile_id ORDER BY created_at DESC LIMIT 9
+    );
+  INSERT INTO public.student_sessions (token_hash, profile_id, expires_at)
+  VALUES (public.auth_hash_token(v_token), p_profile_id, now() + interval '30 days');
+  RETURN v_token;
+END;
+$fn$;
+
+/** The profile payload the browser stores, plus its token and verification state. */
+CREATE OR REPLACE FUNCTION public.auth_payload(p_profile_id UUID, p_token TEXT)
+RETURNS JSONB
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  SELECT public.profile_payload(p_profile_id) || jsonb_build_object(
+    'session_token', p_token,
+    'verification_status', (SELECT verification_status FROM public.alumni_profiles WHERE id = p_profile_id)
+  );
+$fn$;
+
+/**
+ * Checks the newest unused code for a student. A wrong guess counts against the
+ * code (5 guesses), so this never raises: a raise would roll the count back.
+ */
+CREATE OR REPLACE FUNCTION public.auth_check_otp(
+  p_purpose TEXT, p_student_id TEXT, p_code TEXT, p_email TEXT, p_consume BOOLEAN
+)
+RETURNS TEXT
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v public.auth_otps%ROWTYPE;
+BEGIN
+  SELECT * INTO v
+  FROM public.auth_otps
+  WHERE purpose = p_purpose AND student_id = p_student_id AND used_at IS NULL
+  ORDER BY created_at DESC
+  LIMIT 1
+  FOR UPDATE;
+  IF NOT FOUND OR v.expires_at < now() THEN
+    RETURN 'expired';
+  END IF;
+  IF v.attempts >= 5 THEN
+    RETURN 'too_many_attempts';
+  END IF;
+  IF p_email IS NOT NULL AND v.email <> p_email THEN
+    RETURN 'email_changed';
+  END IF;
+  IF encode(sha256(convert_to(btrim(coalesce(p_code, '')) || v.id::text, 'UTF8')), 'hex') <> v.code_hash THEN
+    UPDATE public.auth_otps SET attempts = attempts + 1 WHERE id = v.id;
+    RETURN 'wrong_code';
+  END IF;
+  IF p_consume THEN
+    UPDATE public.auth_otps SET used_at = now() WHERE id = v.id;
+  END IF;
+  RETURN 'ok';
+END;
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.auth_password_problem(p_password TEXT)
+RETURNS TEXT
+LANGUAGE sql
+IMMUTABLE
+SET search_path = ''
+AS $fn$
+  SELECT CASE
+    WHEN p_password IS NULL OR char_length(p_password) < 8 THEN 'Use at least 8 characters.'
+    WHEN octet_length(p_password) > 72 THEN 'Use at most 72 characters.'
+    ELSE NULL
+  END;
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.auth_store_password(p_registry_id UUID, p_password TEXT)
+RETURNS VOID
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  INSERT INTO public.student_credentials (registry_id, password_hash)
+  VALUES (p_registry_id, extensions.crypt(p_password, extensions.gen_salt('bf', 10)))
+  ON CONFLICT (registry_id) DO UPDATE
+  SET password_hash = excluded.password_hash,
+      password_set_at = now(),
+      failed_attempts = 0,
+      locked_until = NULL;
+$fn$;
+
+-- ------------------------------------------------- service role: email codes
+
+/**
+ * Creates a code and hands it to the edge function that emails it. The code
+ * never goes back to the browser. 60 seconds between codes, 5 per hour.
+ */
+CREATE OR REPLACE FUNCTION public.issue_auth_otp(p_purpose TEXT, p_student_id TEXT, p_email TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_sid TEXT := public.auth_normalize_student_id(p_student_id);
+  v_reg public.student_id_registry%ROWTYPE;
+  v_email TEXT;
+  v_name TEXT;
+  v_last TIMESTAMPTZ;
+  v_recent INTEGER;
+  v_id UUID := gen_random_uuid();
+  v_code TEXT;
+  v_rnd BYTEA;
+BEGIN
+  IF p_purpose NOT IN ('login', 'signup') OR v_sid IS NULL THEN
+    RETURN jsonb_build_object('status', 'not_found');
+  END IF;
+
+  SELECT * INTO v_reg FROM public.student_id_registry WHERE student_id = v_sid;
+  IF NOT FOUND OR v_reg.enabled IS NOT TRUE OR v_reg.claim_status = 'disabled' THEN
+    RETURN jsonb_build_object('status', 'not_found');
+  END IF;
+
+  IF p_purpose = 'login' THEN
+    IF v_reg.claimed_profile_id IS NULL OR v_reg.claim_status <> 'claimed' THEN
+      RETURN jsonb_build_object('status', 'not_registered');
+    END IF;
+    SELECT contact_email, full_name INTO v_email, v_name
+    FROM public.alumni_profiles WHERE id = v_reg.claimed_profile_id;
+    v_email := public.normalize_email(v_email);
+    IF v_email IS NULL THEN
+      RETURN jsonb_build_object('status', 'no_email');
+    END IF;
+  ELSE
+    IF v_reg.claimed_profile_id IS NOT NULL THEN
+      RETURN jsonb_build_object('status', 'already_used');
+    END IF;
+    v_email := public.normalize_email(p_email);
+    IF v_email IS NULL THEN
+      RETURN jsonb_build_object('status', 'invalid_email');
+    END IF;
+    v_name := v_reg.official_name;
+  END IF;
+
+  SELECT max(created_at) INTO v_last
+  FROM public.auth_otps WHERE purpose = p_purpose AND student_id = v_sid;
+  IF v_last IS NOT NULL AND v_last > now() - interval '60 seconds' THEN
+    RETURN jsonb_build_object(
+      'status', 'wait',
+      'retry_after', greatest(1, ceil(extract(epoch FROM (v_last + interval '60 seconds' - now())))::integer)
+    );
+  END IF;
+  SELECT count(*) INTO v_recent
+  FROM public.auth_otps
+  WHERE purpose = p_purpose AND student_id = v_sid AND created_at > now() - interval '1 hour';
+  IF v_recent >= 5 THEN
+    RETURN jsonb_build_object('status', 'too_many');
+  END IF;
+
+  DELETE FROM public.auth_otps WHERE created_at < now() - interval '1 day';
+  UPDATE public.auth_otps SET used_at = now()
+  WHERE purpose = p_purpose AND student_id = v_sid AND used_at IS NULL;
+
+  v_rnd := extensions.gen_random_bytes(4);
+  v_code := lpad((
+    (get_byte(v_rnd, 0)::bigint * 16777216
+     + get_byte(v_rnd, 1)::bigint * 65536
+     + get_byte(v_rnd, 2)::bigint * 256
+     + get_byte(v_rnd, 3)::bigint) % 1000000
+  )::text, 6, '0');
+
+  INSERT INTO public.auth_otps (id, purpose, student_id, email, code_hash, expires_at)
+  VALUES (
+    v_id, p_purpose, v_sid, v_email,
+    encode(sha256(convert_to(v_code || v_id::text, 'UTF8')), 'hex'),
+    now() + interval '10 minutes'
+  );
+
+  RETURN jsonb_build_object(
+    'status', 'ok', 'otp_id', v_id, 'code', v_code, 'email', v_email, 'name', coalesce(v_name, '')
+  );
+END;
+$fn$;
+
+/** The email could not be sent: the code must not stay usable or count toward the limit. */
+CREATE OR REPLACE FUNCTION public.invalidate_auth_otp(p_otp_id UUID)
+RETURNS VOID
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  DELETE FROM public.auth_otps WHERE id = p_otp_id;
+$fn$;
+
+-- ------------------------------------------------------------ sign in (anon)
+
+/** What the login form should ask for next. */
+CREATE OR REPLACE FUNCTION public.auth_login_state(p_student_id TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_sid TEXT := public.auth_normalize_student_id(p_student_id);
+  v_reg public.student_id_registry%ROWTYPE;
+BEGIN
+  IF v_sid IS NULL THEN
+    RETURN jsonb_build_object('status', 'not_found');
+  END IF;
+  SELECT * INTO v_reg FROM public.student_id_registry WHERE student_id = v_sid;
+  IF NOT FOUND OR v_reg.enabled IS NOT TRUE OR v_reg.claim_status = 'disabled' THEN
+    RETURN jsonb_build_object('status', 'not_found');
+  END IF;
+  IF v_reg.claimed_profile_id IS NULL OR v_reg.claim_status <> 'claimed' THEN
+    RETURN jsonb_build_object('status', 'not_registered');
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.student_credentials WHERE registry_id = v_reg.id) THEN
+    RETURN jsonb_build_object('status', 'has_password');
+  END IF;
+  RETURN jsonb_build_object('status', 'needs_otp');
+END;
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.auth_login_password(p_student_id TEXT, p_password TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_sid TEXT := public.auth_normalize_student_id(p_student_id);
+  v_reg public.student_id_registry%ROWTYPE;
+  v_cred public.student_credentials%ROWTYPE;
+BEGIN
+  IF v_sid IS NULL OR coalesce(p_password, '') = '' THEN
+    RETURN jsonb_build_object('success', false, 'status', 'invalid');
+  END IF;
+  SELECT * INTO v_reg
+  FROM public.student_id_registry
+  WHERE student_id = v_sid AND claim_status = 'claimed' AND claimed_profile_id IS NOT NULL;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'status', 'invalid');
+  END IF;
+  SELECT * INTO v_cred FROM public.student_credentials WHERE registry_id = v_reg.id FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'status', 'password_not_set');
+  END IF;
+  IF v_cred.locked_until IS NOT NULL AND v_cred.locked_until > now() THEN
+    RETURN jsonb_build_object(
+      'success', false, 'status', 'locked',
+      'retry_minutes', greatest(1, ceil(extract(epoch FROM (v_cred.locked_until - now())) / 60)::integer)
+    );
+  END IF;
+
+  IF v_cred.password_hash = extensions.crypt(p_password, v_cred.password_hash) THEN
+    UPDATE public.student_credentials SET failed_attempts = 0, locked_until = NULL WHERE registry_id = v_reg.id;
+    RETURN public.auth_payload(v_reg.claimed_profile_id, public.auth_issue_session(v_reg.claimed_profile_id))
+      || jsonb_build_object('success', true);
+  END IF;
+
+  IF v_cred.failed_attempts + 1 >= 5 THEN
+    UPDATE public.student_credentials
+    SET failed_attempts = 0, locked_until = now() + interval '15 minutes'
+    WHERE registry_id = v_reg.id;
+    RETURN jsonb_build_object('success', false, 'status', 'locked', 'retry_minutes', 15);
+  END IF;
+  UPDATE public.student_credentials SET failed_attempts = failed_attempts + 1 WHERE registry_id = v_reg.id;
+  RETURN jsonb_build_object('success', false, 'status', 'invalid');
+END;
+$fn$;
+
+/** Step "paste the code": checks it without using it up. */
+CREATE OR REPLACE FUNCTION public.auth_check_login_otp(p_student_id TEXT, p_code TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_sid TEXT := public.auth_normalize_student_id(p_student_id);
+  v_status TEXT;
+BEGIN
+  IF v_sid IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'status', 'expired');
+  END IF;
+  v_status := public.auth_check_otp('login', v_sid, p_code, NULL, false);
+  RETURN jsonb_build_object('success', v_status = 'ok', 'status', v_status);
+END;
+$fn$;
+
+/** Step "set a password": the code is used up, the password replaces any old one. */
+CREATE OR REPLACE FUNCTION public.auth_set_password_with_otp(p_student_id TEXT, p_code TEXT, p_password TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_sid TEXT := public.auth_normalize_student_id(p_student_id);
+  v_reg public.student_id_registry%ROWTYPE;
+  v_problem TEXT := public.auth_password_problem(p_password);
+  v_status TEXT;
+BEGIN
+  IF v_sid IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'status', 'expired');
+  END IF;
+  IF v_problem IS NOT NULL THEN
+    RETURN jsonb_build_object('success', false, 'status', 'weak_password', 'message', v_problem);
+  END IF;
+  SELECT * INTO v_reg
+  FROM public.student_id_registry
+  WHERE student_id = v_sid AND claim_status = 'claimed' AND claimed_profile_id IS NOT NULL
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'status', 'expired');
+  END IF;
+
+  v_status := public.auth_check_otp('login', v_sid, p_code, NULL, true);
+  IF v_status <> 'ok' THEN
+    RETURN jsonb_build_object('success', false, 'status', v_status);
+  END IF;
+
+  PERFORM public.auth_store_password(v_reg.id, p_password);
+  -- A new password signs every other device out.
+  DELETE FROM public.student_sessions WHERE profile_id = v_reg.claimed_profile_id;
+  RETURN public.auth_payload(v_reg.claimed_profile_id, public.auth_issue_session(v_reg.claimed_profile_id))
+    || jsonb_build_object('success', true);
+END;
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.auth_logout(p_token TEXT)
+RETURNS VOID
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  DELETE FROM public.student_sessions WHERE token_hash = public.auth_hash_token(p_token);
+$fn$;
+
+/** Re-reads the profile for a stored session; fails when the session is gone. */
+CREATE OR REPLACE FUNCTION public.auth_session_refresh(p_token TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_profile_id UUID := public.auth_session_profile(p_token);
+BEGIN
+  IF v_profile_id IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'status', 'invalid_session');
+  END IF;
+  RETURN public.auth_payload(v_profile_id, p_token) || jsonb_build_object('success', true);
+END;
+$fn$;
+
+-- ----------------------------------------------------------- sign up (anon)
+
+DROP FUNCTION IF EXISTS public.register_student_account(TEXT, TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB);
+
+/**
+ * Creates the account once the emailed code and a password check out. The
+ * profile is published at once and stays unverified until an admin approves the
+ * pending submission (admin_decide_submission), which sets the verified badge.
+ */
+CREATE OR REPLACE FUNCTION public.register_student_account(
+  p_student_id TEXT,
+  p_full_name TEXT,
+  p_phone TEXT,
+  p_batch_id UUID,
+  p_graduation_year INTEGER,
+  p_email TEXT,
+  p_headline TEXT,
+  p_bio TEXT,
+  p_employment JSONB,
+  p_achievements JSONB,
+  p_code TEXT,
+  p_password TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_student_id TEXT := public.auth_normalize_student_id(p_student_id);
+  v_name TEXT := btrim(coalesce(p_full_name, ''));
+  v_phone TEXT;
+  v_email TEXT := public.normalize_email(p_email);
+  v_year INTEGER := p_graduation_year;
+  v_reg public.student_id_registry%ROWTYPE;
+  v_batch public.batches%ROWTYPE;
+  v_profile_id UUID;
+  v_slug TEXT;
+  v_problem TEXT := public.auth_password_problem(p_password);
+  v_status TEXT;
+BEGIN
+  IF v_student_id IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'status', 'not_found');
+  END IF;
+  IF char_length(v_name) < 2 THEN
+    RAISE EXCEPTION 'Full name is required';
+  END IF;
+  v_phone := public.normalize_phone_number(p_phone);
+  IF v_phone IS NULL THEN
+    RAISE EXCEPTION 'Enter a Bangladesh mobile number as 01XXXXXXXXX';
+  END IF;
+  IF v_email IS NULL THEN
+    RAISE EXCEPTION 'Enter a valid email address';
+  END IF;
+  IF v_year IS NOT NULL AND (v_year < 1990 OR v_year > 2100) THEN
+    RAISE EXCEPTION 'Graduation year is not valid';
+  END IF;
+  IF v_problem IS NOT NULL THEN
+    RETURN jsonb_build_object('success', false, 'status', 'weak_password', 'message', v_problem);
+  END IF;
+
+  SELECT * INTO v_reg FROM public.student_id_registry WHERE student_id = v_student_id FOR UPDATE;
+  IF NOT FOUND OR v_reg.enabled IS NOT TRUE OR v_reg.claim_status = 'disabled' THEN
+    RETURN jsonb_build_object('success', false, 'status', 'not_found');
+  END IF;
+  IF v_reg.claimed_profile_id IS NOT NULL THEN
+    RETURN jsonb_build_object('success', false, 'status', 'already_used');
+  END IF;
+
+  v_status := public.auth_check_otp('signup', v_student_id, p_code, v_email, true);
+  IF v_status <> 'ok' THEN
+    RETURN jsonb_build_object('success', false, 'status', v_status);
+  END IF;
+
+  SELECT * INTO v_batch FROM public.batches WHERE id = v_reg.batch_id AND is_active;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'This roll is not attached to an active batch';
+  END IF;
+
+  v_slug := trim(both '-' FROM regexp_replace(lower(v_name), '[^a-z0-9]+', '-', 'g'));
+  IF v_slug = '' THEN
+    v_slug := 'student';
+  END IF;
+  v_slug := v_slug || '-' || substr(v_reg.id::text, 1, 8);
+
+  INSERT INTO public.alumni_profiles (
+    public_slug, full_name, preferred_name, program_id, batch_id, student_id_registry_id,
+    headline, bio, contact_email, phone_local, graduation_year,
+    academic_status, career_status, profile_state, publication_status, verification_status,
+    source_type, published_at
+  ) VALUES (
+    v_slug, v_name, v_name, v_batch.program_id, v_batch.id, v_reg.id,
+    nullif(btrim(coalesce(p_headline, '')), ''), nullif(btrim(coalesce(p_bio, '')), ''), v_email, v_phone,
+    coalesce(v_year, v_batch.graduation_year),
+    NULL, NULL, 'active', 'published', 'unverified',
+    'student_onboarding', now()
+  )
+  RETURNING id INTO v_profile_id;
+
+  UPDATE public.student_id_registry
+  SET official_name = coalesce(official_name, v_name),
+      seed_phone = coalesce(seed_phone, v_phone),
+      normalized_phone = v_phone,
+      claim_status = 'claimed',
+      claimed_profile_id = v_profile_id,
+      claimed_at = now(),
+      updated_at = now()
+  WHERE id = v_reg.id AND claimed_profile_id IS NULL;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'This student ID already has an account';
+  END IF;
+
+  PERFORM public.auth_store_password(v_reg.id, p_password);
+  PERFORM public.replace_submitted_roles(v_profile_id, p_employment);
+  PERFORM public.replace_submitted_achievements(v_profile_id, p_achievements);
+
+  -- The admin queue: approving this submission is "verify this student ID".
+  INSERT INTO public.submissions (
+    profile_id, submission_type, status, source_type, summary, normalized_phone, current_version, submitted_at
+  ) VALUES (
+    v_profile_id, 'new_profile', 'pending', 'student_onboarding', v_name, v_phone, 1, now()
+  );
+
+  RETURN public.auth_payload(v_profile_id, public.auth_issue_session(v_profile_id))
+    || jsonb_build_object('success', true);
+END;
+$fn$;
+
+-- --------------------------------- signed-in RPCs: token instead of phone
+
+DROP FUNCTION IF EXISTS public.login_student_account(TEXT, TEXT);
+DROP FUNCTION IF EXISTS public.member_directory_profiles(TEXT, TEXT);
+DROP FUNCTION IF EXISTS public.save_student_profile(TEXT, TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB, TEXT, TEXT, TEXT);
+DROP FUNCTION IF EXISTS public.set_profile_photo(UUID, TEXT, TEXT);
+DROP FUNCTION IF EXISTS public.replace_submitted_social_links(UUID, TEXT, TEXT, TEXT);
+
+/** Members only: a live session whose profile an admin has verified. */
+CREATE OR REPLACE FUNCTION public.member_directory_profiles(p_token TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_profile_id UUID := public.auth_session_profile(p_token);
+BEGIN
+  IF v_profile_id IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'status', 'invalid_session');
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.alumni_profiles me
+    WHERE me.id = v_profile_id
+      AND me.profile_state = 'active'
+      AND me.publication_status = 'published'
+      AND me.verification_status = 'admin_verified'
+  ) THEN
+    RETURN jsonb_build_object('success', false, 'status', 'not_member');
+  END IF;
+  RETURN jsonb_build_object('success', true, 'profiles', public.directory_profile_rows(true));
+END;
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.save_student_profile(
+  p_token TEXT,
+  p_full_name TEXT,
+  p_batch_id UUID,
+  p_graduation_year INTEGER,
+  p_email TEXT,
+  p_headline TEXT,
+  p_bio TEXT,
+  p_employment JSONB,
+  p_achievements JSONB,
+  p_district TEXT DEFAULT NULL,
+  p_division TEXT DEFAULT NULL,
+  p_upazila TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_profile_id UUID := public.auth_session_profile(p_token);
+  v_name TEXT := btrim(coalesce(p_full_name, ''));
+  v_email TEXT := public.normalize_email(p_email);
+  v_batch public.batches%ROWTYPE;
+  v_year INTEGER := p_graduation_year;
+BEGIN
+  IF v_profile_id IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'status', 'invalid_session');
+  END IF;
+  IF char_length(v_name) < 2 THEN
+    RAISE EXCEPTION 'Full name is required';
+  END IF;
+  IF v_email IS NULL THEN
+    RAISE EXCEPTION 'Enter a valid email address';
+  END IF;
+  IF v_year IS NOT NULL AND (v_year < 1990 OR v_year > 2100) THEN
+    RAISE EXCEPTION 'Graduation year is not valid';
+  END IF;
+  SELECT * INTO v_batch FROM public.batches WHERE id = p_batch_id AND is_active;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Choose a batch';
+  END IF;
+
+  UPDATE public.alumni_profiles
+  SET full_name = v_name,
+      preferred_name = v_name,
+      batch_id = v_batch.id,
+      program_id = v_batch.program_id,
+      graduation_year = v_year,
+      headline = nullif(btrim(coalesce(p_headline, '')), ''),
+      bio = nullif(btrim(coalesce(p_bio, '')), ''),
+      contact_email = v_email,
+      division = coalesce(nullif(btrim(coalesce(p_division, '')), ''), division),
+      district = coalesce(nullif(btrim(coalesce(p_district, '')), ''), district),
+      upazila = coalesce(nullif(btrim(coalesce(p_upazila, '')), ''), upazila),
+      academic_status = NULL,
+      career_status = NULL,
+      updated_at = now()
+  WHERE id = v_profile_id;
+
+  UPDATE public.student_id_registry
+  SET batch_id = v_batch.id, updated_at = now()
+  WHERE claimed_profile_id = v_profile_id;
+
+  PERFORM public.replace_submitted_roles(v_profile_id, p_employment);
+  PERFORM public.replace_submitted_achievements(v_profile_id, p_achievements);
+  RETURN public.auth_payload(v_profile_id, p_token) || jsonb_build_object('success', true);
+END;
+$fn$;
+
+/** Writes a profile's photo path after the caller has been authorized. */
+CREATE OR REPLACE FUNCTION public.auth_write_photo_path(p_profile_id UUID, p_path TEXT)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_path TEXT := btrim(coalesce(p_path, ''));
+BEGIN
+  IF left(v_path, 37) IS DISTINCT FROM p_profile_id::text || '/'
+     OR v_path !~ '^[0-9a-f-]{36}/[0-9a-z-]{8,64}\.jpg$' THEN
+    RAISE EXCEPTION 'Photo path is not valid';
+  END IF;
+  UPDATE public.alumni_profiles
+  SET profile_photo_path = v_path, updated_at = now()
+  WHERE id = p_profile_id;
+END;
+$fn$;
+
+/** Writes a profile's LinkedIn / Facebook links after the caller has been authorized. */
+CREATE OR REPLACE FUNCTION public.auth_write_social_links(p_profile_id UUID, p_linkedin TEXT, p_facebook TEXT)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_linkedin TEXT := nullif(btrim(coalesce(p_linkedin, '')), '');
+  v_facebook TEXT := nullif(btrim(coalesce(p_facebook, '')), '');
+BEGIN
+  IF v_linkedin IS NOT NULL AND v_linkedin !~* '^https?://' THEN
+    v_linkedin := 'https://' || v_linkedin;
+  END IF;
+  IF v_facebook IS NOT NULL AND v_facebook !~* '^https?://' THEN
+    v_facebook := 'https://' || v_facebook;
+  END IF;
+  IF (v_linkedin IS NOT NULL AND (v_linkedin ~ '\s' OR char_length(v_linkedin) > 500))
+     OR (v_facebook IS NOT NULL AND (v_facebook ~ '\s' OR char_length(v_facebook) > 500)) THEN
+    RAISE EXCEPTION 'Enter a valid profile link';
+  END IF;
+
+  DELETE FROM public.profile_social_links
+  WHERE profile_id = p_profile_id AND platform IN ('linkedin', 'facebook');
+
+  IF v_linkedin IS NOT NULL THEN
+    INSERT INTO public.profile_social_links (profile_id, platform, url, label, sort_order)
+    VALUES (p_profile_id, 'linkedin', v_linkedin, 'LinkedIn', 0);
+  END IF;
+  IF v_facebook IS NOT NULL THEN
+    INSERT INTO public.profile_social_links (profile_id, platform, url, label, sort_order)
+    VALUES (p_profile_id, 'facebook', v_facebook, 'Facebook', 1);
+  END IF;
+END;
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.set_profile_photo(p_profile_id UUID, p_token TEXT, p_path TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+BEGIN
+  IF p_profile_id IS NULL OR public.auth_session_profile(p_token) IS DISTINCT FROM p_profile_id THEN
+    RETURN jsonb_build_object('success', false, 'status', 'invalid_session');
+  END IF;
+  PERFORM public.auth_write_photo_path(p_profile_id, p_path);
+  RETURN public.auth_payload(p_profile_id, p_token) || jsonb_build_object('success', true);
+END;
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.replace_submitted_social_links(
+  p_profile_id UUID, p_token TEXT, p_linkedin TEXT, p_facebook TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+BEGIN
+  IF p_profile_id IS NULL OR public.auth_session_profile(p_token) IS DISTINCT FROM p_profile_id THEN
+    RETURN jsonb_build_object('success', false, 'status', 'invalid_session');
+  END IF;
+  PERFORM public.auth_write_social_links(p_profile_id, p_linkedin, p_facebook);
+  RETURN jsonb_build_object('success', true);
+END;
+$fn$;
+
+-- ------------------------------------------------------ admin verification
+
+/** Approving a submission also verifies the student ID: the badge and members-only access. */
+CREATE OR REPLACE FUNCTION public.admin_decide_submission(p_submission_id UUID, p_action TEXT, p_note TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_sub public.submissions%ROWTYPE;
+  v_note TEXT := nullif(btrim(coalesce(p_note, '')), '');
+  v_status TEXT;
+BEGIN
+  IF NOT public.has_admin_access(ARRAY['submissions']::TEXT[]) THEN
+    RAISE EXCEPTION 'Only an Admin can review a submission';
+  END IF;
+  IF p_action NOT IN ('approved', 'rejected', 'returned_for_changes') THEN
+    RAISE EXCEPTION 'Unsupported review action';
+  END IF;
+
+  SELECT * INTO v_sub FROM public.submissions WHERE id = p_submission_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Submission not found';
+  END IF;
+  IF v_sub.status <> 'pending' THEN
+    RAISE EXCEPTION 'Only a pending submission can be reviewed';
+  END IF;
+
+  v_status := CASE p_action
+    WHEN 'approved' THEN 'approved'
+    WHEN 'rejected' THEN 'rejected'
+    ELSE 'in_review'
+  END;
+
+  UPDATE public.submissions
+  SET status = v_status,
+      review_note = coalesce(v_note, 'Reviewed by admin'),
+      reviewed_by = auth.uid(),
+      reviewed_at = now(),
+      updated_at = now()
+  WHERE id = p_submission_id;
+
+  IF p_action = 'approved' AND v_sub.profile_id IS NOT NULL THEN
+    UPDATE public.alumni_profiles
+    SET publication_status = 'published',
+        verification_status = 'admin_verified',
+        published_by = auth.uid(),
+        published_at = coalesce(published_at, now()),
+        updated_at = now()
+    WHERE id = v_sub.profile_id;
+  ELSIF p_action = 'rejected' AND v_sub.profile_id IS NOT NULL THEN
+    UPDATE public.alumni_profiles
+    SET publication_status = 'rejected',
+        updated_at = now()
+    WHERE id = v_sub.profile_id;
+  END IF;
+
+  PERFORM public.write_audit_log(
+    'SUBMISSION_REVIEWED', 'submissions', p_submission_id, v_sub.profile_id, p_submission_id,
+    jsonb_build_object('status', 'pending'),
+    jsonb_build_object('status', v_status, 'note', coalesce(v_note, 'Reviewed by admin'))
+  );
+
+  RETURN jsonb_build_object('success', true, 'status', v_status);
+END;
+$fn$;
+
+-- Everyone published before this change was approved by an admin: they keep the
+-- badge and members-only access.
+UPDATE public.alumni_profiles
+SET verification_status = 'admin_verified'
+WHERE publication_status = 'published' AND verification_status <> 'admin_verified';
+
+-- ---------------------------------------------------------------- grants
+
+REVOKE ALL ON FUNCTION public.auth_normalize_student_id(TEXT) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.auth_hash_token(TEXT) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.auth_session_profile(TEXT) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.auth_issue_session(UUID) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.auth_payload(UUID, TEXT) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.auth_check_otp(TEXT, TEXT, TEXT, TEXT, BOOLEAN) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.auth_password_problem(TEXT) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.auth_store_password(UUID, TEXT) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.auth_write_photo_path(UUID, TEXT) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.auth_write_social_links(UUID, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
+
+REVOKE ALL ON FUNCTION public.issue_auth_otp(TEXT, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.invalidate_auth_otp(UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.issue_auth_otp(TEXT, TEXT, TEXT) TO service_role;
+GRANT EXECUTE ON FUNCTION public.invalidate_auth_otp(UUID) TO service_role;
+
+REVOKE ALL ON FUNCTION public.auth_login_state(TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.auth_login_password(TEXT, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.auth_check_login_otp(TEXT, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.auth_set_password_with_otp(TEXT, TEXT, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.auth_logout(TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.auth_session_refresh(TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.register_student_account(TEXT, TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB, TEXT, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.member_directory_profiles(TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.save_student_profile(TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB, TEXT, TEXT, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.set_profile_photo(UUID, TEXT, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.replace_submitted_social_links(UUID, TEXT, TEXT, TEXT) FROM PUBLIC;
+
+GRANT EXECUTE ON FUNCTION public.auth_login_state(TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.auth_login_password(TEXT, TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.auth_check_login_otp(TEXT, TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.auth_set_password_with_otp(TEXT, TEXT, TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.auth_logout(TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.auth_session_refresh(TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.register_student_account(TEXT, TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB, TEXT, TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.member_directory_profiles(TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.save_student_profile(TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB, TEXT, TEXT, TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.set_profile_photo(UUID, TEXT, TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.replace_submitted_social_links(UUID, TEXT, TEXT, TEXT) TO anon, authenticated;
+
+-- /join and /claim both create the account through register_student_account now
+-- (emailed code + password). submit_alumni_profile claimed a roll with only a phone
+-- number, so it is closed to the public.
+REVOKE ALL ON FUNCTION public.submit_alumni_profile(TEXT, TEXT, UUID, INTEGER, TEXT, TEXT, TEXT, JSONB, JSONB, TEXT, TEXT, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
+
+NOTIFY pgrst, 'reload schema';
+
+-- ==============================================================================
+-- Migration 047
+-- ==============================================================================
+-- Admins can add and manage their own admins.
+--
+-- An admin may create an admin with at most the access they have: a
+-- full-access admin can give anything; any other admin can give only sections
+-- they have themselves. An admin can edit, re-key, turn off and delete only
+-- the admins they created. The Super Admin still manages every admin.
+--
+-- The manage-admin Edge Function now accepts any active admin as caller and
+-- relies on these checks.
+
+-- ---------------------------------------------------------------------------
+-- Checks
+-- ---------------------------------------------------------------------------
+
+-- Whether the caller may give this access to another admin.
+CREATE OR REPLACE FUNCTION public.admin_can_grant(p_full_access BOOLEAN, p_permissions TEXT[])
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  SELECT public.is_super_admin() OR EXISTS (
+    SELECT 1
+    FROM public.user_roles r
+    JOIN public.admin_access a ON a.user_id = r.user_id
+    WHERE r.user_id = auth.uid()
+      AND r.role = 'admin'
+      AND a.is_active
+      AND (
+        a.full_access
+        OR (
+          NOT coalesce(p_full_access, false)
+          AND public.admin_clean_permissions(p_permissions) <@ a.permissions
+        )
+      )
+  );
+$fn$;
+
+-- Whether the caller may change or remove this admin: the Super Admin for
+-- any admin, an active admin only for admins they created.
+CREATE OR REPLACE FUNCTION public.admin_can_manage(p_user_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.admin_access t
+    JOIN public.user_roles tr ON tr.user_id = t.user_id AND tr.role = 'admin'
+    WHERE t.user_id = p_user_id
+      AND (
+        public.is_super_admin()
+        OR (
+          t.created_by = auth.uid()
+          AND t.user_id <> auth.uid()
+          AND public.is_admin_or_super()
+        )
+      )
+  );
+$fn$;
+
+-- Kept for the Edge Function: now means "the caller may manage this admin".
+CREATE OR REPLACE FUNCTION public.admin_is_managed_admin(p_user_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  SELECT public.admin_can_manage(p_user_id);
+$fn$;
+
+-- ---------------------------------------------------------------------------
+-- Management functions
+-- ---------------------------------------------------------------------------
+
+-- The Super Admin sees every admin; an admin sees the admins they created.
+CREATE OR REPLACE FUNCTION public.admin_list_admins()
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_super BOOLEAN := public.is_super_admin();
+BEGIN
+  IF NOT public.is_admin_or_super() THEN
+    RAISE EXCEPTION 'Only an Admin can manage admins';
+  END IF;
+
+  RETURN coalesce((
+    SELECT jsonb_agg(to_jsonb(row_data) ORDER BY row_data.created_at DESC)
+    FROM (
+      SELECT
+        a.user_id,
+        u.email,
+        a.display_name,
+        a.full_access,
+        a.permissions,
+        a.is_active,
+        a.created_at,
+        a.updated_at,
+        u.last_sign_in_at,
+        a.created_by,
+        -- Only the Super Admin is told who added each admin.
+        CASE WHEN v_super THEN cu.email END AS created_by_email,
+        CASE WHEN v_super THEN ca.display_name END AS created_by_name
+      FROM public.admin_access a
+      JOIN public.user_roles r ON r.user_id = a.user_id AND r.role = 'admin'
+      JOIN auth.users u ON u.id = a.user_id
+      LEFT JOIN auth.users cu ON cu.id = a.created_by
+      LEFT JOIN public.admin_access ca ON ca.user_id = a.created_by
+      WHERE v_super OR (a.created_by = auth.uid() AND a.user_id <> auth.uid())
+    ) row_data
+  ), '[]'::jsonb);
+END;
+$fn$;
+
+-- Called by the manage-admin Edge Function right after it creates the auth user.
+CREATE OR REPLACE FUNCTION public.admin_register_admin(
+  p_user_id UUID,
+  p_display_name TEXT,
+  p_full_access BOOLEAN,
+  p_permissions TEXT[]
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_perms TEXT[] := public.admin_clean_permissions(p_permissions);
+  v_row public.admin_access;
+BEGIN
+  IF NOT public.is_admin_or_super() THEN
+    RAISE EXCEPTION 'Only an Admin can manage admins';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM auth.users WHERE id = p_user_id) THEN
+    RAISE EXCEPTION 'Account not found';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.user_roles WHERE user_id = p_user_id) THEN
+    RAISE EXCEPTION 'This account already has a role';
+  END IF;
+  IF NOT coalesce(p_full_access, false) AND cardinality(v_perms) = 0 THEN
+    RAISE EXCEPTION 'Choose at least one section';
+  END IF;
+  IF NOT public.admin_can_grant(p_full_access, v_perms) THEN
+    RAISE EXCEPTION 'You can only give sections you can open yourself';
+  END IF;
+
+  INSERT INTO public.user_roles (user_id, role, granted_by)
+  VALUES (p_user_id, 'admin', auth.uid());
+
+  INSERT INTO public.admin_access (user_id, display_name, full_access, permissions, created_by)
+  VALUES (p_user_id, left(btrim(coalesce(p_display_name, '')), 120), coalesce(p_full_access, false), v_perms, auth.uid())
+  RETURNING * INTO v_row;
+
+  PERFORM public.write_audit_log(
+    'ADMIN_CREATED', 'admin_access', p_user_id, NULL, NULL, NULL,
+    public.admin_audit_payload(v_row)
+  );
+
+  RETURN jsonb_build_object('success', true);
+END;
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.admin_update_admin(
+  p_user_id UUID,
+  p_display_name TEXT,
+  p_full_access BOOLEAN,
+  p_permissions TEXT[],
+  p_is_active BOOLEAN
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_perms TEXT[] := public.admin_clean_permissions(p_permissions);
+  v_before public.admin_access;
+  v_after public.admin_access;
+BEGIN
+  IF NOT public.admin_can_manage(p_user_id) THEN
+    RAISE EXCEPTION 'Admin not found';
+  END IF;
+
+  SELECT a.* INTO v_before
+  FROM public.admin_access a
+  WHERE a.user_id = p_user_id
+  FOR UPDATE;
+
+  IF NOT coalesce(p_full_access, false) AND cardinality(v_perms) = 0 THEN
+    RAISE EXCEPTION 'Choose at least one section';
+  END IF;
+  -- Unchanged access is allowed, so a name fix or turning an admin off still
+  -- works after the caller's own access was narrowed.
+  IF NOT (
+    (coalesce(p_full_access, false) = v_before.full_access AND v_perms = v_before.permissions)
+    OR public.admin_can_grant(p_full_access, v_perms)
+  ) THEN
+    RAISE EXCEPTION 'You can only give sections you can open yourself';
+  END IF;
+
+  UPDATE public.admin_access
+  SET display_name = left(btrim(coalesce(p_display_name, '')), 120),
+      full_access = coalesce(p_full_access, false),
+      permissions = v_perms,
+      is_active = coalesce(p_is_active, true),
+      updated_at = now()
+  WHERE user_id = p_user_id
+  RETURNING * INTO v_after;
+
+  PERFORM public.write_audit_log(
+    'ADMIN_UPDATED', 'admin_access', p_user_id, NULL, NULL,
+    public.admin_audit_payload(v_before),
+    public.admin_audit_payload(v_after)
+  );
+
+  RETURN jsonb_build_object('success', true);
+END;
+$fn$;
+
+-- Removes the admin role. The Edge Function then deletes the auth account.
+-- Admins this admin had created stay, and the Super Admin keeps managing them.
+CREATE OR REPLACE FUNCTION public.admin_remove_admin(p_user_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_before public.admin_access;
+BEGIN
+  IF NOT public.admin_can_manage(p_user_id) THEN
+    RAISE EXCEPTION 'Admin not found';
+  END IF;
+
+  SELECT a.* INTO v_before FROM public.admin_access a WHERE a.user_id = p_user_id;
+
+  UPDATE public.admin_access SET created_by = NULL WHERE created_by = p_user_id;
+  DELETE FROM public.admin_access WHERE user_id = p_user_id;
+  DELETE FROM public.user_roles WHERE user_id = p_user_id AND role = 'admin';
+
+  PERFORM public.write_audit_log(
+    'ADMIN_REMOVED', 'admin_access', p_user_id, NULL, NULL,
+    public.admin_audit_payload(v_before),
+    NULL
+  );
+
+  RETURN jsonb_build_object('success', true);
+END;
+$fn$;
+
+REVOKE ALL ON FUNCTION public.admin_can_grant(BOOLEAN, TEXT[]) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.admin_can_manage(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_can_grant(BOOLEAN, TEXT[]) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_can_manage(UUID) TO authenticated;
+
+-- ==============================================================================
+-- Migration 048
+-- ==============================================================================
+-- Main Super Admin, more Super Admins, and a private main account.
+--
+-- - The account that was the only Super Admin when this ran becomes the
+--   main Super Admin (admin_owner). It is never listed, changed or removed
+--   through the admin functions.
+-- - Only the main Super Admin can make an admin a Super Admin, make a Super
+--   Admin an admin again, or change or delete a Super Admin.
+-- - Other Super Admins never see the main account: it is left out of the
+--   admin list and "added by", and its activity is hidden in the activity
+--   log unless the main Super Admin turns on show_activity. Even then its
+--   email is left out.
+-- - A Super Admin other than the main one can be turned off like an admin.
+
+-- ---------------------------------------------------------------------------
+-- 1. Main Super Admin
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS public.admin_owner (
+  singleton BOOLEAN PRIMARY KEY DEFAULT true CHECK (singleton),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+  -- Whether other admins see the main Super Admin's entries in Activities.
+  show_activity BOOLEAN NOT NULL DEFAULT false,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.admin_owner ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.admin_owner FROM anon, authenticated;
+
+DO $do$
+DECLARE
+  v_count INTEGER;
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.admin_owner) THEN
+    RETURN;
+  END IF;
+  SELECT count(*) INTO v_count FROM public.user_roles WHERE role = 'super_admin';
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'Expected exactly one Super Admin to make the main one, found %', v_count;
+  END IF;
+  INSERT INTO public.admin_owner (user_id)
+  SELECT user_id FROM public.user_roles WHERE role = 'super_admin';
+END;
+$do$;
+
+CREATE OR REPLACE FUNCTION public.admin_owner_id()
+RETURNS UUID
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  SELECT user_id FROM public.admin_owner LIMIT 1;
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.is_main_super_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  SELECT auth.uid() IS NOT NULL AND auth.uid() = public.admin_owner_id();
+$fn$;
+
+-- ---------------------------------------------------------------------------
+-- 2. Role checks: a Super Admin other than the main one needs an active
+--    admin_access row, so turning one off works like turning off an admin.
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.is_super_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.user_roles r
+    WHERE r.user_id = auth.uid()
+      AND r.role = 'super_admin'
+      AND (
+        r.user_id = public.admin_owner_id()
+        OR EXISTS (SELECT 1 FROM public.admin_access a WHERE a.user_id = r.user_id AND a.is_active)
+      )
+  );
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.is_admin_or_super()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  SELECT public.is_super_admin() OR EXISTS (
+    SELECT 1
+    FROM public.user_roles r
+    JOIN public.admin_access a ON a.user_id = r.user_id
+    WHERE r.user_id = auth.uid() AND r.role = 'admin' AND a.is_active
+  );
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.current_admin_access()
+RETURNS JSONB
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  SELECT CASE
+    WHEN r.role = 'super_admin' AND r.user_id = o.user_id THEN jsonb_build_object(
+      'role', 'super_admin',
+      'display_name', '',
+      'full_access', true,
+      'permissions', '[]'::jsonb,
+      'is_active', true,
+      'is_main', true,
+      'show_activity', o.show_activity
+    )
+    WHEN r.role = 'super_admin' AND a.user_id IS NOT NULL THEN jsonb_build_object(
+      'role', 'super_admin',
+      'display_name', a.display_name,
+      'full_access', true,
+      'permissions', '[]'::jsonb,
+      'is_active', a.is_active,
+      'is_main', false
+    )
+    WHEN r.role = 'admin' AND a.user_id IS NOT NULL THEN jsonb_build_object(
+      'role', 'admin',
+      'display_name', a.display_name,
+      'full_access', a.full_access,
+      'permissions', to_jsonb(a.permissions),
+      'is_active', a.is_active,
+      'is_main', false
+    )
+    ELSE NULL
+  END
+  FROM public.user_roles r
+  LEFT JOIN public.admin_access a ON a.user_id = r.user_id
+  LEFT JOIN public.admin_owner o ON true
+  WHERE r.user_id = auth.uid()
+  LIMIT 1;
+$fn$;
+
+-- ---------------------------------------------------------------------------
+-- 3. Who may manage whom
+-- ---------------------------------------------------------------------------
+
+-- Main Super Admin: every admin and Super Admin except itself.
+-- Other Super Admins: admins only.
+-- Admins: only admins they created.
+CREATE OR REPLACE FUNCTION public.admin_can_manage(p_user_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.admin_access t
+    JOIN public.user_roles tr ON tr.user_id = t.user_id AND tr.role IN ('admin', 'super_admin')
+    WHERE t.user_id = p_user_id
+      AND t.user_id <> auth.uid()
+      AND t.user_id IS DISTINCT FROM public.admin_owner_id()
+      AND (
+        public.is_main_super_admin()
+        OR (public.is_super_admin() AND tr.role = 'admin')
+        OR (
+          tr.role = 'admin'
+          AND t.created_by = auth.uid()
+          AND public.is_admin_or_super()
+        )
+      )
+  );
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.admin_audit_payload(p_row public.admin_access)
+RETURNS JSONB
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  SELECT jsonb_build_object(
+    'email', (SELECT u.email FROM auth.users u WHERE u.id = p_row.user_id),
+    'display_name', p_row.display_name,
+    'role', (SELECT r.role FROM public.user_roles r WHERE r.user_id = p_row.user_id),
+    'full_access', p_row.full_access,
+    'permissions', to_jsonb(p_row.permissions),
+    'is_active', p_row.is_active
+  );
+$fn$;
+
+-- Super Admins see every admin and Super Admin except the main one; admins
+-- see the admins they created. can_manage says which rows the caller may change.
+CREATE OR REPLACE FUNCTION public.admin_list_admins()
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_super BOOLEAN := public.is_super_admin();
+  v_main BOOLEAN := public.is_main_super_admin();
+  v_owner UUID := public.admin_owner_id();
+BEGIN
+  IF NOT public.is_admin_or_super() THEN
+    RAISE EXCEPTION 'Only an Admin can manage admins';
+  END IF;
+
+  RETURN coalesce((
+    SELECT jsonb_agg(to_jsonb(row_data) ORDER BY row_data.role DESC, row_data.created_at DESC)
+    FROM (
+      SELECT
+        a.user_id,
+        u.email,
+        r.role,
+        a.display_name,
+        a.full_access,
+        a.permissions,
+        a.is_active,
+        a.created_at,
+        a.updated_at,
+        u.last_sign_in_at,
+        public.admin_can_manage(a.user_id) AS can_manage,
+        -- Only Super Admins are told who added each admin, and only the main
+        -- Super Admin is told when it was the main account.
+        CASE WHEN v_super AND (v_main OR a.created_by IS DISTINCT FROM v_owner) THEN cu.email END AS created_by_email,
+        CASE WHEN v_super AND (v_main OR a.created_by IS DISTINCT FROM v_owner) THEN ca.display_name END AS created_by_name
+      FROM public.admin_access a
+      JOIN public.user_roles r ON r.user_id = a.user_id AND r.role IN ('admin', 'super_admin')
+      JOIN auth.users u ON u.id = a.user_id
+      LEFT JOIN auth.users cu ON cu.id = a.created_by
+      LEFT JOIN public.admin_access ca ON ca.user_id = a.created_by
+      WHERE a.user_id IS DISTINCT FROM v_owner
+        AND a.user_id <> auth.uid()
+        AND (
+          v_super
+          OR (r.role = 'admin' AND a.created_by = auth.uid())
+        )
+    ) row_data
+  ), '[]'::jsonb);
+END;
+$fn$;
+
+-- ---------------------------------------------------------------------------
+-- 4. Changing roles (main Super Admin only)
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.admin_set_role(p_user_id UUID, p_role TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_before public.admin_access;
+  v_old_role TEXT;
+BEGIN
+  IF NOT public.is_main_super_admin() THEN
+    RAISE EXCEPTION 'Only the main Super Admin can change roles';
+  END IF;
+  IF p_role NOT IN ('admin', 'super_admin') THEN
+    RAISE EXCEPTION 'Unknown role';
+  END IF;
+  IF NOT public.admin_can_manage(p_user_id) THEN
+    RAISE EXCEPTION 'Admin not found';
+  END IF;
+
+  SELECT role INTO v_old_role FROM public.user_roles WHERE user_id = p_user_id FOR UPDATE;
+  IF v_old_role = p_role THEN
+    RETURN jsonb_build_object('success', true);
+  END IF;
+
+  SELECT a.* INTO v_before FROM public.admin_access a WHERE a.user_id = p_user_id;
+  UPDATE public.user_roles SET role = p_role WHERE user_id = p_user_id;
+  UPDATE public.admin_access SET updated_at = now() WHERE user_id = p_user_id;
+
+  PERFORM public.write_audit_log(
+    CASE WHEN p_role = 'super_admin' THEN 'ADMIN_PROMOTED' ELSE 'ADMIN_DEMOTED' END,
+    'admin_access', p_user_id, NULL, NULL,
+    public.admin_audit_payload(v_before) || jsonb_build_object('role', v_old_role),
+    public.admin_audit_payload(v_before) || jsonb_build_object('role', p_role)
+  );
+
+  RETURN jsonb_build_object('success', true);
+END;
+$fn$;
+
+-- Removes the admin or Super Admin role. The Edge Function then deletes the
+-- auth account. admin_can_manage keeps Super Admins to the main account.
+CREATE OR REPLACE FUNCTION public.admin_remove_admin(p_user_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_before public.admin_access;
+  v_payload JSONB;
+BEGIN
+  IF NOT public.admin_can_manage(p_user_id) THEN
+    RAISE EXCEPTION 'Admin not found';
+  END IF;
+
+  SELECT a.* INTO v_before FROM public.admin_access a WHERE a.user_id = p_user_id;
+  v_payload := public.admin_audit_payload(v_before);
+
+  UPDATE public.admin_access SET created_by = NULL WHERE created_by = p_user_id;
+  DELETE FROM public.admin_access WHERE user_id = p_user_id;
+  DELETE FROM public.user_roles WHERE user_id = p_user_id AND role IN ('admin', 'super_admin');
+
+  PERFORM public.write_audit_log('ADMIN_REMOVED', 'admin_access', p_user_id, NULL, NULL, v_payload, NULL);
+
+  RETURN jsonb_build_object('success', true);
+END;
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.admin_end_sessions(p_user_id UUID)
+RETURNS VOID
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+  DELETE FROM auth.sessions
+  WHERE user_id = p_user_id
+    AND p_user_id IS DISTINCT FROM public.admin_owner_id()
+    AND EXISTS (
+      SELECT 1 FROM public.user_roles
+      WHERE user_id = p_user_id AND role IN ('admin', 'super_admin')
+    );
+$fn$;
+
+REVOKE ALL ON FUNCTION public.admin_end_sessions(UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_end_sessions(UUID) TO service_role;
+
+-- ---------------------------------------------------------------------------
+-- 5. Activity log privacy for the main Super Admin
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.admin_set_owner_activity_visible(p_visible BOOLEAN)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+BEGIN
+  IF NOT public.is_main_super_admin() THEN
+    RAISE EXCEPTION 'Only the main Super Admin can change this';
+  END IF;
+  UPDATE public.admin_owner SET show_activity = coalesce(p_visible, false), updated_at = now();
+  RETURN jsonb_build_object('success', true, 'show_activity', coalesce(p_visible, false));
+END;
+$fn$;
+
+-- The main Super Admin sees everything. Everyone else does not see entries
+-- made by or about the main account, unless show_activity is on; then they
+-- see them without its email.
+CREATE OR REPLACE FUNCTION public.list_activity_log(p_limit INTEGER DEFAULT 200)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $fn$
+DECLARE
+  v_limit INTEGER := least(greatest(coalesce(p_limit, 200), 1), 300);
+  v_main BOOLEAN := public.is_main_super_admin();
+  v_owner UUID := public.admin_owner_id();
+  v_show BOOLEAN := coalesce((SELECT show_activity FROM public.admin_owner LIMIT 1), false);
+BEGIN
+  IF NOT public.has_admin_access(ARRAY['activities']::TEXT[]) THEN
+    RAISE EXCEPTION 'Only an Admin can read the activity log';
+  END IF;
+
+  RETURN coalesce((
+    SELECT jsonb_agg(to_jsonb(entry) ORDER BY entry.created_at DESC)
+    FROM (
+      SELECT
+        a.id,
+        a.actor_user_id,
+        a.actor_role,
+        CASE WHEN NOT v_main AND a.actor_user_id = v_owner THEN NULL ELSE u.email END AS actor_email,
+        a.action,
+        a.entity_type,
+        a.entity_id,
+        a.profile_id,
+        a.submission_id,
+        CASE WHEN NOT v_main AND (a.actor_user_id = v_owner OR a.entity_id = v_owner)
+          THEN a.before_data - 'email' ELSE a.before_data END AS before_data,
+        CASE WHEN NOT v_main AND (a.actor_user_id = v_owner OR a.entity_id = v_owner)
+          THEN a.after_data - 'email' ELSE a.after_data END AS after_data,
+        a.source,
+        a.metadata,
+        a.created_at
+      FROM public.audit_logs a
+      LEFT JOIN auth.users u ON u.id = a.actor_user_id
+      WHERE v_main
+        OR v_show
+        OR (
+          a.actor_user_id IS DISTINCT FROM v_owner
+          AND a.entity_id IS DISTINCT FROM v_owner
+        )
+      ORDER BY a.created_at DESC
+      LIMIT v_limit
+    ) entry
+  ), '[]'::jsonb);
+END;
+$fn$;
+
+REVOKE ALL ON FUNCTION public.admin_owner_id() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.is_main_super_admin() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.admin_set_role(UUID, TEXT) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.admin_set_owner_activity_visible(BOOLEAN) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_main_super_admin() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_set_role(UUID, TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_set_owner_activity_visible(BOOLEAN) TO authenticated;

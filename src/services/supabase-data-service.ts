@@ -26,6 +26,7 @@ import {
   EMPLOYMENT_TYPE_LABELS} from '../types/database.types';
 import { ComprehensiveAlumniRecord } from '../data/mock-dataset';
 import { isValidUUID } from '../lib/uuid';
+import { clearStudentSession } from '../lib/session';
 
 /** employment_types.slug ('full-time', 'founder', …) to the app's EmploymentType. */
 function employmentTypeFromSlug(slug?: string | null): EmploymentType | undefined {
@@ -187,19 +188,18 @@ export class SupabaseDataService {
   }
 
   /**
-   * Full published records plus phone and email for an approved member. The database checks the
-   * student ID + phone and that the caller's own profile is active and published.
+   * Full published records plus phone and email for a verified member. The database checks the
+   * session token and that the caller's own profile is published and admin-verified.
+   * An expired or unknown token logs the browser out.
    */
-  public async fetchMemberProfiles(studentId: string, phone: string): Promise<RemoteFetch<ComprehensiveAlumniRecord[]>> {
+  public async fetchMemberProfiles(token: string): Promise<RemoteFetch<ComprehensiveAlumniRecord[]>> {
     const client = getSupabase();
     if (!this.isConnected() || !client) return { ok: false, data: [] };
 
     try {
-      const { data, error } = await client.rpc('member_directory_profiles', {
-        p_student_id: studentId.replace(/\D/g, ''),
-        p_phone: phone,
-      });
-      const result = (data || null) as { success?: boolean; profiles?: unknown[] } | null;
+      const { data, error } = await client.rpc('member_directory_profiles', { p_token: token });
+      const result = (data || null) as { success?: boolean; status?: string; profiles?: unknown[] } | null;
+      if (result?.status === 'invalid_session') clearStudentSession();
       if (error || !result?.success) return { ok: false, data: [] };
       return { ok: true, data: (result.profiles || []).map((row: any) => this.mapSupabaseRowToRecord(row)) };
     } catch (err: any) {
