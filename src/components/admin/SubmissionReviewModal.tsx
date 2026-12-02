@@ -122,10 +122,10 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({ ta
       const emailNote = await adminProfileService.decideSubmission(
         target.submissionId,
         action,
-        note.trim() || (action === 'approved' ? 'Approved and published to directory.' : 'Rejected by admin'),
+        note.trim() || (action === 'approved' ? 'Verified by admin; profile gets the verified badge.' : 'Rejected by admin'),
       );
       onDone(action === 'approved'
-        ? `${name} is approved and published. ${emailNote}`.trim()
+        ? `${name} is verified: the badge is on and members-only pages are open. ${emailNote}`.trim()
         : `${name}'s submission was rejected.`);
       onClose();
     } catch (err) {
@@ -370,7 +370,7 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({ ta
                     disabled={busy || !payload}
                     className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-semibold bg-[#059669] hover:bg-[#10B981] text-white shadow-md shadow-emerald-900/30 cursor-pointer disabled:opacity-50"
                   >
-                    <Check className="w-4 h-4" /> Approve
+                    <Check className="w-4 h-4" /> Verify &amp; approve
                   </button>
                 </div>
               )}

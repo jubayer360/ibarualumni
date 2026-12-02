@@ -29,9 +29,9 @@ const GateContent: React.FC<MembersOnlyProps> = ({ onNavigate, message }) => {
   if (signedIn) {
     return (
       <>
-        <h2 className="text-base font-bold text-white">Awaiting approval</h2>
+        <h2 className="text-base font-bold text-white">Awaiting verification</h2>
         <p className="mt-1.5 text-xs text-slate-400 leading-relaxed">
-          Your profile is under review. Contact details, batches, analytics, and company alumni open once an admin approves it.
+          Your profile is live. Contact details, batches, analytics, and company alumni open once an admin verifies your student ID.
         </p>
       </>
     );

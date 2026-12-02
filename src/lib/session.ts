@@ -6,6 +6,11 @@ export const MEMBER_ACCESS_KEY = 'iba_member_access';
 export interface StudentSession {
   profileId: string;
   studentId: string;
+  /** Server-issued session token; it replaces the phone number as the credential. */
+  token: string;
+  /** 'admin_verified' once an admin has verified the student ID (badge + members-only pages). */
+  verificationStatus: string;
+  /** Contact phone shown on the profile form. Not a credential. */
   phone: string;
   displayName: string;
   batchId: string;
@@ -54,7 +59,9 @@ export function setStudentSession(session: StudentSession) {
 export function getStudentSession(): StudentSession | null {
   try {
     const raw = localStorage.getItem(SESSION_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as StudentSession) : null;
+    const session = raw ? (JSON.parse(raw) as StudentSession) : null;
+    // A login saved before password sign-in has no token: log in again.
+    return session?.token ? session : null;
   } catch {
     return null;
   }
