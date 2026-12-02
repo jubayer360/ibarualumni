@@ -56,7 +56,7 @@ export const BatchDirectoryView: React.FC<BatchDirectoryViewProps> = ({
           Batches
         </h1>
         <p className="text-base sm:text-lg text-slate-200 font-medium mb-1">
-          Every cohort. One IBA network.
+          Every cohort. One IBA, One Network.
         </p>
         <p className="text-xs sm:text-sm text-slate-400 font-normal max-w-3xl leading-relaxed">
           Batches are cohorts in the alumni directory. A person’s studies or work are recorded on their profile, not as a label on the batch.
