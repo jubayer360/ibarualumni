@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
-import { CalendarDays, ExternalLink, MapPin, Plus, ListPlus, Pencil, Trash2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Bookmark, BookmarkCheck, CalendarDays, EyeOff, ExternalLink, MapPin, Plus, ListPlus, Pencil, Search, Trash2 } from 'lucide-react';
+import { getStudentSession } from '../../lib/session';
 import {
   Opportunity,
   OpportunityInput,
@@ -14,7 +15,18 @@ import {
 import { Avatar, EmptyState, Field, Notice, Panel, SectionTitle, dangerBtn, formatDate, ghostBtn, greenBtn, inputCls } from './ui';
 import { addToApplicationTracker, todayIso } from './trackerTemplates';
 
-type Filter = 'all' | OpportunityKind | 'mine';
+type Filter = 'all' | OpportunityKind | 'saved' | 'mine';
+type Sort = 'newest' | 'deadline';
+
+// Saved and hidden posts are personal and light, so they live on this device
+// (like Handshake's saved jobs, without needing a new table).
+const prefKey = (k: string) => `iba_opps_${k}_${getStudentSession()?.profileId || 'guest'}`;
+function loadSet(k: string): Set<string> {
+  try { return new Set(JSON.parse(localStorage.getItem(prefKey(k)) || '[]')); } catch { return new Set(); }
+}
+function storeSet(k: string, v: Set<string>) {
+  try { localStorage.setItem(prefKey(k), JSON.stringify([...v])); } catch { /* ignore */ }
+}
 
 export const OpportunitiesBoard: React.FC<{ onOpenTrackers?: () => void }> = ({ onOpenTrackers }) => {
   const [data, setData] = useState<{ can_post: boolean; opportunities: Opportunity[] } | null>(null);
@@ -24,6 +36,16 @@ export const OpportunitiesBoard: React.FC<{ onOpenTrackers?: () => void }> = ({ 
   const [editing, setEditing] = useState<OpportunityInput | null>(null);
   const [added, setAdded] = useState<Record<string, boolean>>({});
   const [flash, setFlash] = useState('');
+  const [query, setQuery] = useState('');
+  const [place, setPlace] = useState('');
+  const [sort, setSort] = useState<Sort>('newest');
+  const [saved, setSaved] = useState(() => loadSet('saved'));
+  const [hidden, setHidden] = useState(() => loadSet('hidden'));
+  const [showHidden, setShowHidden] = useState(false);
+  const toggle = (k: 'saved' | 'hidden', id: string) => {
+    const set = k === 'saved' ? setSaved : setHidden;
+    set((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); storeSet(k, next); return next; });
+  };
 
   const refresh = async () => {
     try {
@@ -39,10 +61,22 @@ export const OpportunitiesBoard: React.FC<{ onOpenTrackers?: () => void }> = ({ 
     void refresh();
   }, []);
 
+  const places = useMemo(() => [...new Set((data?.opportunities || []).map((o) => o.location?.split(',')[0].trim()).filter(Boolean) as string[])].sort(), [data]);
+
   if (blocked) return <EmptyState title="For verified members" body="The opportunities board opens once an admin verifies your profile." />;
   if (!data) return <div className="min-h-[30vh]" role="status" aria-label="Loading" />;
 
-  const list = data.opportunities.filter((o) => (filter === 'all' ? o.is_open || o.is_mine : filter === 'mine' ? o.is_mine : o.kind === filter && o.is_open));
+  const q = query.trim().toLowerCase();
+  const base = data.opportunities
+    .filter((o) => (filter === 'all' ? o.is_open || o.is_mine : filter === 'mine' ? o.is_mine : filter === 'saved' ? saved.has(o.id) : o.kind === filter && o.is_open))
+    .filter((o) => !q || [o.title, o.organization, o.location, o.description].some((v) => v?.toLowerCase().includes(q)))
+    .filter((o) => !place || o.location?.toLowerCase().startsWith(place.toLowerCase()));
+  const hiddenCount = filter === 'saved' || filter === 'mine' ? 0 : base.filter((o) => hidden.has(o.id)).length;
+  const list = base
+    .filter((o) => showHidden || filter === 'saved' || filter === 'mine' || !hidden.has(o.id))
+    .sort((a, b) => sort === 'deadline'
+      ? (a.deadline && a.deadline >= todayIso() ? a.deadline : '9999') < (b.deadline && b.deadline >= todayIso() ? b.deadline : '9999') ? -1 : 1
+      : a.created_at < b.created_at ? 1 : -1);
 
   const addToTracker = async (o: Opportunity) => {
     try {
@@ -68,6 +102,7 @@ export const OpportunitiesBoard: React.FC<{ onOpenTrackers?: () => void }> = ({ 
             ['all', 'All'],
             ['job', 'Jobs'],
             ['internship', 'Internships'],
+            ['saved', `Saved${saved.size ? ` ${saved.size}` : ''}`],
             ...(data.can_post ? [['mine', 'My posts']] : []),
           ] as Array<[Filter, string]>).map(([id, label]) => (
             <button
@@ -88,6 +123,28 @@ export const OpportunitiesBoard: React.FC<{ onOpenTrackers?: () => void }> = ({ 
           </button>
         )}
       </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto_auto] gap-2">
+        <div className="relative">
+          <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search role, company or keyword" className={`${inputCls} mt-0 pl-9`} />
+        </div>
+        <div className="grid grid-cols-2 sm:contents gap-2">
+          <select aria-label="Location" value={place} onChange={(e) => setPlace(e.target.value)} className={`${inputCls} mt-0 sm:w-40`}>
+            <option value="">All locations</option>
+            {places.map((p) => <option key={p} value={p}>{p}</option>)}
+          </select>
+          <select aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value as Sort)} className={`${inputCls} mt-0 sm:w-44`}>
+            <option value="newest">Newest first</option>
+            <option value="deadline">Deadline soonest</option>
+          </select>
+        </div>
+      </div>
+      {hiddenCount > 0 && (
+        <p className="text-[11px] text-slate-500">
+          {hiddenCount} hidden. <button type="button" onClick={() => setShowHidden((v) => !v)} className="underline cursor-pointer hover:text-white">{showHidden ? 'Hide them again' : 'Show them'}</button>
+        </p>
+      )}
 
       {error && <Notice tone="error">{error}</Notice>}
       {flash && (
@@ -110,8 +167,8 @@ export const OpportunitiesBoard: React.FC<{ onOpenTrackers?: () => void }> = ({ 
 
       {list.length === 0 ? (
         <EmptyState
-          title={filter === 'mine' ? 'You have not posted yet' : 'No open opportunities right now'}
-          body={data.can_post ? 'Know of a role at your company? Post it for IBA students.' : 'Alumni share jobs and internships here. Check back soon.'}
+          title={filter === 'mine' ? 'You have not posted yet' : filter === 'saved' ? 'Nothing saved yet' : q || place ? 'No matches' : 'No open opportunities right now'}
+          body={filter === 'saved' ? 'Tap the bookmark on a post to keep it here.' : q || place ? 'Try another keyword or location.' : data.can_post ? 'Know of a role at your company? Post it for IBA students.' : 'Alumni share jobs and internships here. Check back soon.'}
         />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
@@ -128,9 +185,22 @@ export const OpportunitiesBoard: React.FC<{ onOpenTrackers?: () => void }> = ({ 
                       </span>
                       {!o.is_open && <span className="rounded-full border px-2 py-0.5 text-[11px] font-semibold bg-slate-800 text-slate-300 border-slate-700">Closed</span>}
                       {closingSoon && o.is_open && <span className="text-[11px] font-semibold text-amber-300">Closing soon</span>}
+                      {(Date.now() - new Date(o.created_at).getTime()) / 86400000 < 3 && <span className="text-[11px] font-semibold text-[#38bdf8]">New</span>}
                     </div>
                     <h3 className="font-display text-base sm:text-lg font-bold text-white mt-2">{o.title}</h3>
                     <p className="text-sm text-slate-300">{o.organization}</p>
+                  </div>
+                  <div className="flex shrink-0 gap-1">
+                    <button type="button" aria-label={saved.has(o.id) ? 'Remove from saved' : 'Save'} aria-pressed={saved.has(o.id)} onClick={() => toggle('saved', o.id)}
+                      className={`w-8 h-8 rounded-lg border flex items-center justify-center cursor-pointer ${saved.has(o.id) ? 'border-[#38bdf8]/50 text-[#38bdf8] bg-[#38bdf8]/10' : 'border-slate-800 text-slate-400 hover:text-white'}`}>
+                      {saved.has(o.id) ? <BookmarkCheck className="w-4 h-4" /> : <Bookmark className="w-4 h-4" />}
+                    </button>
+                    {!o.is_mine && (
+                      <button type="button" aria-label={hidden.has(o.id) ? 'Unhide' : 'Hide this post'} title={hidden.has(o.id) ? 'Unhide' : 'Not for me'} onClick={() => toggle('hidden', o.id)}
+                        className={`w-8 h-8 rounded-lg border flex items-center justify-center cursor-pointer ${hidden.has(o.id) ? 'border-amber-400/50 text-amber-300' : 'border-slate-800 text-slate-400 hover:text-white'}`}>
+                        <EyeOff className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-slate-400">

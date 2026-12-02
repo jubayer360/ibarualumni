@@ -59,14 +59,29 @@ export const AskAlumnus: React.FC = () => {
     void refreshInbox();
   }, []);
 
+  const [sector, setSector] = useState('');
+  const [batch, setBatch] = useState('');
+  const [working, setWorking] = useState(false);
+
+  const batches = useMemo(() => [...new Set((alumni || []).map((a) => a.batch_name).filter(Boolean) as string[])].sort(byBatch), [alumni]);
+  const sectorCounts = useMemo(() => {
+    const c: Record<string, number> = {};
+    for (const a of alumni || []) { const s = sectorOf(a); if (s) c[s] = (c[s] || 0) + 1; }
+    return c;
+  }, [alumni]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!alumni) return [];
-    if (!q) return alumni;
-    return alumni.filter((a) =>
-      [a.full_name, a.batch_name, a.current_role?.title, a.current_role?.organization].some((v) => v?.toLowerCase().includes(q))
-    );
-  }, [alumni, query]);
+    return alumni
+      .filter((a) => !q || [a.full_name, a.batch_name, a.current_role?.title, a.current_role?.organization].some((v) => v?.toLowerCase().includes(q)))
+      .filter((a) => !sector || sectorOf(a) === sector)
+      .filter((a) => !batch || a.batch_name === batch)
+      .filter((a) => !working || !!personRole(a))
+      // People with a current role first: they are the ones students most want to reach.
+      .sort((a, b) => Number(!!personRole(b)) - Number(!!personRole(a)) || a.full_name.localeCompare(b.full_name));
+  }, [alumni, query, sector, batch, working]);
+  const filtering = !!(query.trim() || sector || batch || working);
 
   // You are left out of this list (you can't ask yourself), which looks like a
   // broken search when you type your own name, so say so.
@@ -128,8 +143,30 @@ export const AskAlumnus: React.FC = () => {
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name, company, role or batch" className={`${inputCls} mt-0 pl-9`} />
           </div>
           {alumni && alumni.length > 0 && (
+            <div className="space-y-2">
+              <div className="no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 flex gap-1.5 overflow-x-auto">
+                {SECTORS.filter((x) => sectorCounts[x.id]).map((x) => (
+                  <button key={x.id} type="button" aria-pressed={sector === x.id} onClick={() => setSector(sector === x.id ? '' : x.id)}
+                    className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold cursor-pointer ${sector === x.id ? 'border-[#2dd4bf]/60 bg-[#2dd4bf]/15 text-white' : 'border-slate-800 bg-slate-900/70 text-slate-300'}`}>
+                    {x.label} <span className="text-slate-500">{sectorCounts[x.id]}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <select aria-label="Batch" value={batch} onChange={(e) => setBatch(e.target.value)} className={`${inputCls} mt-0 w-auto py-1.5 text-xs`}>
+                  <option value="">All batches</option>
+                  {batches.map((b) => <option key={b} value={b}>{b}</option>)}
+                </select>
+                <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                  <input type="checkbox" checked={working} onChange={(e) => setWorking(e.target.checked)} className="accent-[#157F4A]" /> Currently working
+                </label>
+                {filtering && <button type="button" onClick={() => { setQuery(''); setSector(''); setBatch(''); setWorking(false); }} className="text-xs text-slate-400 hover:text-white underline cursor-pointer">Clear</button>}
+              </div>
+            </div>
+          )}
+          {alumni && alumni.length > 0 && (
             <p className="text-[11px] text-slate-500">
-              {query.trim() ? `${filtered.length} of ${alumni.length} alumni` : `${alumni.length} alumni you can ask`}
+              {filtering ? `${filtered.length} of ${alumni.length} alumni` : `${alumni.length} alumni you can ask`}
             </p>
           )}
           {alumni === null ? (
@@ -194,6 +231,51 @@ export const AskAlumnus: React.FC = () => {
   );
 };
 
+// ------------------------------------------------------------ helpers
+
+/** Sector from the current employer and title, for the filter chips. */
+const SECTORS: Array<{ id: string; label: string; re: RegExp }> = [
+  { id: 'bank', label: 'Banking & finance', re: /bank|finance|financial|insurance|securities|capital|brokerage|leasing|investment|audit|accounts?/i },
+  { id: 'fmcg', label: 'FMCG & retail', re: /unilever|nestl|bat\b|tobacco|reckitt|pran|akij|square (?:toiletries|food)|marico|fmcg|foods?|beverage|retail|consumer/i },
+  { id: 'telco', label: 'Telecom & tech', re: /grameenphone|robi|banglalink|teletalk|telecom|software|tech|digital|it\b|bkash|nagad|developer|engineer|data/i },
+  { id: 'pharma', label: 'Pharma & health', re: /pharma|health|hospital|medical|beximco|incepta|renata/i },
+  { id: 'consult', label: 'Consulting', re: /consult|advis|kpmg|pwc|deloitte|ey\b|lightcastle/i },
+  { id: 'gov', label: 'Government', re: /government|ministry|bcs|bangladesh bank|civil service|officer \(bcs\)|upazila|deputy commissioner/i },
+  { id: 'edu', label: 'Academia', re: /university|lecturer|professor|school|college|teacher|faculty/i },
+  { id: 'dev', label: 'NGO & development', re: /brac(?! bank)|ngo|foundation|unicef|undp|usaid|world bank|development|care bangladesh/i },
+  { id: 'biz', label: 'Entrepreneurs', re: /founder|owner|entrepreneur|proprietor|ceo/i },
+];
+
+function sectorOf(a: PersonCard): string {
+  const text = `${a.current_role?.title || ''} ${a.current_role?.organization || ''}`;
+  if (!text.trim()) return '';
+  return SECTORS.find((x) => x.re.test(text))?.id || '';
+}
+
+/** Oldest batch number first is less useful than newest: sort by the number in the name, descending. */
+function byBatch(a: string, b: string): number {
+  const n = (s: string) => Number((s.match(/\d+/) || ['0'])[0]);
+  return n(b) - n(a) || a.localeCompare(b);
+}
+
+/** ADPList-style structured request: who you are, the ask, the context, and the time frame. */
+function composeTemplate(kind: AdviceKind, to: PersonCard): { subject: string; message: string } {
+  const me = getStudentSession();
+  const first = to.full_name.split(' ')[0];
+  const intro = `Dear ${first},\n\nI am ${me?.displayName || '[your name]'} from ${me?.batchName || '[your batch]'}, IBA RU.`;
+  const org = to.current_role?.organization;
+  if (kind === 'cv_review') {
+    return {
+      subject: 'CV review before applications',
+      message: `${intro} I am applying for [role] at [companies] and would value your eye on my CV.\n\nWhat I'd like feedback on:\n1. Does the first half page show I fit the role?\n2. Which points are weak or missing?\n\nMy deadline is [date]. My CV link is below. Even a few lines would help a lot.\n\nThank you,\n${me?.displayName || ''}`,
+    };
+  }
+  return {
+    subject: org ? `Advice on a career at ${org}` : 'Career advice',
+    message: `${intro} I am interested in [field / role]${org ? ` and saw that you work at ${org}` : ''}.\n\nMy question:\n[one or two specific questions]\n\nWhat I have done so far:\n[courses, internships, what you have tried]\n\nIf you have 15 minutes for a short call or a few lines of reply in the next [two weeks], I would be very grateful.\n\nThank you,\n${me?.displayName || ''}`,
+  };
+}
+
 const Compose: React.FC<{ to: PersonCard; onClose: () => void; onSent: () => void }> = ({ to, onClose, onSent }) => {
   const [kind, setKind] = useState<AdviceKind>('advice');
   const [subject, setSubject] = useState('');
@@ -201,6 +283,11 @@ const Compose: React.FC<{ to: PersonCard; onClose: () => void; onSent: () => voi
   const [cvLink, setCvLink] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const useTemplate = () => {
+    const t = composeTemplate(kind, to);
+    setSubject((s) => s || t.subject);
+    setMessage(t.message);
+  };
 
   return (
     <Panel>
@@ -233,8 +320,14 @@ const Compose: React.FC<{ to: PersonCard; onClose: () => void; onSent: () => voi
           <input required maxLength={160} value={subject} onChange={(e) => setSubject(e.target.value)} placeholder={kind === 'cv_review' ? 'CV review for MTO applications' : 'Advice on starting a career in banking'} className={inputCls} />
         </Field>
         <Field label="Message" hint="Say who you are, what you need and by when. Short and specific gets answered.">
-          <textarea required rows={5} maxLength={3000} value={message} onChange={(e) => setMessage(e.target.value)} className={inputCls} />
+          <textarea required rows={7} maxLength={3000} value={message} onChange={(e) => setMessage(e.target.value)} className={inputCls} />
         </Field>
+        <div className="flex flex-wrap items-center gap-3 -mt-1">
+          <button type="button" onClick={useTemplate} className={ghostBtn}>Use a guided template</button>
+          <span className={`text-[11px] ${message.length > 1200 ? 'text-amber-300' : 'text-slate-500'}`}>
+            {message.trim() ? message.trim().split(/\s+/).length : 0} words{message.length > 1200 ? ': long messages get fewer replies' : ''}
+          </span>
+        </div>
         {kind === 'cv_review' && (
           <Field label="Link to your CV" hint="A Google Drive or Dropbox link set to 'anyone with the link can view'.">
             <input type="url" maxLength={500} value={cvLink} onChange={(e) => setCvLink(e.target.value)} placeholder="https://" className={inputCls} />
