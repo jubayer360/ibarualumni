@@ -18,21 +18,36 @@ const lg = (id: string, stops: Array<[number, string, number?]>, x2 = 0, y2 = 1)
 function defs(p: string, top: string, bottom: string): string {
   return `<defs>
     ${lg(`${p}bg`, [[0, top], [1, bottom]])}
-    <radialGradient id="${p}glow" cx="0.5" cy="0" r="0.8"><stop offset="0" stop-color="#fff" stop-opacity="0.5"/><stop offset="0.55" stop-color="#fff" stop-opacity="0.08"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-    ${lg(`${p}rim`, [[0, '#ffffff', 0.7], [0.45, '#ffffff', 0.08], [1, '#000000', 0.28]])}
+    <radialGradient id="${p}glow" cx="0.5" cy="0" r="0.8"><stop offset="0" stop-color="#fff" stop-opacity="0.6"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    ${lg(`${p}rim`, [[0, '#ffffff', 0.85], [0.3, '#ffffff', 0.12], [0.75, '#000000', 0.05], [1, '#000000', 0.35]])}
+    ${lg(`${p}shade`, [[0, '#000000', 0], [0.55, '#000000', 0], [1, '#000000', 0.28]])}
+    ${lg(`${p}slab`, [[0, bottom], [1, '#000000']])}
     ${lg(`${p}paper`, [[0, '#ffffff'], [1, '#e6ebf1']])}
     ${lg(`${p}line`, [[0, '#cfd6df'], [1, '#b7c0cc']])}
     ${lg(`${p}metal`, [[0, '#f8fafc'], [0.5, '#cbd5e1'], [1, '#94a3b8']])}
     ${lg(`${p}gold`, [[0, '#fde68a'], [0.5, '#f5b83d'], [1, '#c98a12']])}
-    <filter id="${p}sh" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="2.4" stdDeviation="2.2" flood-color="#000" flood-opacity="0.32"/></filter>
+    <filter id="${p}sh" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.5" result="b"/>
+      <feOffset in="b" dy="1.7" result="bd"/><feComposite in="SourceAlpha" in2="bd" operator="out" result="topEdge"/>
+      <feFlood flood-color="#fff" flood-opacity="0.85" result="w"/><feComposite in="w" in2="topEdge" operator="in" result="hl"/>
+      <feOffset in="b" dy="-1.7" result="bu"/><feComposite in="SourceAlpha" in2="bu" operator="out" result="botEdge"/>
+      <feFlood flood-color="#000" flood-opacity="0.3" result="k"/><feComposite in="k" in2="botEdge" operator="in" result="dk"/>
+      <feGaussianBlur in="SourceAlpha" stdDeviation="2.4" result="sb"/><feOffset in="sb" dy="2.8" result="so"/>
+      <feFlood flood-color="#000" flood-opacity="0.38" result="sk"/><feComposite in="sk" in2="so" operator="in" result="drop"/>
+      <feMerge><feMergeNode in="drop"/><feMergeNode in="SourceGraphic"/><feMergeNode in="dk"/><feMergeNode in="hl"/></feMerge>
+    </filter>
     <filter id="${p}soft" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="1.2" stdDeviation="1" flood-color="#000" flood-opacity="0.25"/></filter>
   </defs>`;
 }
 
 function tile(p: string): string {
-  return `<rect x="4" y="4" width="92" height="92" rx="24" fill="url(#${p}bg)"/>
-    <rect x="4" y="4" width="92" height="92" rx="24" fill="url(#${p}glow)"/>
-    <rect x="4.6" y="4.6" width="90.8" height="90.8" rx="23.4" fill="none" stroke="url(#${p}rim)" stroke-width="1.2"/>`;
+  // A thick rounded slab (the darker base peeking out below), then the face
+  // with a soft top glow, a bottom shade and a bright rim along the top edge.
+  return `<rect x="4" y="6.5" width="92" height="90" rx="24" fill="url(#${p}slab)" opacity="0.9"/>
+    <rect x="4" y="4" width="92" height="90" rx="24" fill="url(#${p}bg)"/>
+    <rect x="4" y="4" width="92" height="90" rx="24" fill="url(#${p}glow)"/>
+    <rect x="4" y="4" width="92" height="90" rx="24" fill="url(#${p}shade)"/>
+    <rect x="4.7" y="4.7" width="90.6" height="88.6" rx="23.3" fill="none" stroke="url(#${p}rim)" stroke-width="1.4"/>`;
 }
 
 const ICONS: Record<AppIconId, { top: string; bottom: string; art: (p: string) => string }> = {
