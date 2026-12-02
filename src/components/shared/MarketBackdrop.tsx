@@ -239,7 +239,7 @@ export const MarketBackdrop: React.FC = memo(() => {
           pathLength={1}
           fill="none"
           stroke={`url(#${GRAD}-line)`}
-          strokeOpacity="0.3"
+          strokeOpacity="0.22"
           strokeWidth="1.25"
           vectorEffect="non-scaling-stroke"
         />

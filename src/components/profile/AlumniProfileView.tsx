@@ -16,6 +16,9 @@ import { useCheckingMemberAccess, useFullDirectory } from '../../lib/directory-a
 import { AlumniProfileDisplay } from './AlumniProfileDisplay';
 import { ContactInfo } from './ContactInfo';
 import { AppTab } from '../../lib/router';
+import { CompanyLogo } from '../shared/CompanyLogo';
+import { VerifiedBadge } from '../shared/VerifiedBadge';
+import { MembersOnlyCard } from '../shared/MembersOnlyGate';
 
 interface AlumniProfileViewProps {
   slug: string;
@@ -38,8 +41,9 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
 }) => {
   useLiveRecords();
   const fullDirectory = useFullDirectory();
+  const checkingAccess = useCheckingMemberAccess();
   // Still checking, or let in from the last visit while the member records (with contacts) load.
-  const contactLoading = useCheckingMemberAccess() || (fullDirectory && profileService.getAccessMode() !== 'member');
+  const contactLoading = checkingAccess || (fullDirectory && profileService.getAccessMode() !== 'member');
   const [suggestOpen, setSuggestOpen] = useState(false);
   const [suggestSent, setSuggestSent] = useState(false);
   const [suggesterName, setSuggesterName] = useState('');
@@ -83,6 +87,14 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
   const batch = batchService.getBatchById(profile.batch_id);
   const organizations = organizationService.getAllOrganizations();
 
+  const openCompany = () => {
+    if (!profile.current_organization_name) return;
+    const org = profile.current_organization_id
+      ? organizationService.getOrganizationById(profile.current_organization_id)
+      : organizationService.findCanonicalOrganization(profile.current_organization_name);
+    onSelectCompany(org ? org.slug : profile.current_organization_name.toLowerCase().replace(/\s+/g, '-'));
+  };
+
   const submitSuggestion = (event: React.FormEvent) => {
     event.preventDefault();
     submissionService.submitProfile({
@@ -113,9 +125,8 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
   const activities = customJourney.length > 0 ? customJourney : (record.activities || []);
   const jobFunction = customFieldService.getJobFunction(profile.id) || '';
 
-  return (
-    <div className="w-full max-w-4xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3.5 flex flex-col justify-start animate-in fade-in duration-200">
-      {/* 1. Header Navigation Bar: Back link + subtle Prev/Next controls */}
+  // Header navigation: back link + subtle Prev/Next controls
+  const navBar = (
       <div className="flex items-center justify-between gap-4 mb-2.5">
         <button
           onClick={onBack}
@@ -148,6 +159,64 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
           </button>
         </div>
       </div>
+  );
+
+  // Public visitors (and members awaiting approval) get the directory card's fields only:
+  // name, batch, role and organization. Everything else needs a member login.
+  if (!fullDirectory) {
+    if (checkingAccess) return <div className="min-h-[40vh] flex-1" role="status" aria-label="Loading" />;
+    const batchName = batch?.name || '';
+    return (
+      <div className="w-full max-w-4xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3.5 flex flex-col justify-start animate-in fade-in duration-200">
+        {navBar}
+        <div className="bg-[#0F0F11]/95 border border-brand-500/25 rounded-2xl p-4 sm:p-5 relative overflow-hidden shadow-[0_8px_32px_-10px_rgba(0,0,0,0.7)] mb-3">
+          <div className="absolute -top-16 -right-16 w-60 h-60 bg-brand-600/10 rounded-full blur-3xl pointer-events-none" />
+          <div className="relative flex items-center gap-4 sm:gap-5">
+            {!rosterOnly && (
+              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden flex-shrink-0 bg-slate-800 border border-slate-700/60 relative">
+                {profile.avatar_url ? (
+                  <img src={profile.avatar_url} alt={profile.display_name} className="absolute inset-0 w-full h-full object-cover object-top" />
+                ) : (
+                  <div className="absolute inset-0 bg-gradient-to-tr from-brand-900 to-indigo-900 flex items-center justify-center font-bold text-white text-2xl font-mono">
+                    {profile.display_name.charAt(0)}
+                  </div>
+                )}
+              </div>
+            )}
+            <div className="min-w-0 flex-1 space-y-1">
+              <h1 className="font-display break-words text-xl sm:text-2xl font-extrabold leading-tight text-white tracking-tight">
+                {profile.official_name || profile.display_name}
+                {!rosterOnly && <VerifiedBadge className="ml-1.5 w-[18px] h-[18px] align-[-2px]" />}
+              </h1>
+              {batchName && <div className="text-xs sm:text-sm text-slate-400 font-medium">{batchName}</div>}
+              {!rosterOnly && profile.current_job_title && (
+                <div className="text-sm text-slate-200 leading-snug break-words">{profile.current_job_title}</div>
+              )}
+              {!rosterOnly && profile.current_organization_name && (
+                <button
+                  type="button"
+                  onClick={openCompany}
+                  className="flex items-start gap-1.5 text-left text-xs sm:text-sm text-slate-300 hover:text-brand-300 transition-colors min-w-0 cursor-pointer"
+                >
+                  <CompanyLogo companyName={profile.current_organization_name} size="sm" />
+                  <span className="min-w-0 break-words leading-5">{profile.current_organization_name}</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+        <MembersOnlyCard
+          onNavigate={onNavigate}
+          title="Log in to see the full profile"
+          message={`${profile.display_name}'s career history, education, contact details and links are visible to IBA members. Join or log in to see them.`}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full max-w-4xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3.5 flex flex-col justify-start animate-in fade-in duration-200">
+      {navBar}
 
       {/* 2. Canonical Profile Display matching Live Preview */}
       <AlumniProfileDisplay
