@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ArrowRight, CalendarClock, Check, ExternalLink, Loader2, PenLine, Plus, Bookmark, Users,
+  ArrowRight, Check, ExternalLink, Loader2, PenLine, Plus, Bookmark, Users,
 } from 'lucide-react';
 import { StudentSession } from '../../lib/session';
 import { linkProps } from '../../lib/router';
@@ -461,6 +461,20 @@ export const MemberHome: React.FC<MemberHomeProps> = ({ session, onNavigate }) =
         </div>
       </div>
 
+      {/* Your tools: an app-grid right under the greeting, like a phone home screen */}
+      <section aria-label="Your tools" className="mt-3 sm:mt-4 glass-panel rounded-2xl p-3 sm:p-4 text-left">
+        <p className="mb-2.5 px-1 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Your tools</p>
+        <div className="grid grid-cols-4 sm:grid-cols-7 gap-x-2 gap-y-3">
+          {TOOLS.map((t) => (
+            <a key={t.id} {...linkProps('tools', onNavigate, t.id)} title={t.blurb}
+              className="group flex flex-col items-center gap-1.5 rounded-xl p-1 text-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40">
+              <span className="transition-transform group-hover:-translate-y-0.5 group-active:scale-95"><ToolMark tool={t} size="lg" /></span>
+              <span className="text-[11px] sm:text-xs font-semibold leading-tight text-slate-200">{t.label}</span>
+            </a>
+          ))}
+        </div>
+      </section>
+
       {/* Live cards */}
       <div className="mt-3 sm:mt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 items-start">
         <TrackersCard onNavigate={onNavigate} />
@@ -468,21 +482,6 @@ export const MemberHome: React.FC<MemberHomeProps> = ({ session, onNavigate }) =
         <OpportunitiesCard onNavigate={onNavigate} />
       </div>
 
-      {/* Every tool, one tap away */}
-      <div className="mt-3 sm:mt-4 text-left">
-        <p className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">
-          <CalendarClock className="w-3.5 h-3.5" aria-hidden="true" /> Member tools
-        </p>
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
-          {TOOLS.map((t) => (
-              <a key={t.id} {...linkProps('tools', onNavigate, t.id)} title={t.blurb}
-                className="surface-card surface-card--interactive flex items-center gap-2.5 px-2.5 py-2 cursor-pointer">
-                <ToolMark tool={t} size="sm" />
-                <span className="truncate text-xs font-semibold text-white">{t.label}</span>
-              </a>
-          ))}
-        </div>
-      </div>
     </div>
   );
 };
