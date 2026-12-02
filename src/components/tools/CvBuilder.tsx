@@ -9,7 +9,7 @@ import { CV_CSS, CvData, CvEntry, CvSectionKey, SECTION_LABELS, cvToHtml, cvToTe
 const PAGE_W = 794;
 const PAGE_H = 1123;
 
-export const PagePreview: React.FC<{ html: string; css: string; title: string }> = ({ html, css, title }) => {
+export const PagePreview: React.FC<{ html: string; css: string; title: string; padded?: boolean }> = ({ html, css, title, padded = true }) => {
   const box = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.5);
   useEffect(() => {
@@ -19,7 +19,7 @@ export const PagePreview: React.FC<{ html: string; css: string; title: string }>
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const doc = `<!doctype html><html><head><meta charset="utf-8"><style>${css} html,body{background:#fff;} body{padding:14mm 16mm;}</style></head><body>${html}</body></html>`;
+  const doc = `<!doctype html><html><head><meta charset="utf-8"><style>${css} html,body{background:#fff;} ${padded ? 'body{padding:14mm 16mm;}' : ''}</style></head><body>${html}</body></html>`;
   return (
     <div ref={box} className="w-full overflow-hidden rounded-xl border border-white/10 bg-white" style={{ height: PAGE_H * scale }}>
       <iframe
