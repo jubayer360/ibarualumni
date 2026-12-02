@@ -38,11 +38,13 @@ export const ToolMark: React.FC<{ tool: ToolIdentity | ToolId; size?: 'sm' | 'md
   const t = typeof tool === 'string' ? toolById(tool) : tool;
   const Icon = t.icon;
   const box = size === 'lg' ? 'w-14 h-14 rounded-2xl' : size === 'sm' ? 'w-7 h-7 rounded-lg' : 'w-11 h-11 rounded-xl';
+  // Display comes from className when it sets one (e.g. "hidden sm:inline-flex"), so the two never clash.
+  const display = /(^|\s|:)(hidden|flex|inline-flex)(\s|$)/.test(className) ? '' : 'inline-flex';
   const icon = size === 'lg' ? 'w-7 h-7' : size === 'sm' ? 'w-3.5 h-3.5' : 'w-5 h-5';
   return (
     <span
       aria-hidden="true"
-      className={`${box} shrink-0 inline-flex items-center justify-center border ${className}`}
+      className={`${box} shrink-0 ${display} items-center justify-center border ${className}`}
       style={{
         color: t.accent,
         background: `linear-gradient(145deg, ${t.accent}33, ${t.accent}0d)`,

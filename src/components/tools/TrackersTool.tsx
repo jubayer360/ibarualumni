@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, CalendarDays, ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, Columns3, ExternalLink, List, Pencil, Plus, Trash2 } from 'lucide-react';
 import {
   Tracker,
   TrackerItem,
@@ -175,6 +175,14 @@ const TrackerDetail: React.FC<{ tracker: Tracker; onBack: () => void; onChanged:
   const [title, setTitle] = useState(tracker.title);
   const [error, setError] = useState('');
   const [editId, setEditId] = useState<string | null>(null);
+  // Applications default to a board (Huntr/Teal style); task lists to a dated list (Todoist style).
+  const [layout, setLayout] = useState<'list' | 'board'>(() => {
+    try { return (localStorage.getItem(`iba_tracker_layout_${tracker.id}`) as 'list' | 'board') || (def.applications ? 'board' : 'list'); } catch { return def.applications ? 'board' : 'list'; }
+  });
+  const chooseLayout = (l: 'list' | 'board') => {
+    setLayout(l);
+    try { localStorage.setItem(`iba_tracker_layout_${tracker.id}`, l); } catch { /* ignore */ }
+  };
 
   const counts = useMemo(() => {
     const c: Record<string, number> = {};
@@ -248,38 +256,174 @@ const TrackerDetail: React.FC<{ tracker: Tracker; onBack: () => void; onChanged:
             );
           })}
         </div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex rounded-full bg-slate-900/80 border border-slate-800 p-1">
+            {([['list', 'List', List], ['board', 'Board', Columns3]] as const).map(([id, label, Icon]) => (
+              <button key={id} type="button" aria-pressed={layout === id} onClick={() => chooseLayout(id)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold cursor-pointer ${layout === id ? 'bg-[#fbbf24]/20 text-white' : 'text-slate-300'}`}>
+                <Icon className="w-3.5 h-3.5" /> {label}
+              </button>
+            ))}
+          </div>
+          <ProgressSummary tracker={tracker} />
+        </div>
       </Panel>
+
+      {def.applications && <PipelineStats tracker={tracker} />}
 
       {error && <Notice tone="error">{error}</Notice>}
 
       <AddItem def={def} onAdd={(item) => run(() => saveTrackerItem(tracker.id, item))} />
 
-      {items.length === 0 ? (
+      {layout === 'board' ? (
+        <Board
+          def={def}
+          items={tracker.items}
+          onStatus={(item, status) => run(() => saveTrackerItem(tracker.id, { ...item, status }))}
+          onEdit={(id) => { setEditId(id); chooseLayout('list'); }}
+        />
+      ) : items.length === 0 ? (
         <EmptyState title={tracker.items.length ? 'Nothing in this stage' : 'No items yet'} body={tracker.items.length ? undefined : 'Add your first item above.'} />
       ) : (
-        <div className="space-y-2">
-          {items.map((item) =>
-            editId === item.id ? (
-              <ItemEditor
-                key={item.id}
-                def={def}
-                item={item}
-                onCancel={() => setEditId(null)}
-                onSave={(patch) => run(() => saveTrackerItem(tracker.id, { ...item, ...patch })).then(() => setEditId(null))}
-                onDelete={() => run(() => deleteTrackerItem(item.id)).then(() => setEditId(null))}
-              />
-            ) : (
-              <ItemRow
-                key={item.id}
-                def={def}
-                item={item}
-                onStatus={(status) => run(() => saveTrackerItem(tracker.id, { ...item, status }))}
-                onEdit={() => setEditId(item.id)}
-              />
-            )
-          )}
+        <div className="space-y-4">
+          {groupByDate(items, def).map((group) => (
+            <div key={group.label}>
+              {group.label && <p className={`mb-1.5 text-[11px] font-bold uppercase tracking-[0.14em] ${group.tone}`}>{group.label} <span className="text-slate-500">{group.items.length}</span></p>}
+              <div className="space-y-2">
+                {group.items.map((item) =>
+                  editId === item.id ? (
+                    <ItemEditor
+                      key={item.id}
+                      def={def}
+                      item={item}
+                      onCancel={() => setEditId(null)}
+                      onSave={(patch) => run(() => saveTrackerItem(tracker.id, { ...item, ...patch })).then(() => setEditId(null))}
+                      onDelete={() => run(() => deleteTrackerItem(item.id)).then(() => setEditId(null))}
+                    />
+                  ) : (
+                    <ItemRow
+                      key={item.id}
+                      def={def}
+                      item={item}
+                      onStatus={(status) => run(() => saveTrackerItem(tracker.id, { ...item, status }))}
+                      onEdit={() => setEditId(item.id)}
+                    />
+                  )
+                )}
+              </div>
+            </div>
+          ))}
         </div>
       )}
+    </div>
+  );
+};
+
+// ------------------------------------------------------ grouping and views
+
+function addDaysIso(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00`);
+  d.setDate(d.getDate() + days);
+  const pad = (x: number) => String(x).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** Todoist-style buckets: Overdue, Today, This week, Later, No date, Done. */
+function groupByDate(items: TrackerItem[], def: TemplateDef): Array<{ label: string; tone: string; items: TrackerItem[] }> {
+  const today = todayIso();
+  const week = addDaysIso(today, 7);
+  const isDone = (i: TrackerItem) => !!def.statuses.find((s) => s.id === i.status)?.done;
+  const byDate = (a: TrackerItem, b: TrackerItem) => (a.due_date || '9999') < (b.due_date || '9999') ? -1 : (a.due_date || '9999') > (b.due_date || '9999') ? 1 : a.sort_order - b.sort_order;
+  const open = items.filter((i) => !isDone(i));
+  const groups = [
+    { label: 'Overdue', tone: 'text-red-300', items: open.filter((i) => i.due_date && i.due_date < today) },
+    { label: 'Today', tone: 'text-amber-200', items: open.filter((i) => i.due_date === today) },
+    { label: 'Next 7 days', tone: 'text-slate-300', items: open.filter((i) => i.due_date && i.due_date > today && i.due_date <= week) },
+    { label: 'Later', tone: 'text-slate-400', items: open.filter((i) => i.due_date && i.due_date > week) },
+    { label: 'No date', tone: 'text-slate-400', items: open.filter((i) => !i.due_date) },
+    { label: 'Done', tone: 'text-brand-300', items: items.filter(isDone) },
+  ].map((g) => ({ ...g, items: [...g.items].sort(byDate) }));
+  return groups.filter((g) => g.items.length);
+}
+
+const ProgressSummary: React.FC<{ tracker: Tracker }> = ({ tracker }) => {
+  const def = templateOf(tracker.template);
+  const done = tracker.items.filter((i) => def.statuses.find((s) => s.id === i.status)?.done).length;
+  const pct = tracker.items.length ? Math.round((done / tracker.items.length) * 100) : 0;
+  return (
+    <div className="flex items-center gap-2 text-xs text-slate-400">
+      <div className="w-24 h-1.5 rounded-full bg-slate-800 overflow-hidden"><div className="h-full rounded-full bg-[#fbbf24]" style={{ width: `${pct}%` }} /></div>
+      {done}/{tracker.items.length} {def.applications ? 'closed' : 'done'}
+    </div>
+  );
+};
+
+/** Pipeline metrics, like Huntr's job-search metrics: how far applications get. */
+const PipelineStats: React.FC<{ tracker: Tracker }> = ({ tracker }) => {
+  const c = (ids: string[]) => tracker.items.filter((i) => ids.includes(i.status)).length;
+  const applied = c(['applied', 'test', 'interview', 'offer', 'rejected']);
+  const progressed = c(['test', 'interview', 'offer']);
+  const interviews = c(['interview', 'offer']);
+  const offers = c(['offer']);
+  const rate = (x: number) => (applied ? `${Math.round((x / applied) * 100)}%` : '—');
+  const tiles = [
+    { label: 'Wishlist', value: String(c(['wishlist'])) },
+    { label: 'Applied', value: String(applied) },
+    { label: 'Response rate', value: rate(progressed + c(['rejected'])) },
+    { label: 'Interview rate', value: rate(interviews) },
+    { label: 'Offers', value: String(offers) },
+  ];
+  return (
+    <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+      {tiles.map((t) => (
+        <div key={t.label} className="surface-card px-3 py-2.5">
+          <p className="font-display text-lg sm:text-xl font-black text-white tabular-nums">{t.value}</p>
+          <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-400 leading-tight">{t.label}</p>
+        </div>
+      ))}
+    </div>
+  );
+};
+
+/** Kanban board: one column per stage; move cards with the arrows or the stage menu. */
+const Board: React.FC<{ def: TemplateDef; items: TrackerItem[]; onStatus: (item: TrackerItem, status: string) => void; onEdit: (id: string) => void }> = ({ def, items, onStatus, onEdit }) => {
+  const today = todayIso();
+  return (
+    <div className="no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 flex gap-3 overflow-x-auto snap-x pb-2">
+      {def.statuses.map((s, si) => {
+        const col = items.filter((i) => i.status === s.id).sort((a, b) => (a.due_date || '9999') < (b.due_date || '9999') ? -1 : 1);
+        return (
+          <section key={s.id} aria-label={s.label} className="snap-start shrink-0 w-[78vw] sm:w-64 rounded-2xl border border-slate-800 bg-slate-950/50 p-2.5">
+            <header className="flex items-center justify-between px-1 mb-2">
+              <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${TONE_CLS[s.tone]}`}>{s.label}</span>
+              <span className="text-xs text-slate-500">{col.length}</span>
+            </header>
+            <div className="space-y-2 min-h-[3rem]">
+              {col.map((item) => {
+                const overdue = item.due_date && !s.done && item.due_date < today;
+                return (
+                  <article key={item.id} className="rounded-xl border border-white/[0.07] bg-[#121417] p-2.5">
+                    <button type="button" onClick={() => onEdit(item.id)} className="block w-full text-left cursor-pointer">
+                      <p className="text-sm font-semibold text-white leading-snug">{item.title}</p>
+                      {item.organization && <p className="text-xs text-slate-400 truncate">{item.organization}</p>}
+                      {item.due_date && (
+                        <p className={`mt-1 inline-flex items-center gap-1 text-[11px] ${overdue ? 'text-red-300' : 'text-slate-500'}`}>
+                          <CalendarDays className="w-3 h-3" /> {formatDate(item.due_date)}
+                        </p>
+                      )}
+                    </button>
+                    <div className="mt-2 flex items-center gap-1">
+                      <button type="button" aria-label="Move to previous stage" disabled={si === 0} onClick={() => onStatus(item, def.statuses[si - 1].id)} className="w-7 h-7 rounded-lg border border-slate-800 text-slate-400 hover:text-white disabled:opacity-30 flex items-center justify-center cursor-pointer"><ChevronLeft className="w-3.5 h-3.5" /></button>
+                      <button type="button" aria-label="Move to next stage" disabled={si === def.statuses.length - 1} onClick={() => onStatus(item, def.statuses[si + 1].id)} className="w-7 h-7 rounded-lg border border-slate-800 text-slate-400 hover:text-white disabled:opacity-30 flex items-center justify-center cursor-pointer"><ChevronRight className="w-3.5 h-3.5" /></button>
+                      {item.link && <a href={item.link} target="_blank" rel="noopener noreferrer" aria-label="Open link" className="ml-auto text-slate-400 hover:text-white"><ExternalLink className="w-3.5 h-3.5" /></a>}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
     </div>
   );
 };

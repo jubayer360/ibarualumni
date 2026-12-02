@@ -71,12 +71,12 @@ export const CourseGradeCalculator: React.FC<{ parts: GradePart[]; onChange: (pa
         <SectionTitle>Course marks</SectionTitle>
         <p className="text-xs text-slate-400 mb-3">Set the weights from your course outline. Leave the score blank for parts you haven't taken yet.</p>
         <div className="space-y-2">
-          <div className="grid grid-cols-[minmax(0,1fr)_64px_64px_64px_28px] gap-2 text-[11px] font-semibold text-slate-500 px-0.5">
-            <span>Part</span><span className="text-center">Weight %</span><span className="text-center">Score</span><span className="text-center">Out of</span><span />
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_28px] sm:grid-cols-[minmax(0,1fr)_64px_64px_64px_28px] gap-2 text-[11px] font-semibold text-slate-500 px-0.5">
+            <span className="hidden sm:block">Part</span><span className="text-center">Weight %</span><span className="text-center">Score</span><span className="text-center">Out of</span><span />
           </div>
           {parts.map((p, i) => (
-            <div key={i} className="grid grid-cols-[minmax(0,1fr)_64px_64px_64px_28px] gap-2 items-center">
-              <input aria-label="Part" value={p.name} onChange={(e) => set(i, { name: e.target.value })} className={`${inputCls} mt-0`} />
+            <div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_28px] sm:grid-cols-[minmax(0,1fr)_64px_64px_64px_28px] gap-2 items-center border-b border-slate-800/70 pb-2 sm:border-0 sm:pb-0">
+              <input aria-label="Part" placeholder="Part name" value={p.name} onChange={(e) => set(i, { name: e.target.value })} className={`${inputCls} mt-0 col-span-4 sm:col-span-1`} />
               <input aria-label="Weight" inputMode="decimal" value={p.weight} onChange={(e) => set(i, { weight: e.target.value })} className={`${inputCls} mt-0 px-2 text-center`} />
               <input aria-label="Score" inputMode="decimal" placeholder="—" value={p.score} onChange={(e) => set(i, { score: e.target.value })} className={`${inputCls} mt-0 px-2 text-center`} />
               <input aria-label="Out of" inputMode="decimal" value={p.outOf} onChange={(e) => set(i, { outOf: e.target.value })} className={`${inputCls} mt-0 px-2 text-center`} />

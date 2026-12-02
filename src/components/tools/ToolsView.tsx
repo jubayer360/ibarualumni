@@ -33,7 +33,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ tool, onNavigate }) => {
               Member tools{active ? ` · ${active.label}` : ''}
             </p>
             <h1 className="flex items-center gap-3 text-3xl sm:text-4xl md:text-5xl font-black text-white tracking-tight">
-              {active && <ToolMark tool={active} size="md" className="sm:hidden" />}
+              {active && <ToolMark tool={active} size="md" className="inline-flex sm:hidden" />}
               {active ? active.label : 'Plan, apply, get ahead.'}
             </h1>
             <p className="text-sm sm:text-base text-slate-300 mt-2.5 max-w-3xl leading-relaxed">
