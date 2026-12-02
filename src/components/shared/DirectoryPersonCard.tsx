@@ -3,6 +3,7 @@ import { ArrowRight, MapPin } from 'lucide-react';
 import { CompanyLogo } from './CompanyLogo';
 import { isVerifiedProfile, VerifiedBadge } from './VerifiedBadge';
 import { AlumniProfile } from '../../types/database.types';
+import { useFullDirectory } from '../../lib/directory-access';
 
 interface DirectoryPersonCardProps {
   profile: AlumniProfile;
@@ -20,6 +21,8 @@ export const DirectoryPersonCard: React.FC<DirectoryPersonCardProps> = ({
   onClick
 }) => {
   const verified = profile.is_verified !== false;
+  // Public cards show name, batch, role and organization only; the rest is for members.
+  const fullDirectory = useFullDirectory();
 
   return (
     <div
@@ -27,7 +30,7 @@ export const DirectoryPersonCard: React.FC<DirectoryPersonCardProps> = ({
       className={`w-full min-w-0 rounded-2xl p-2.5 sm:p-3.5 transition-all duration-200 cursor-pointer flex items-center justify-between gap-2 sm:gap-5 group select-none ${
         selected
           ? 'bg-[#0F0F11]/90 border border-brand-500/60 shadow-[0_0_25px_-5px_rgba(59,130,246,0.32)]'
-          : 'bg-[#0F0F11]/75 border border-slate-800/80 hover:border-brand-500/40 hover:bg-[#18181B]/80 shadow-md shadow-black/25'
+          : 'bg-[#0F0F11]/90 border border-slate-800/80 hover:border-brand-500/40 hover:bg-[#18181B]/80 shadow-md shadow-black/25'
       }`}
     >
       {!verified ? (
@@ -85,7 +88,7 @@ export const DirectoryPersonCard: React.FC<DirectoryPersonCardProps> = ({
           )}
 
           {/* Location (omitted cleanly if missing) */}
-          {profile.location_city && (
+          {fullDirectory && profile.location_city && (
             <div className="flex items-center gap-1.5 text-xs text-slate-400 font-normal pt-0.5 min-w-0">
               <MapPin className="w-3.5 h-3.5 text-slate-500 stroke-[2] flex-shrink-0" />
               <span className="min-w-0 break-words">

@@ -248,7 +248,9 @@
   border: 1px solid var(--hairline);
   background:
     radial-gradient(420px circle at 0% 0%, var(--brand-glow), transparent 62%),
-    linear-gradient(160deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.015));
+    linear-gradient(160deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.015)),
+    /* Near-solid base so the backdrop chart never shows through a card */
+    linear-gradient(rgba(14, 14, 16, 0.9), rgba(14, 14, 16, 0.9));
   backdrop-filter: blur(14px) saturate(140%);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
   transition: border-color 0.3s ease, transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.35s ease;
@@ -256,7 +258,8 @@
 .surface-card--blue {
   background:
     radial-gradient(420px circle at 0% 0%, var(--blue-glow), transparent 62%),
-    linear-gradient(160deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.015));
+    linear-gradient(160deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.015)),
+    linear-gradient(rgba(14, 14, 16, 0.9), rgba(14, 14, 16, 0.9));
 }
 .surface-card--interactive:hover {
   border-color: rgba(28, 154, 92, 0.45);
@@ -452,21 +455,23 @@
 
 /* Glassmorphic utilities */
 .glass-panel {
-  background: linear-gradient(160deg, rgba(30, 30, 34, 0.6), rgba(17, 17, 19, 0.55));
+  background: linear-gradient(160deg, rgba(30, 30, 34, 0.9), rgba(17, 17, 19, 0.9));
   backdrop-filter: blur(14px) saturate(140%);
   -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--hairline);
 }
 
 .glass-panel-subtle {
-  background: rgba(20, 20, 22, 0.55);
+  background: rgba(20, 20, 22, 0.88);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   border: 1px solid rgba(255, 255, 255, 0.07);
 }
 
 .glass-metric-card {
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.015));
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.015)),
+    linear-gradient(rgba(14, 14, 16, 0.9), rgba(14, 14, 16, 0.9));
   backdrop-filter: blur(12px);
   border: 1px solid var(--hairline);
 }

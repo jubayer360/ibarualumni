@@ -7,6 +7,8 @@ import { useCheckingMemberAccess } from '../../lib/directory-access';
 interface MembersOnlyProps {
   onNavigate: (tab: AppTab, param?: string) => void;
   message?: string;
+  /** Heading for logged-out visitors; defaults to "Members only". */
+  title?: string;
 }
 
 function useSignedIn(): boolean {
@@ -23,7 +25,7 @@ function useSignedIn(): boolean {
   return signedIn;
 }
 
-const GateContent: React.FC<MembersOnlyProps> = ({ onNavigate, message }) => {
+const GateContent: React.FC<MembersOnlyProps> = ({ onNavigate, message, title }) => {
   const signedIn = useSignedIn();
 
   if (signedIn) {
@@ -31,7 +33,7 @@ const GateContent: React.FC<MembersOnlyProps> = ({ onNavigate, message }) => {
       <>
         <h2 className="text-base font-bold text-white">Awaiting verification</h2>
         <p className="mt-1.5 text-xs text-slate-400 leading-relaxed">
-          Your profile is live. Contact details, batches, analytics, and company alumni open once an admin verifies your student ID.
+          Your profile is live. Full profiles, contact details, batches, analytics, and company alumni open once an admin verifies your student ID.
         </p>
       </>
     );
@@ -39,9 +41,9 @@ const GateContent: React.FC<MembersOnlyProps> = ({ onNavigate, message }) => {
 
   return (
     <>
-      <h2 className="text-base font-bold text-white">Members only</h2>
+      <h2 className="text-base font-bold text-white">{title || 'Members only'}</h2>
       <p className="mt-1.5 text-xs text-slate-400 leading-relaxed">
-        {message || 'Join or log in to see contact details, batches, analytics, and who works where.'}
+        {message || 'Join or log in to see full profiles, contact details, batches, analytics, and who works where.'}
       </p>
       <div className="mt-4 flex flex-col gap-2">
         <a

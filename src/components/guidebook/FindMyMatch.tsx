@@ -7,7 +7,7 @@ import {
   ScoredMatch,
 } from './types';
 import { getCompanyForEntry, getShortProgrammeName, scoreInternshipsForMatch } from './logic';
-import { Sparkles, ArrowRight, RotateCcw } from 'lucide-react';
+import { Sparkles, ArrowRight, RotateCcw, SlidersHorizontal, ChevronDown } from 'lucide-react';
 
 const STORAGE_KEY = 'iba_ru_kb_internship_match_prefs_v1';
 
@@ -15,7 +15,7 @@ const DEFAULT_PREFS: MatchPreferences = {
   major: 'MKT',
   industries: ['FMCG', 'Telecommunication'],
   orgType: 'All',
-  workSetting: 'HQ',
+  workSetting: 'All',
   seasonAvailable: 'Summer',
   maxDurationMonths: null,
   location: 'All',
@@ -100,6 +100,15 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
   const industryMenuRef = useRef<HTMLDivElement>(null);
   const closeIndustryMenu = useCallback(() => setShowIndustryMenu(false), []);
   useDismissOnOutside(industryMenuRef, showIndustryMenu, closeIndustryMenu);
+  const advancedCount = [
+    prefs.workSetting !== 'All',
+    prefs.orgType !== 'All',
+    prefs.maxDurationMonths !== null,
+    prefs.location !== 'All',
+    prefs.minStipendBdt !== null,
+  ].filter(Boolean).length;
+  // Saved advanced filters open the panel, so nothing narrows the results unseen.
+  const [showMore, setShowMore] = useState(() => advancedCount > 0);
 
   useEffect(() => {
     savePreferences(prefs);
@@ -157,9 +166,9 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
   return (
     <section
       aria-label="Find my match preference recommender"
-      className="relative rounded-2xl bg-gradient-to-br from-[#18181B] via-[#141416] to-[#18181B] border border-[#27272A] p-5 md:p-6 shadow-lg mb-6"
+      className="relative rounded-2xl bg-gradient-to-br from-[#18181B] via-[#141416] to-[#18181B] border border-[#27272A] p-5 md:p-7 shadow-lg mb-6"
     >
-      <div className="flex items-start justify-between gap-4 mb-4">
+      <div className="flex items-start justify-between gap-4 mb-5">
         <div>
           <div className="flex items-center gap-2 text-white font-bold text-lg tracking-tight">
             <Sparkles className="w-4 h-4 text-brand-300" />
@@ -180,11 +189,11 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
         </button>
       </div>
 
-      <form onSubmit={handleSuggest} className="space-y-3">
-        {/* Primary Row matching list.png */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-stretch">
-          {/* 1. MAJOR */}
-          <div className="lg:col-span-3 bg-[#0F0F11]/90 border border-[#27272A] rounded-xl px-3.5 py-2 flex flex-col justify-center">
+      <form onSubmit={handleSuggest} className="space-y-4">
+        {/* Key preferences: major, industry, free-in season */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+          {/* Major */}
+          <div className="bg-[#0F0F11]/90 border border-[#27272A] rounded-xl px-3.5 py-2.5 flex flex-col justify-center">
             <label
               htmlFor="match-major"
               className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 block"
@@ -210,8 +219,8 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
             </select>
           </div>
 
-          {/* 2. PREFERRED INDUSTRIES (Multi-select) */}
-          <div ref={industryMenuRef} className="lg:col-span-3 relative bg-[#0F0F11]/90 border border-[#27272A] rounded-xl px-3.5 py-2 flex flex-col justify-center">
+          {/* Industries (multi-select) */}
+          <div ref={industryMenuRef} className="relative bg-[#0F0F11]/90 border border-[#27272A] rounded-xl px-3.5 py-2.5 flex flex-col justify-center">
             <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 block">
               INDUSTRY (MULTI)
             </span>
@@ -223,7 +232,7 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
               className="text-left text-xs md:text-sm font-medium text-white truncate mt-0.5 focus:outline-none cursor-pointer flex items-center justify-between gap-2"
             >
               <span className="truncate">{industrySummary}</span>
-              <span className="text-[10px] text-slate-500 shrink-0">▾</span>
+              <ChevronDown className="w-4 h-4 text-slate-300 shrink-0" aria-hidden="true" />
             </button>
 
             {showIndustryMenu && (
@@ -261,43 +270,8 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
             )}
           </div>
 
-          {/* 3. WORK SETTING */}
-          <div className="lg:col-span-2 bg-[#0F0F11]/90 border border-[#27272A] rounded-xl px-3.5 py-2 flex flex-col justify-center">
-            <label
-              htmlFor="match-setting"
-              className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 block"
-            >
-              SETTING
-            </label>
-            <select
-              id="match-setting"
-              value={prefs.workSetting}
-              onChange={(e) => updateField('workSetting', e.target.value)}
-              className="bg-transparent text-xs md:text-sm font-medium text-white focus:outline-none mt-0.5 cursor-pointer w-full"
-            >
-              <option value="All" className="bg-[#141416]/70 text-white">
-                Any Setting
-              </option>
-              <option value="HQ" className="bg-[#141416]/70 text-white">
-                HQ
-              </option>
-              <option value="Field" className="bg-[#141416]/70 text-white">
-                Field
-              </option>
-              <option value="Plant" className="bg-[#141416]/70 text-white">
-                Plant
-              </option>
-              <option value="Mixed" className="bg-[#141416]/70 text-white">
-                Mixed
-              </option>
-              <option value="Virtual" className="bg-[#141416]/70 text-white">
-                Virtual
-              </option>
-            </select>
-          </div>
-
-          {/* 4. FREE IN (Season) */}
-          <div className="lg:col-span-2 bg-[#0F0F11]/90 border border-[#27272A] rounded-xl px-3.5 py-2 flex flex-col justify-center">
+          {/* Free in (season) */}
+          <div className="bg-[#0F0F11]/90 border border-[#27272A] rounded-xl px-3.5 py-2.5 flex flex-col justify-center">
             <label
               htmlFor="match-season"
               className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 block"
@@ -337,168 +311,222 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
             </select>
           </div>
 
-          {/* SUGGEST CTA */}
-          <div className="lg:col-span-2 flex">
-            <button
-              type="submit"
-              className="w-full bg-[#157F4A] hover:bg-[#11663C] text-white font-semibold text-sm rounded-xl px-4 py-2.5 flex items-center justify-center gap-2 transition-colors shadow-md cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <span>Suggest</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
         </div>
 
-        {/* Secondary Row for the remaining 4 preferences (org type, max duration, location, min stipend) */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {/* 5. ORG TYPE */}
-          <div className="bg-[#0F0F11]/75 border border-[#27272A] rounded-xl px-3.5 py-1.5">
-            <label
-              htmlFor="match-orgtype"
-              className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 block"
-            >
-              ORG TYPE
-            </label>
-            <select
-              id="match-orgtype"
-              value={prefs.orgType}
-              onChange={(e) => updateField('orgType', e.target.value)}
-              className="bg-transparent text-xs font-medium text-slate-200 focus:outline-none mt-0.5 cursor-pointer w-full"
-            >
-              <option value="All" className="bg-[#141416]/70 text-white">
-                Any Org Type
-              </option>
-              <option value="MNC" className="bg-[#141416]/70 text-white">
-                MNC
-              </option>
-              <option value="Local" className="bg-[#141416]/70 text-white">
-                Local
-              </option>
-              <option value="Local conglomerate" className="bg-[#141416]/70 text-white">
-                Local conglomerate
-              </option>
-              <option value="NBFI" className="bg-[#141416]/70 text-white">
-                NBFI
-              </option>
-              <option value="NGO" className="bg-[#141416]/70 text-white">
-                NGO
-              </option>
-            </select>
-          </div>
+        {/* Optional preferences, tucked away until asked for */}
+        {showMore && (
+          <div id="match-more-filters" className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-5 gap-3">
+            {/* Work setting */}
+            <div className="bg-[#0F0F11]/75 border border-[#27272A] rounded-xl px-3.5 py-2">
+              <label
+                htmlFor="match-setting"
+                className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 block"
+              >
+                SETTING
+              </label>
+              <select
+                id="match-setting"
+                value={prefs.workSetting}
+                onChange={(e) => updateField('workSetting', e.target.value)}
+                className="bg-transparent text-xs font-medium text-slate-200 focus:outline-none mt-0.5 cursor-pointer w-full"
+              >
+                <option value="All" className="bg-[#141416]/70 text-white">
+                  Any Setting
+                </option>
+                <option value="HQ" className="bg-[#141416]/70 text-white">
+                  HQ
+                </option>
+                <option value="Field" className="bg-[#141416]/70 text-white">
+                  Field
+                </option>
+                <option value="Plant" className="bg-[#141416]/70 text-white">
+                  Plant
+                </option>
+                <option value="Mixed" className="bg-[#141416]/70 text-white">
+                  Mixed
+                </option>
+                <option value="Virtual" className="bg-[#141416]/70 text-white">
+                  Virtual
+                </option>
+              </select>
+            </div>
 
-          {/* 6. MAX DURATION */}
-          <div className="bg-[#0F0F11]/75 border border-[#27272A] rounded-xl px-3.5 py-1.5">
-            <label
-              htmlFor="match-duration"
-              className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 block"
-            >
-              MAX DURATION
-            </label>
-            <select
-              id="match-duration"
-              value={prefs.maxDurationMonths ?? ''}
-              onChange={(e) =>
-                updateField(
-                  'maxDurationMonths',
-                  e.target.value ? Number(e.target.value) : null
-                )
-              }
-              className="bg-transparent text-xs font-medium text-slate-200 focus:outline-none mt-0.5 cursor-pointer w-full"
-            >
-              <option value="" className="bg-[#141416]/70 text-white">
-                Any Duration
-              </option>
-              <option value="3" className="bg-[#141416]/70 text-white">
-                Up to 3 months
-              </option>
-              <option value="4" className="bg-[#141416]/70 text-white">
-                Up to 4 months
-              </option>
-              <option value="5" className="bg-[#141416]/70 text-white">
-                Up to 5 months
-              </option>
-              <option value="6" className="bg-[#141416]/70 text-white">
-                Up to 6 months
-              </option>
-            </select>
-          </div>
+            {/* 5. ORG TYPE */}
+            <div className="bg-[#0F0F11]/75 border border-[#27272A] rounded-xl px-3.5 py-2">
+              <label
+                htmlFor="match-orgtype"
+                className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 block"
+              >
+                ORG TYPE
+              </label>
+              <select
+                id="match-orgtype"
+                value={prefs.orgType}
+                onChange={(e) => updateField('orgType', e.target.value)}
+                className="bg-transparent text-xs font-medium text-slate-200 focus:outline-none mt-0.5 cursor-pointer w-full"
+              >
+                <option value="All" className="bg-[#141416]/70 text-white">
+                  Any Org Type
+                </option>
+                <option value="MNC" className="bg-[#141416]/70 text-white">
+                  MNC
+                </option>
+                <option value="Local" className="bg-[#141416]/70 text-white">
+                  Local
+                </option>
+                <option value="Local conglomerate" className="bg-[#141416]/70 text-white">
+                  Local conglomerate
+                </option>
+                <option value="NBFI" className="bg-[#141416]/70 text-white">
+                  NBFI
+                </option>
+                <option value="NGO" className="bg-[#141416]/70 text-white">
+                  NGO
+                </option>
+              </select>
+            </div>
 
-          {/* 7. LOCATION */}
-          <div className="bg-[#0F0F11]/75 border border-[#27272A] rounded-xl px-3.5 py-1.5">
-            <label
-              htmlFor="match-location"
-              className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 block"
-            >
-              LOCATION
-            </label>
-            <select
-              id="match-location"
-              value={prefs.location}
-              onChange={(e) => updateField('location', e.target.value)}
-              className="bg-transparent text-xs font-medium text-slate-200 focus:outline-none mt-0.5 cursor-pointer w-full"
-            >
-              <option value="All" className="bg-[#141416]/70 text-white">
-                Any Location
-              </option>
-              <option value="Dhaka" className="bg-[#141416]/70 text-white">
-                Dhaka
-              </option>
-              <option value="Chattogram" className="bg-[#141416]/70 text-white">
-                Chattogram
-              </option>
-              <option value="Remote" className="bg-[#141416]/70 text-white">
-                Remote
-              </option>
-              <option value="Nationwide" className="bg-[#141416]/70 text-white">
-                Nationwide
-              </option>
-            </select>
-          </div>
+            {/* 6. MAX DURATION */}
+            <div className="bg-[#0F0F11]/75 border border-[#27272A] rounded-xl px-3.5 py-2">
+              <label
+                htmlFor="match-duration"
+                className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 block"
+              >
+                MAX DURATION
+              </label>
+              <select
+                id="match-duration"
+                value={prefs.maxDurationMonths ?? ''}
+                onChange={(e) =>
+                  updateField(
+                    'maxDurationMonths',
+                    e.target.value ? Number(e.target.value) : null
+                  )
+                }
+                className="bg-transparent text-xs font-medium text-slate-200 focus:outline-none mt-0.5 cursor-pointer w-full"
+              >
+                <option value="" className="bg-[#141416]/70 text-white">
+                  Any Duration
+                </option>
+                <option value="3" className="bg-[#141416]/70 text-white">
+                  Up to 3 months
+                </option>
+                <option value="4" className="bg-[#141416]/70 text-white">
+                  Up to 4 months
+                </option>
+                <option value="5" className="bg-[#141416]/70 text-white">
+                  Up to 5 months
+                </option>
+                <option value="6" className="bg-[#141416]/70 text-white">
+                  Up to 6 months
+                </option>
+              </select>
+            </div>
 
-          {/* 8. MIN STIPEND */}
-          <div className="bg-[#0F0F11]/75 border border-[#27272A] rounded-xl px-3.5 py-1.5">
-            <label
-              htmlFor="match-stipend"
-              className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 block"
-            >
-              MIN STIPEND
-            </label>
-            <select
-              id="match-stipend"
-              value={prefs.minStipendBdt ?? ''}
-              onChange={(e) =>
-                updateField(
-                  'minStipendBdt',
-                  e.target.value ? Number(e.target.value) : null
-                )
-              }
-              className="bg-transparent text-xs font-medium text-slate-200 focus:outline-none mt-0.5 cursor-pointer w-full tabular-nums"
-            >
-              <option value="" className="bg-[#141416]/70 text-white">
-                Any / Unknown OK
-              </option>
-              <option value="8000" className="bg-[#141416]/70 text-white">
-                BDT 8,000+/mo
-              </option>
-              <option value="10000" className="bg-[#141416]/70 text-white">
-                BDT 10,000+/mo
-              </option>
-              <option value="15000" className="bg-[#141416]/70 text-white">
-                BDT 15,000+/mo
-              </option>
-              <option value="18000" className="bg-[#141416]/70 text-white">
-                BDT 18,000+/mo
-              </option>
-              <option value="20000" className="bg-[#141416]/70 text-white">
-                BDT 20,000+/mo
-              </option>
-            </select>
+            {/* 7. LOCATION */}
+            <div className="bg-[#0F0F11]/75 border border-[#27272A] rounded-xl px-3.5 py-2">
+              <label
+                htmlFor="match-location"
+                className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 block"
+              >
+                LOCATION
+              </label>
+              <select
+                id="match-location"
+                value={prefs.location}
+                onChange={(e) => updateField('location', e.target.value)}
+                className="bg-transparent text-xs font-medium text-slate-200 focus:outline-none mt-0.5 cursor-pointer w-full"
+              >
+                <option value="All" className="bg-[#141416]/70 text-white">
+                  Any Location
+                </option>
+                <option value="Dhaka" className="bg-[#141416]/70 text-white">
+                  Dhaka
+                </option>
+                <option value="Chattogram" className="bg-[#141416]/70 text-white">
+                  Chattogram
+                </option>
+                <option value="Remote" className="bg-[#141416]/70 text-white">
+                  Remote
+                </option>
+                <option value="Nationwide" className="bg-[#141416]/70 text-white">
+                  Nationwide
+                </option>
+              </select>
+            </div>
+
+            {/* 8. MIN STIPEND */}
+            <div className="bg-[#0F0F11]/75 border border-[#27272A] rounded-xl px-3.5 py-2">
+              <label
+                htmlFor="match-stipend"
+                className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 block"
+              >
+                MIN STIPEND
+              </label>
+              <select
+                id="match-stipend"
+                value={prefs.minStipendBdt ?? ''}
+                onChange={(e) =>
+                  updateField(
+                    'minStipendBdt',
+                    e.target.value ? Number(e.target.value) : null
+                  )
+                }
+                className="bg-transparent text-xs font-medium text-slate-200 focus:outline-none mt-0.5 cursor-pointer w-full tabular-nums"
+              >
+                <option value="" className="bg-[#141416]/70 text-white">
+                  Any / Unknown OK
+                </option>
+                <option value="8000" className="bg-[#141416]/70 text-white">
+                  BDT 8,000+/mo
+                </option>
+                <option value="10000" className="bg-[#141416]/70 text-white">
+                  BDT 10,000+/mo
+                </option>
+                <option value="15000" className="bg-[#141416]/70 text-white">
+                  BDT 15,000+/mo
+                </option>
+                <option value="18000" className="bg-[#141416]/70 text-white">
+                  BDT 18,000+/mo
+                </option>
+                <option value="20000" className="bg-[#141416]/70 text-white">
+                  BDT 20,000+/mo
+                </option>
+              </select>
+            </div>
           </div>
+        )}
+
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => setShowMore((v) => !v)}
+            aria-expanded={showMore}
+            aria-controls="match-more-filters"
+            className="inline-flex items-center justify-center sm:justify-start gap-1.5 text-xs font-medium text-slate-400 hover:text-white transition-colors px-1 py-1.5 cursor-pointer"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            {showMore ? 'Fewer filters' : 'More filters'}
+            {advancedCount > 0 && (
+              <span className="ml-0.5 rounded-full bg-brand-500/15 border border-brand-500/30 px-1.5 text-[10px] font-semibold text-brand-300 tabular-nums">
+                {advancedCount}
+              </span>
+            )}
+            <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showMore ? 'rotate-180' : ''}`} />
+          </button>
+          <button
+            type="submit"
+            className="w-full sm:w-auto bg-[#157F4A] hover:bg-[#11663C] text-white font-semibold text-sm rounded-xl px-6 py-2.5 flex items-center justify-center gap-2 transition-colors shadow-md cursor-pointer whitespace-nowrap"
+          >
+            <span>Suggest</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
         </div>
+
       </form>
 
       {/* Top 3 Suggestions Grid matching list.png */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4 mt-6 pt-5 border-t border-[#27272A]/70">
         {topMatches.map(({ entry, score, whyLine }) => {
           const shortProg = getShortProgrammeName(entry.programme);
           const shortCompany = getCompanyForEntry(entry)?.name || entry.company.replace(' Bangladesh', '');
