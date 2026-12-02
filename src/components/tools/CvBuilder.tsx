@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Copy, Download, Plus, ScanSearch, Trash2 } from 'lucide-react';
 import { getStudentSession } from '../../lib/session';
-import { Field, Panel, SectionTitle, dangerBtn, ghostBtn, greenBtn, inputCls, printHtml } from './ui';
+import { Field, Panel, SectionTitle, StickyActions, dangerBtn, ghostBtn, greenBtn, inputCls, printHtml } from './ui';
 import { useToolDraft, saveLabel } from './useToolDraft';
 import { CV_CSS, CvData, CvEntry, CvSectionKey, SECTION_LABELS, cvToHtml, cvToText, emptyEntry, initialCv } from './cv';
 
@@ -51,7 +51,7 @@ export const CvBuilder: React.FC<{ onOpenAts?: () => void }> = ({ onOpenAts }) =
 
   const actions = (
     <div className="flex flex-wrap gap-2">
-      <button type="button" onClick={download} className={greenBtn}><Download className="w-3.5 h-3.5" /> Download PDF</button>
+      <button type="button" onClick={download} className={`${greenBtn} !text-sm !px-4 !py-2.5`}><Download className="w-4 h-4" /> Download PDF</button>
       <button type="button" onClick={copy} className={ghostBtn}><Copy className="w-3.5 h-3.5" /> {copied ? 'Copied' : 'Copy as text'}</button>
       {onOpenAts && <button type="button" onClick={onOpenAts} className={ghostBtn}><ScanSearch className="w-3.5 h-3.5" /> Check against a job</button>}
     </div>
@@ -109,8 +109,18 @@ export const CvBuilder: React.FC<{ onOpenAts?: () => void }> = ({ onOpenAts }) =
 
         <div className={`lg:sticky lg:top-24 ${tab === 'edit' ? 'hidden lg:block' : ''}`}>
           <PagePreview html={html} css={CV_CSS} title="CV preview" />
+          <button type="button" onClick={download} className={`${greenBtn} mt-3 w-full !text-sm !py-2.5`}>
+            <Download className="w-4 h-4" /> Download this CV as PDF
+          </button>
         </div>
       </div>
+
+      <StickyActions note={saveLabel(saveState)}>
+        <button type="button" onClick={download} className={greenBtn}><Download className="w-3.5 h-3.5" /> Download PDF</button>
+        <button type="button" onClick={() => setTab(tab === 'edit' ? 'preview' : 'edit')} className={`${ghostBtn} lg:hidden`}>
+          {tab === 'edit' ? 'Preview' : 'Edit'}
+        </button>
+      </StickyActions>
     </div>
   );
 };

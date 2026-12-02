@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Download, ImagePlus, RotateCcw, Trash2 } from 'lucide-react';
 import ruLogo from './ru-logo-color.png';
 import { getStudentSession } from '../../lib/session';
-import { Field, Notice, Panel, SectionTitle, dangerBtn, ghostBtn, greenBtn, inputCls, printHtml } from './ui';
+import { Field, Notice, Panel, SectionTitle, StickyActions, dangerBtn, ghostBtn, greenBtn, inputCls, printHtml } from './ui';
 import { useToolDraft, saveLabel } from './useToolDraft';
 import { PagePreview } from './CvBuilder';
 import { BACKGROUNDS, CoverValues, FIELD_LABELS, TEMPLATES, customBackground, renderCover } from './coverTemplates';
@@ -231,9 +231,17 @@ export const CoverPageTool: React.FC = () => {
 
         <div className="lg:sticky lg:top-24">
           <PagePreview html={html} css={css} title="Cover page preview" padded={false} />
+          <button type="button" onClick={() => printHtml(draft.values.title || 'Cover page', html, css)} className={`${greenBtn} mt-3 w-full !text-sm !py-2.5`}>
+            <Download className="w-4 h-4" /> Download this cover as PDF
+          </button>
           <p className="text-[11px] text-slate-500 mt-2">Built-in designs are placeholders until the official IBA RU formats arrive. Your own design can be used any time.</p>
         </div>
       </div>
+      <StickyActions note={saveLabel(saveState)}>
+        <button type="button" onClick={() => printHtml(draft.values.title || 'Cover page', html, css)} className={greenBtn}>
+          <Download className="w-3.5 h-3.5" /> Download PDF
+        </button>
+      </StickyActions>
     </div>
   );
 };
