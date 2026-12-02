@@ -1,5 +1,5 @@
 import React from 'react';
-import { User, Building2, Briefcase, IdCard } from 'lucide-react';
+import { AppIcon } from '../icons/AppIcon';
 import { AnalyticsKPIs } from '../../services/analytics-service';
 
 interface AnalyticsKPISummaryProps {
@@ -11,9 +11,7 @@ export const AnalyticsKPISummary: React.FC<AnalyticsKPISummaryProps> = ({ kpis }
     <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-5 mb-7">
       {/* 1. Alumni in Network */}
       <div className="bg-[#0F0F11]/90 border border-brand-500/20 rounded-2xl p-4 sm:p-5 flex items-center gap-4 backdrop-blur-md shadow-[0_8px_32px_-10px_rgba(0,0,0,0.6)]">
-        <div className="w-12 h-12 flex items-center justify-center flex-shrink-0 icon-tile icon-tile--amber">
-          <User className="w-6 h-6 stroke-[2]" />
-        </div>
+        <AppIcon id="alumni" className="block w-12 h-12 sm:w-14 sm:h-14" />
         <div>
           <div className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight font-mono">
             {kpis.totalAlumni.toLocaleString()}
@@ -26,9 +24,7 @@ export const AnalyticsKPISummary: React.FC<AnalyticsKPISummaryProps> = ({ kpis }
 
       {/* 2. Organizations */}
       <div className="bg-[#0F0F11]/90 border border-brand-500/20 rounded-2xl p-4 sm:p-5 flex items-center gap-4 backdrop-blur-md shadow-[0_8px_32px_-10px_rgba(0,0,0,0.6)]">
-        <div className="w-12 h-12 flex items-center justify-center flex-shrink-0 icon-tile icon-tile--blue">
-          <Building2 className="w-6 h-6 stroke-[2]" />
-        </div>
+        <AppIcon id="organizations" className="block w-12 h-12 sm:w-14 sm:h-14" />
         <div>
           <div className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight font-mono">
             {kpis.totalOrganizations.toLocaleString()}
@@ -41,9 +37,7 @@ export const AnalyticsKPISummary: React.FC<AnalyticsKPISummaryProps> = ({ kpis }
 
       {/* 3. Industries */}
       <div className="bg-[#0F0F11]/90 border border-brand-500/20 rounded-2xl p-4 sm:p-5 flex items-center gap-4 backdrop-blur-md shadow-[0_8px_32px_-10px_rgba(0,0,0,0.6)]">
-        <div className="w-12 h-12 flex items-center justify-center flex-shrink-0 icon-tile icon-tile--purple">
-          <Briefcase className="w-6 h-6 stroke-[2]" />
-        </div>
+        <AppIcon id="industries" className="block w-12 h-12 sm:w-14 sm:h-14" />
         <div>
           <div className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight font-mono">
             {kpis.totalIndustries}
@@ -56,9 +50,7 @@ export const AnalyticsKPISummary: React.FC<AnalyticsKPISummaryProps> = ({ kpis }
 
       {/* 4. Roles */}
       <div className="bg-[#0F0F11]/90 border border-brand-500/20 rounded-2xl p-4 sm:p-5 flex items-center gap-4 backdrop-blur-md shadow-[0_8px_32px_-10px_rgba(0,0,0,0.6)]">
-        <div className="w-12 h-12 flex items-center justify-center flex-shrink-0 icon-tile icon-tile--teal">
-          <IdCard className="w-6 h-6 stroke-[2]" />
-        </div>
+        <AppIcon id="roles" className="block w-12 h-12 sm:w-14 sm:h-14" />
         <div>
           <div className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight font-mono">
             {kpis.totalRoles}

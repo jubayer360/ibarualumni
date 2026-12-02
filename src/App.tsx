@@ -11,6 +11,7 @@ import { HeroSearch } from './components/home/HeroSearch';
 import { NetworkMetrics } from './components/home/NetworkMetrics';
 import { CompanyMarquee } from './components/home/CompanyMarquee';
 import { DetectedEntityType } from './services/search-service';
+import { ToolsLauncher } from './components/tools/ToolsLauncher';
 
 const SearchResultsView = lazy(() =>
   import('./components/search/SearchResultsView').then((module) => ({ default: module.SearchResultsView }))
@@ -50,6 +51,9 @@ const PrivacyPolicyView = lazy(() =>
 );
 const ToolsView = lazy(() =>
   import('./components/tools/ToolsView').then((module) => ({ default: module.ToolsView }))
+);
+const MemberHome = lazy(() =>
+  import('./components/home/MemberHome').then((module) => ({ default: module.MemberHome }))
 );
 const AdminLayout = lazy(() =>
   import('./components/admin/AdminLayout').then((module) => ({ default: module.AdminLayout }))
@@ -195,6 +199,12 @@ export default function App() {
                 onSelectEntity={handleSelectEntity} 
                 onNavigate={handleNavigate} 
               />
+              {/* Logged-in members get their own dashboard: tasks, requests, opportunities, tools */}
+              {studentSession && (
+                <Suspense fallback={<div className="min-h-[16rem]" role="status" aria-label="Loading" />}>
+                  <MemberHome key={studentSession.profileId} session={studentSession} onNavigate={handleNavigate} />
+                </Suspense>
+              )}
               <NetworkMetrics onNavigate={handleNavigate} />
             </div>
 
@@ -363,6 +373,9 @@ export default function App() {
       </div>
 
       <Footer onNavigate={handleNavigate} />
+
+      {/* Members get a Tools button on every page that opens the radial tool launcher */}
+      {studentSession && <ToolsLauncher onNavigate={handleNavigate} showFab={currentTab !== 'tools'} />}
     </div>
   );
 }

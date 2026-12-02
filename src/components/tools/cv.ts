@@ -26,6 +26,9 @@ export interface CvData {
   skills: string;
   /** One per line. */
   awards: string;
+  /** Design (see cvTemplates.ts). Older drafts have none and get Classic. */
+  templateId?: string;
+  accentId?: string;
 }
 
 export type CvSectionKey = 'education' | 'experience' | 'activities';

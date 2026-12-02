@@ -70,6 +70,21 @@ export function formatDate(value: string | null | undefined): string {
  * can save it as a PDF without the site's dark page around it.
  */
 export function printHtml(title: string, bodyHtml: string, css: string) {
+  const docHtml = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)}</title><style>${css}</style></head><body>${bodyHtml}</body></html>`;
+
+  // Phones and tablets often ignore print() inside a hidden frame (or print
+  // the whole site), so there the page opens in its own tab and prints there.
+  const touch = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+  if (touch) {
+    const win = window.open('', '_blank');
+    if (win) {
+      win.document.open();
+      win.document.write(docHtml.replace('</body>', '<script>window.onload=function(){setTimeout(function(){window.print();},400);};<\/script></body>'));
+      win.document.close();
+      return;
+    }
+  }
+
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
   frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
@@ -77,7 +92,7 @@ export function printHtml(title: string, bodyHtml: string, css: string) {
   const doc = frame.contentDocument;
   if (!doc) return;
   doc.open();
-  doc.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>${css}</style></head><body>${bodyHtml}</body></html>`);
+  doc.write(docHtml);
   doc.close();
   const run = () => {
     frame.contentWindow?.focus();
@@ -87,6 +102,19 @@ export function printHtml(title: string, bodyHtml: string, css: string) {
   // Give web fonts and images a moment to load.
   setTimeout(run, 350);
 }
+
+/**
+ * The tool's main actions, pinned to the bottom of the screen while the member
+ * scrolls through a long form, so Download is always one tap away.
+ */
+export const StickyActions: React.FC<{ children: React.ReactNode; note?: React.ReactNode }> = ({ children, note }) => (
+  <div className="sticky bottom-3 z-30 mt-4">
+    <div className="rounded-2xl border border-white/10 bg-[#0d0f10]/95 backdrop-blur-md px-3 py-2.5 flex flex-wrap items-center gap-2 shadow-xl shadow-black/50">
+      {children}
+      {note && <span className="ml-auto text-[11px] text-slate-400">{note}</span>}
+    </div>
+  </div>
+);
 
 export function escapeHtml(value: string): string {
   return String(value ?? '')
