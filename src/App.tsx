@@ -51,6 +51,9 @@ const PrivacyPolicyView = lazy(() =>
 const ToolsView = lazy(() =>
   import('./components/tools/ToolsView').then((module) => ({ default: module.ToolsView }))
 );
+const MemberHome = lazy(() =>
+  import('./components/home/MemberHome').then((module) => ({ default: module.MemberHome }))
+);
 const AdminLayout = lazy(() =>
   import('./components/admin/AdminLayout').then((module) => ({ default: module.AdminLayout }))
 );
@@ -195,6 +198,12 @@ export default function App() {
                 onSelectEntity={handleSelectEntity} 
                 onNavigate={handleNavigate} 
               />
+              {/* Logged-in members get their own dashboard: tasks, requests, opportunities, tools */}
+              {studentSession && (
+                <Suspense fallback={<div className="min-h-[16rem]" role="status" aria-label="Loading" />}>
+                  <MemberHome key={studentSession.profileId} session={studentSession} onNavigate={handleNavigate} />
+                </Suspense>
+              )}
               <NetworkMetrics onNavigate={handleNavigate} />
             </div>
 
