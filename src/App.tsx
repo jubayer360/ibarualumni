@@ -48,6 +48,9 @@ const OnboardingWizard = lazy(() =>
 const PrivacyPolicyView = lazy(() =>
   import('./components/shared/PrivacyPolicyView').then((module) => ({ default: module.PrivacyPolicyView }))
 );
+const ToolsView = lazy(() =>
+  import('./components/tools/ToolsView').then((module) => ({ default: module.ToolsView }))
+);
 const AdminLayout = lazy(() =>
   import('./components/admin/AdminLayout').then((module) => ({ default: module.AdminLayout }))
 );
@@ -67,6 +70,7 @@ export default function App() {
   const activeBatchCode = currentTab === 'batches' ? route.param : '';
   const activeRoleSlug = currentTab === 'roles' ? route.param : '';
   const directorySearchQuery = currentTab === 'directory' ? route.param : '';
+  const toolParam = currentTab === 'tools' ? route.param : '';
   const guidebookParam = currentTab === 'guidebook' ? route.param : '';
   const guidebookTab = guidebookParam === 'campus-ambassador' ? 'campus_ambassador' : guidebookParam === 'resources' ? 'resources' : 'internships';
   const guidebookInternshipId = guidebookParam.startsWith('internships/') ? guidebookParam.slice('internships/'.length) : null;
@@ -338,6 +342,18 @@ export default function App() {
             onSignedIn={openSession}
             onFinished={() => goTo('directory')}
           />
+        )}
+
+        {currentTab === 'tools' && (
+          studentSession ? (
+            <ToolsView key={studentSession.profileId} tool={toolParam} onNavigate={handleNavigate} />
+          ) : (
+            <LoginView
+              reason="Log in to use member tools."
+              onSuccess={refreshSession}
+              onNavigateToSignUp={() => goTo('alumni_link')}
+            />
+          )
         )}
 
         {currentTab === 'privacy' && <PrivacyPolicyView />}

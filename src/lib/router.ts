@@ -18,6 +18,7 @@ export type AppTab =
   | 'claim'
   | 'update_profile'
   | 'privacy'
+  | 'tools'
   | 'admin'
   | 'admin_panel';
 
@@ -56,6 +57,8 @@ const TAB_PATHS: Record<AppTab, string> = {
   claim: '/signup',
   update_profile: '/profile',
   privacy: '/privacy',
+  // Member tools: /tools, /tools/<tool>
+  tools: '/tools',
   admin: SUPERADMIN_PATH,
   admin_panel: ADMIN_PATH,
 };
@@ -73,6 +76,7 @@ const PATH_ALIASES: Record<string, AppTab> = {
   guide: 'guidebook',
   knowledge: 'guidebook',
   internships: 'guidebook',
+  tool: 'tools',
 };
 
 /** Guidebook sub-paths, so /guidebook/<section> and /guidebook/internships/<id> resolve. */
@@ -95,6 +99,7 @@ export function pathForRoute(tab: AppTab, param = ''): string {
   if (!value) return base;
   if (tab === 'directory') return `${base}?q=${encodeURIComponent(value)}`;
   if (tab === 'guidebook') return `${base}/${value.split('/').map(encodeURIComponent).join('/')}`;
+  if (tab === 'tools') return `${base}/${encodeURIComponent(value)}`;
   if (tab === 'alumni' || tab === 'companies' || tab === 'batches' || tab === 'roles') {
     return `${base}/${encodeURIComponent(value)}`;
   }
@@ -103,7 +108,7 @@ export function pathForRoute(tab: AppTab, param = ''): string {
 
 /** Tabs that keep their param in the route state. */
 export function tabHasParam(tab: AppTab): boolean {
-  return tab === 'directory' || tab === 'alumni' || tab === 'companies' || tab === 'batches' || tab === 'roles' || tab === 'guidebook';
+  return tab === 'directory' || tab === 'tools' || tab === 'alumni' || tab === 'companies' || tab === 'batches' || tab === 'roles' || tab === 'guidebook';
 }
 
 function safeDecode(value: string): string {
@@ -136,6 +141,10 @@ export function parseLocation(loc: Pick<Location, 'pathname' | 'search'> = windo
     // Old /internships/<id> and /knowledge/internships/<id> links keep working.
     const rest = head === 'internships' ? segments : segments.slice(1);
     return { tab, param: guidebookParam(rest) };
+  }
+  if (tab === 'tools') {
+    const tool = segments[1] ? safeDecode(segments[1]).toLowerCase() : '';
+    return { tab, param: /^[a-z-]+$/.test(tool) ? tool : '' };
   }
   if (tab === 'companies' || tab === 'batches' || tab === 'roles') {
     return { tab, param: segments[1] ? safeDecode(segments[1]) : '' };
