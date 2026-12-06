@@ -7,9 +7,10 @@ import {
   ScoredMatch,
 } from './types';
 import { getCompanyForEntry, getShortProgrammeName, scoreInternshipsForMatch } from './logic';
-import { Sparkles, ArrowRight, RotateCcw, SlidersHorizontal, ChevronDown } from 'lucide-react';
+import { Sparkles, ArrowRight, RotateCcw, SlidersHorizontal, ChevronDown, ChevronUp } from 'lucide-react';
 
 const STORAGE_KEY = 'iba_ru_kb_internship_match_prefs_v1';
+const OPEN_KEY = 'iba_ru_kb_internship_match_open_v1';
 
 const DEFAULT_PREFS: MatchPreferences = {
   major: 'MKT',
@@ -92,6 +93,15 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
   allMajors,
   onSelectInternship,
 }) => {
+  // Collapsed by default so people who just want to browse land on the list;
+  // the matcher opens on demand and remembers if it was left open.
+  const [open, setOpen] = useState<boolean>(() => {
+    try { return window.localStorage.getItem(OPEN_KEY) === '1'; } catch { return false; }
+  });
+  const setOpenSaved = (v: boolean) => {
+    setOpen(v);
+    try { window.localStorage.setItem(OPEN_KEY, v ? '1' : '0'); } catch { /* ignore */ }
+  };
   const [prefs, setPrefs] = useState<MatchPreferences>(() => loadSavedPreferences());
   const [appliedPrefs, setAppliedPrefs] = useState<MatchPreferences>(() =>
     loadSavedPreferences()
@@ -163,8 +173,32 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
           .map((i) => (i === 'Telecommunication' ? 'Telecom' : i))
           .join(', ');
 
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpenSaved(true)}
+        aria-expanded={false}
+        aria-controls="find-my-match"
+        className="group mb-4 w-full text-left rounded-2xl border border-brand-500/35 bg-gradient-to-r from-brand-500/15 via-[#141416] to-[#5b9cf8]/10 p-4 sm:p-5 flex items-center gap-3.5 cursor-pointer hover:border-brand-400/60 transition-colors shadow-lg"
+      >
+        <span className="w-11 h-11 sm:w-12 sm:h-12 shrink-0 rounded-xl bg-gradient-to-br from-brand-400 to-[#11663c] flex items-center justify-center shadow-[0_8px_20px_-8px_rgba(34,197,94,0.8)]">
+          <Sparkles className="w-5 h-5 text-white" aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-display text-base sm:text-lg font-bold text-white">Find my match</span>
+          <span className="block text-xs sm:text-sm text-slate-400 mt-0.5">A few quick questions, your top 3 programmes. Just browsing? Skip this and scroll.</span>
+        </span>
+        <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-[#157F4A] group-hover:bg-[#11663C] px-3 py-1.5 text-xs font-bold text-white">
+          Start <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+        </span>
+      </button>
+    );
+  }
+
   return (
     <section
+      id="find-my-match"
       aria-label="Find my match preference recommender"
       className="relative rounded-2xl bg-gradient-to-br from-[#18181B] via-[#141416] to-[#18181B] border border-[#27272A] p-5 md:p-7 shadow-lg mb-6"
     >
@@ -178,6 +212,7 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
             Tell us what you want — we suggest the 3 best-fitting programmes.
           </p>
         </div>
+        <div className="flex items-center gap-1.5 shrink-0">
         <button
           type="button"
           onClick={handleReset}
@@ -185,8 +220,18 @@ export const FindMyMatch: React.FC<FindMyMatchProps> = ({
           title="Reset match preferences"
         >
           <RotateCcw className="w-3.5 h-3.5" />
-          Reset
+          <span className="hidden sm:inline">Reset</span>
         </button>
+        <button
+          type="button"
+          onClick={() => setOpenSaved(false)}
+          aria-expanded={true}
+          className="inline-flex items-center gap-1 text-xs font-semibold text-slate-300 hover:text-white px-2.5 py-1.5 rounded-lg border border-[#27272A] hover:border-slate-600 cursor-pointer whitespace-nowrap shrink-0"
+          title="Hide Find my match and just browse"
+        >
+          Hide <ChevronUp className="w-3.5 h-3.5" />
+        </button>
+        </div>
       </div>
 
       <form onSubmit={handleSuggest} className="space-y-4">

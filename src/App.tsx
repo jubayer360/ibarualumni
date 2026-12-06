@@ -210,14 +210,17 @@ export default function App() {
                   <MemberHome key={studentSession.profileId} session={studentSession} onNavigate={handleNavigate} />
                 </Suspense>
               )}
-              <NetworkMetrics onNavigate={handleNavigate} />
+              {/* Public showcase (stats, employer logos) is for visitors; members go straight to their dashboard */}
+              {!studentSession && <NetworkMetrics onNavigate={handleNavigate} />}
             </div>
 
             {/* Bottom Horizontal Organization Logo Marquee */}
             <div className="pb-8 sm:pb-12">
-              <CompanyMarquee 
-                onSelectCompany={(slug) => goTo('companies', slug)} 
-              />
+              {!studentSession && (
+                <CompanyMarquee 
+                  onSelectCompany={(slug) => goTo('companies', slug)} 
+                />
+              )}
               {!studentSession && (
               <div className="mt-2 flex flex-col items-center gap-4 px-4 text-center">
                 <p className="font-display text-xl sm:text-2xl font-extrabold text-white">

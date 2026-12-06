@@ -36,6 +36,15 @@ export const ToolsLauncher: React.FC<Props> = ({ onNavigate, showFab }) => {
   const [shown, setShown] = useState(false); // drives the fan-out animation
   const [radius, setRadius] = useState(130);
   const [compact, setCompact] = useState(false);
+  // Tuck the floating button away while the footer is on screen, so it never covers the footer links.
+  const [footerVisible, setFooterVisible] = useState(false);
+  useEffect(() => {
+    const footer = document.querySelector('footer');
+    if (!footer || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => setFooterVisible(e.isIntersecting), { rootMargin: '0px 0px -40px 0px' });
+    io.observe(footer);
+    return () => io.disconnect();
+  }, [showFab]);
   const fabRef = useRef<HTMLButtonElement>(null);
   const itemRefs = useRef<Array<HTMLAnchorElement | null>>([]);
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -94,14 +103,14 @@ export const ToolsLauncher: React.FC<Props> = ({ onNavigate, showFab }) => {
 
   return (
     <>
-      {showFab && !open && (
+      {showFab && !open && !footerVisible && (
         <button
           ref={fabRef}
           type="button"
           onClick={launch}
           aria-haspopup="menu"
           aria-label="Open member tools"
-          className="fixed z-40 right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] sm:right-6 sm:bottom-6 hidden md:inline-flex items-center gap-2 rounded-full bg-[#157F4A] hover:bg-[#11663C] pl-4 pr-5 h-14 text-sm font-bold text-white shadow-[0_12px_32px_-8px_rgba(21,127,74,0.7)] ring-1 ring-white/15 cursor-pointer transition-transform active:scale-95"
+          className="fixed z-40 right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] sm:right-6 sm:bottom-6 hidden md:inline-flex items-center gap-1.5 rounded-full bg-[#157F4A] hover:bg-[#11663C] pl-3.5 pr-4 h-12 sm:h-14 sm:pl-4 sm:pr-5 sm:gap-2 text-sm font-bold text-white shadow-[0_12px_32px_-8px_rgba(21,127,74,0.7)] ring-1 ring-white/15 cursor-pointer transition-transform active:scale-95"
         >
           <LayoutGrid className="w-5 h-5" aria-hidden="true" />
           Tools
