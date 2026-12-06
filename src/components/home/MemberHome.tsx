@@ -286,7 +286,7 @@ const AdviceCard: React.FC<{ onNavigate: MemberHomeProps['onNavigate'] }> = ({ o
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-xs sm:text-sm font-semibold text-white">{r.subject}</p>
                         <p className="truncate text-[11px] text-slate-500">
-                          {r.person.full_name} · {r.kind === 'cv_review' ? 'CV review' : 'Advice'}
+                          {r.person.full_name} · {r.kind === 'cv_review' ? 'CV review' : r.kind === 'reference' ? 'Reference' : 'Advice'}
                         </p>
                       </div>
                     </div>

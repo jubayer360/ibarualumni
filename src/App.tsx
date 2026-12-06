@@ -200,6 +200,8 @@ export default function App() {
                 onNavigate={handleNavigate} 
               />
               {/* Logged-in members get their own dashboard: tasks, requests, opportunities, tools */}
+              {/* Members still see the network at a glance, as one slim strip above their dashboard */}
+              {studentSession && <NetworkMetrics compact onNavigate={handleNavigate} />}
               {studentSession && (
                 <Suspense fallback={<div className="min-h-[16rem]" role="status" aria-label="Loading" />}>
                   <MemberHome key={studentSession.profileId} session={studentSession} onNavigate={handleNavigate} />

@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, ChevronDown, ChevronUp, Copy, Lightbulb, Download, Plus, ScanSearch, Trash2 } from 'lucide-react';
 import { getStudentSession } from '../../lib/session';
-import { Field, Panel, SectionTitle, StickyActions, dangerBtn, ghostBtn, greenBtn, inputCls, printHtml } from './ui';
+import { Field, Panel, SectionTitle, StickyActions, dangerBtn, ghostBtn, greenBtn, inputCls } from './ui';
+import { downloadCvPdf } from './cvPdf';
 import { useToolDraft, saveLabel } from './useToolDraft';
 import { CV_ACCENTS, CV_TEMPLATES, cvAccentOf, cvCss, cvTemplateOf } from './cvTemplates';
 import { STRONG_VERBS, checkCv } from './cvChecks';
@@ -44,7 +45,15 @@ export const CvBuilder: React.FC<{ onOpenAts?: () => void }> = ({ onOpenAts }) =
   const accent = cvAccentOf(cv.accentId);
   const css = cvCss(CV_CSS, design, accent);
   const report = useMemo(() => checkCv(cv), [cv]);
-  const download = () => printHtml(`${cv.name || 'CV'} - CV`, html, css);
+  const [busy, setBusy] = useState(false);
+  const download = async () => {
+    setBusy(true);
+    try {
+      await downloadCvPdf(cv, design, accent, `${(cv.name || 'My').trim()} CV.pdf`);
+    } finally {
+      setBusy(false);
+    }
+  };
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(cvToText(cv));
@@ -57,7 +66,7 @@ export const CvBuilder: React.FC<{ onOpenAts?: () => void }> = ({ onOpenAts }) =
 
   const actions = (
     <div className="flex flex-wrap gap-2">
-      <button type="button" onClick={download} className={`${greenBtn} !text-sm !px-4 !py-2.5`}><Download className="w-4 h-4" /> Download PDF</button>
+      <button type="button" onClick={download} className={`${greenBtn} !text-sm !px-4 !py-2.5`}><Download className="w-4 h-4" /> {busy ? 'Preparing PDF…' : 'Download PDF'}</button>
       <button type="button" onClick={copy} className={ghostBtn}><Copy className="w-3.5 h-3.5" /> {copied ? 'Copied' : 'Copy as text'}</button>
       {onOpenAts && <button type="button" onClick={onOpenAts} className={ghostBtn}><ScanSearch className="w-3.5 h-3.5" /> Check against a job</button>}
     </div>
@@ -69,7 +78,7 @@ export const CvBuilder: React.FC<{ onOpenAts?: () => void }> = ({ onOpenAts }) =
         {actions}
         <span className="text-[11px] text-slate-500">{saveLabel(saveState)}</span>
       </div>
-      <p className="text-xs text-slate-400">"Download PDF" opens the print dialog: choose <span className="text-slate-200 font-semibold">Save as PDF</span>. The layout is one column with standard headings, which applicant tracking systems read best.</p>
+      <p className="text-xs text-slate-400">"Download PDF" saves a ready PDF file straight to your device. The layout is one column with standard headings, which applicant tracking systems read best.</p>
 
       <Panel>
         <SectionTitle>Design</SectionTitle>
