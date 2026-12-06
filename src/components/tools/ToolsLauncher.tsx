@@ -101,7 +101,7 @@ export const ToolsLauncher: React.FC<Props> = ({ onNavigate, showFab }) => {
           onClick={launch}
           aria-haspopup="menu"
           aria-label="Open member tools"
-          className="fixed z-40 right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] sm:right-6 sm:bottom-6 inline-flex items-center gap-2 rounded-full bg-[#157F4A] hover:bg-[#11663C] pl-4 pr-5 h-14 text-sm font-bold text-white shadow-[0_12px_32px_-8px_rgba(21,127,74,0.7)] ring-1 ring-white/15 cursor-pointer transition-transform active:scale-95"
+          className="fixed z-40 right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] sm:right-6 sm:bottom-6 hidden md:inline-flex items-center gap-2 rounded-full bg-[#157F4A] hover:bg-[#11663C] pl-4 pr-5 h-14 text-sm font-bold text-white shadow-[0_12px_32px_-8px_rgba(21,127,74,0.7)] ring-1 ring-white/15 cursor-pointer transition-transform active:scale-95"
         >
           <LayoutGrid className="w-5 h-5" aria-hidden="true" />
           Tools

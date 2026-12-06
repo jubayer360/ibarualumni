@@ -321,8 +321,8 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
             )}
           </div>
 
-          {/* Mobile menu trigger */}
-          <div className="lg:hidden flex items-center">
+          {/* Menu trigger for tablets; phones use the bottom menu (MobileTabBar) */}
+          <div className="hidden md:flex lg:hidden items-center">
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
