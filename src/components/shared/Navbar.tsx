@@ -291,14 +291,14 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
             )}
           </div>
 
-          {/* Mobile menu trigger (with the bell for members) */}
+          {/* Below lg: the bell for members; the menu button only on tablets (phones use the bottom menu) */}
           <div className="lg:hidden flex items-center gap-1.5">
             {signedInName && <NotificationBell onNavigate={onNavigate} />}
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={mobileMenuOpen}
-              className="p-2.5 rounded-full text-slate-200 hover:text-white hover:bg-white/[0.06]"
+              className="hidden md:inline-flex p-2.5 rounded-full text-slate-200 hover:text-white hover:bg-white/[0.06]"
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>

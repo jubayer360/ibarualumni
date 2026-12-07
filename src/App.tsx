@@ -12,6 +12,9 @@ import { NetworkMetrics } from './components/home/NetworkMetrics';
 import { CompanyMarquee } from './components/home/CompanyMarquee';
 import { DetectedEntityType } from './services/search-service';
 import { ToolsLauncher } from './components/tools/ToolsLauncher';
+import { MobileTabBar } from './components/shared/MobileTabBar';
+import { InstallPrompt } from './components/shared/InstallPrompt';
+import { playLaunchAnimation } from './lib/app-shell';
 
 const SearchResultsView = lazy(() =>
   import('./components/search/SearchResultsView').then((module) => ({ default: module.SearchResultsView }))
@@ -134,6 +137,8 @@ export default function App() {
 
   // Logging in lands on the directory; signing up still opens the new profile.
   const openLoginSession = (session: StudentSession) => {
+    // On phones, logging in starts like opening the app: the crest animation, then the member's page.
+    playLaunchAnimation();
     setStudentSession(session);
     setStudentSessionState(session);
     goTo('directory');
@@ -179,7 +184,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0A0A0B] text-slate-100 flex flex-col relative selection:bg-brand-600 selection:text-white overflow-x-clip">
+    <div className="app-shell-pad min-h-screen bg-[#0A0A0B] text-slate-100 flex flex-col relative selection:bg-brand-600 selection:text-white overflow-x-clip">
       {/* Fixed market scenery behind every page, plus a scroll progress hairline */}
       <MarketBackdrop />
       <div className="scroll-progress" aria-hidden="true" />
@@ -334,7 +339,7 @@ export default function App() {
           ) : (
             <LoginView
               reason="Log in to edit your profile."
-              onSuccess={openSession}
+              onSuccess={(session) => { playLaunchAnimation(); openSession(session); }}
               onNavigateToSignUp={() => goTo('alumni_link')}
             />
           )
@@ -365,7 +370,7 @@ export default function App() {
           ) : (
             <LoginView
               reason="Log in to use member tools."
-              onSuccess={refreshSession}
+              onSuccess={(session) => { playLaunchAnimation(); refreshSession(session); }}
               onNavigateToSignUp={() => goTo('alumni_link')}
             />
           )
@@ -381,6 +386,10 @@ export default function App() {
 
       {/* Members get a Tools button on every page that opens the radial tool launcher */}
       {studentSession && <ToolsLauncher onNavigate={handleNavigate} showFab={currentTab !== 'tools'} />}
+
+      {/* Phones: bottom menu and the install card (the site, used as an app) */}
+      <MobileTabBar currentTab={currentTab} signedIn={!!studentSession} onNavigate={handleNavigate} onSignOut={handleSignOut} />
+      <InstallPrompt />
     </div>
   );
 }
