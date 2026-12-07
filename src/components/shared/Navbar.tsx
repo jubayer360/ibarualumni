@@ -17,6 +17,7 @@ import { batchService } from '../../services/batch-service';
 import { publicBatchName } from '../../lib/batch-label';
 import { getStudentSession } from '../../lib/session';
 import { AppTab, linkProps } from '../../lib/router';
+import { NotificationBell } from './NotificationBell';
 
 interface NavbarProps {
   currentTab: string;
@@ -169,39 +170,8 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
             {signedInName ? (
               /* Authenticated User Mode */
               <div className="flex items-center gap-3">
-                {/* Notification Bell */}
-                <div className="relative" ref={notifMenuRef}>
-                  <button
-                    onClick={() => {
-                      setNotifMenuOpen(!notifMenuOpen);
-                      setAccountMenuOpen(false);
-                    }}
-                    className="w-9 h-9 rounded-xl bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer relative"
-                    title="Notifications"
-                  >
-                    <Bell className="w-4 h-4" />
-                    <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-brand-500 ring-2 ring-[#0A0A0B]" />
-                  </button>
-
-                  {notifMenuOpen && (
-                    <div className="absolute right-0 top-full mt-2 w-72 rounded-2xl bg-[#0F0F11]/75 border border-slate-800 shadow-2xl p-3 z-50 animate-in fade-in zoom-in-95 duration-150">
-                      <div className="flex items-center justify-between pb-2 border-b border-slate-800/80 mb-2">
-                        <span className="text-xs font-bold text-white">Alumni Notifications</span>
-                        <span className="text-[10px] font-mono text-brand-400">2 New</span>
-                      </div>
-                      <div className="space-y-2 text-xs">
-                        <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800/60">
-                          <p className="text-slate-200 font-medium">BBA Directory Sync</p>
-                          <p className="text-[11px] text-slate-400 mt-0.5">Profile synced with institutional records.</p>
-                        </div>
-                        <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800/60">
-                          <p className="text-slate-200 font-medium">Verified Identity</p>
-                          <p className="text-[11px] text-slate-400 mt-0.5">Your official institutional record is active.</p>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
+                {/* Notification Bell: requests, replies, suggestions and flags */}
+                <NotificationBell onNavigate={onNavigate} />
 
                 {/* Authenticated User Capsule & Dropdown */}
                 <div className="relative" ref={accountMenuRef}>
@@ -321,13 +291,14 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
             )}
           </div>
 
-          {/* Menu trigger for tablets; phones use the bottom menu (MobileTabBar) */}
-          <div className="hidden md:flex lg:hidden items-center">
+          {/* Below lg: the bell for members; the menu button only on tablets (phones use the bottom menu) */}
+          <div className="lg:hidden flex items-center gap-1.5">
+            {signedInName && <NotificationBell onNavigate={onNavigate} />}
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={mobileMenuOpen}
-              className="p-2.5 rounded-full text-slate-200 hover:text-white hover:bg-white/[0.06]"
+              className="hidden md:inline-flex p-2.5 rounded-full text-slate-200 hover:text-white hover:bg-white/[0.06]"
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>

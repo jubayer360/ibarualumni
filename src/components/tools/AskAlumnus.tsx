@@ -27,7 +27,7 @@ const STATUS_LABEL: Record<AdviceRequest['status'], { label: string; cls: string
   answered: { label: 'Answered', cls: 'bg-brand-500/15 text-brand-200 border-brand-500/30' },
 };
 
-const KIND_LABEL: Record<AdviceKind, string> = { advice: 'Career advice', cv_review: 'CV review' };
+const KIND_LABEL: Record<AdviceKind, string> = { advice: 'Career advice', cv_review: 'CV review', reference: 'Reference' };
 
 export const AskAlumnus: React.FC = () => {
   const [view, setView] = useState<View>('find');
@@ -270,6 +270,12 @@ function composeTemplate(kind: AdviceKind, to: PersonCard): { subject: string; m
       message: `${intro} I am applying for [role] at [companies] and would value your eye on my CV.\n\nWhat I'd like feedback on:\n1. Does the first half page show I fit the role?\n2. Which points are weak or missing?\n\nMy deadline is [date]. My CV link is below. Even a few lines would help a lot.\n\nThank you,\n${me?.displayName || ''}`,
     };
   }
+  if (kind === 'reference') {
+    return {
+      subject: 'Request for a reference',
+      message: `${intro} I am applying for [role] at [company] and would be grateful if you could act as a reference${org ? ` or refer me at ${org}` : ''}.\n\nWhy I think I fit:\n[two or three lines on your skills and experience]\n\nHow we know each other:\n[project, club, internship or class]\n\nThe deadline is [date]. My CV link is below. If now is not a good time, I completely understand.\n\nThank you,\n${me?.displayName || ''}`,
+    };
+  }
   return {
     subject: org ? `Advice on a career at ${org}` : 'Career advice',
     message: `${intro} I am interested in [field / role]${org ? ` and saw that you work at ${org}` : ''}.\n\nMy question:\n[one or two specific questions]\n\nWhat I have done so far:\n[courses, internships, what you have tried]\n\nIf you have 15 minutes for a short call or a few lines of reply in the next [two weeks], I would be very grateful.\n\nThank you,\n${me?.displayName || ''}`,
@@ -317,7 +323,7 @@ const Compose: React.FC<{ to: PersonCard; onClose: () => void; onSent: () => voi
           ))}
         </div>
         <Field label="Subject">
-          <input required maxLength={160} value={subject} onChange={(e) => setSubject(e.target.value)} placeholder={kind === 'cv_review' ? 'CV review for MTO applications' : 'Advice on starting a career in banking'} className={inputCls} />
+          <input required maxLength={160} value={subject} onChange={(e) => setSubject(e.target.value)} placeholder={kind === 'cv_review' ? 'CV review for MTO applications' : kind === 'reference' ? 'Reference for the MTO programme' : 'Advice on starting a career in banking'} className={inputCls} />
         </Field>
         <Field label="Message" hint="Say who you are, what you need and by when. Short and specific gets answered.">
           <textarea required rows={7} maxLength={3000} value={message} onChange={(e) => setMessage(e.target.value)} className={inputCls} />
@@ -328,7 +334,7 @@ const Compose: React.FC<{ to: PersonCard; onClose: () => void; onSent: () => voi
             {message.trim() ? message.trim().split(/\s+/).length : 0} words{message.length > 1200 ? ': long messages get fewer replies' : ''}
           </span>
         </div>
-        {kind === 'cv_review' && (
+        {(kind === 'cv_review' || kind === 'reference') && (
           <Field label="Link to your CV" hint="A Google Drive or Dropbox link set to 'anyone with the link can view'.">
             <input type="url" maxLength={500} value={cvLink} onChange={(e) => setCvLink(e.target.value)} placeholder="https://" className={inputCls} />
           </Field>

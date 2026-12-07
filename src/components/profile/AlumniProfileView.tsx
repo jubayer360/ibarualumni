@@ -1,3 +1,4 @@
+import { CorrectionsPanel } from '../shared/CorrectionsPanel';
 import React, { useState } from 'react';
 import { useLiveRecords } from '../../hooks/useLiveRecords';
 import { 
@@ -287,6 +288,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
           )}
         </form>
       )}
+      <CorrectionsPanel type="profile" targetKey={profile.slug || slug} label={profile.display_name} />
     </div>
   );
 };

@@ -31,6 +31,16 @@ interface Props {
   showFab: boolean;
 }
 
+const FAB_KEY = 'iba_tools_fab_dock_v1';
+type FabDock = { side: 'left' | 'right'; y: number };
+function readDock(): FabDock | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(FAB_KEY) || 'null');
+    if (v && (v.side === 'left' || v.side === 'right') && typeof v.y === 'number' && v.y >= 0 && v.y <= 1) return v;
+  } catch { /* ignore */ }
+  return null;
+}
+
 export const ToolsLauncher: React.FC<Props> = ({ onNavigate, showFab }) => {
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState(false); // drives the fan-out animation
@@ -46,6 +56,115 @@ export const ToolsLauncher: React.FC<Props> = ({ onNavigate, showFab }) => {
     return () => io.disconnect();
   }, [showFab]);
   const fabRef = useRef<HTMLButtonElement>(null);
+
+  const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+  // Draggable button, like the iPhone AssistiveTouch circle: drag it anywhere, it snaps to the nearest
+  // side edge and remembers where it was left. A drag never counts as a tap.
+  const [dock, setDock] = useState<FabDock | null>(readDock);
+  const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
+  const dragRef = useRef<{ id: number; sx: number; sy: number; ox: number; oy: number; moved: boolean } | null>(null);
+  const suppressClick = useRef(false);
+  // "Live" feel while dragging: the button squashes and stretches along its direction of travel,
+  // then springs back to a circle when it is let go.
+  const [squash, setSquash] = useState<{ a: number; k: number }>({ a: 0, k: 0 });
+  const lastMove = useRef<{ x: number; y: number; t: number; vx: number; vy: number } | null>(null);
+  const settleTimer = useRef<number | undefined>(undefined);
+  const [, setVp] = useState(0);
+  useEffect(() => {
+    const onResize = () => setVp((n) => n + 1);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    dragRef.current = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: e.clientX - r.left, oy: e.clientY - r.top, moved: false };
+  };
+  const onPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const d = dragRef.current;
+    if (!d || d.id !== e.pointerId) return;
+    if (!d.moved) {
+      if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 8) return;
+      d.moved = true;
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    }
+    const size = e.currentTarget.offsetWidth;
+    const x = Math.min(Math.max(e.clientX - d.ox, 4), window.innerWidth - size - 4);
+    const y = Math.min(Math.max(e.clientY - d.oy, 4), window.innerHeight - size - 4);
+    setDrag({ x, y });
+    if (!reduced) {
+      const now = performance.now();
+      const lm = lastMove.current;
+      if (lm) {
+        const dt = Math.max(1, now - lm.t);
+        // Smooth the velocity so the shape doesn't flicker.
+        const vx = lm.vx * 0.6 + ((x - lm.x) / dt) * 0.4;
+        const vy = lm.vy * 0.6 + ((y - lm.y) / dt) * 0.4;
+        lastMove.current = { x, y, t: now, vx, vy };
+        const speed = Math.hypot(vx, vy);
+        setSquash({ a: Math.atan2(vy, vx), k: Math.min(0.24, speed * 0.09) });
+      } else {
+        lastMove.current = { x, y, t: now, vx: 0, vy: 0 };
+      }
+      window.clearTimeout(settleTimer.current);
+      settleTimer.current = window.setTimeout(() => setSquash((q) => ({ ...q, k: 0 })), 90);
+    }
+  };
+  const onPointerEnd = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const d = dragRef.current;
+    if (!d || d.id !== e.pointerId) return;
+    dragRef.current = null;
+    lastMove.current = null;
+    window.clearTimeout(settleTimer.current);
+    setSquash({ a: 0, k: 0 });
+    if (!d.moved || !drag) { setDrag(null); return; }
+    suppressClick.current = true;
+    const size = e.currentTarget.offsetWidth;
+    const side: FabDock['side'] = drag.x + size / 2 < window.innerWidth / 2 ? 'left' : 'right';
+    const next = { side, y: (drag.y + size / 2) / window.innerHeight };
+    setDock(next);
+    setDrag(null);
+    try { localStorage.setItem(FAB_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+  };
+  const onFabClick = () => {
+    if (suppressClick.current) { suppressClick.current = false; return; }
+    launch();
+  };
+
+  // Where the button sits: while dragging it follows the finger; at rest it hugs a side edge,
+  // clear of the notch, the header and the home indicator.
+  let fabStyle: React.CSSProperties | undefined;
+  let fabPos = 'right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] sm:right-6 sm:bottom-6';
+  if (drag) {
+    const { a, k } = squash;
+    const lift = reduced ? 1.05 : 1.14;
+    fabStyle = {
+      left: drag.x,
+      top: drag.y,
+      transform: `rotate(${a}rad) scale(${lift + k}, ${lift - k * 0.8}) rotate(${-a}rad)`,
+      transition: reduced ? 'none' : 'transform 110ms ease-out',
+      boxShadow: '0 18px 40px -8px rgba(21,127,74,0.85), 0 0 0 6px rgba(21,127,74,0.18)',
+      willChange: 'transform',
+    };
+    fabPos = '';
+  } else if (dock && typeof window !== 'undefined') {
+    const h = window.innerHeight;
+    const size = window.innerWidth >= 640 ? 52 : 48;
+    const top = Math.min(Math.max(dock.y * h - size / 2, 72), h - size - 24);
+    const edge = window.innerWidth >= 640 ? '24px' : '16px';
+    fabStyle = {
+      top: `min(${top}px, calc(100dvh - ${size}px - 16px - env(safe-area-inset-bottom)))`,
+      // Always position with "left" so the snap from the finger to the edge animates.
+      left: dock.side === 'left'
+        ? `calc(${edge} + env(safe-area-inset-left))`
+        : `calc(${document.documentElement.clientWidth}px - ${size}px - ${edge} - env(safe-area-inset-right))`,
+      // Springy settle: overshoots slightly, then rests as a circle at the edge.
+      transition: reduced ? 'none' : 'left 320ms cubic-bezier(.34,1.56,.64,1), top 320ms cubic-bezier(.34,1.56,.64,1), transform 420ms cubic-bezier(.34,1.8,.64,1)',
+    };
+    fabPos = '';
+  }
   const itemRefs = useRef<Array<HTMLAnchorElement | null>>([]);
   const returnFocus = useRef<HTMLElement | null>(null);
 
@@ -98,7 +217,6 @@ export const ToolsLauncher: React.FC<Props> = ({ onNavigate, showFab }) => {
     onNavigate('tools', t.id);
   };
 
-  const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const ease = reduced ? 'none' : 'transform 260ms cubic-bezier(.2,.9,.3,1.2), opacity 180ms ease';
 
   return (
@@ -107,13 +225,18 @@ export const ToolsLauncher: React.FC<Props> = ({ onNavigate, showFab }) => {
         <button
           ref={fabRef}
           type="button"
-          onClick={launch}
+          onClick={onFabClick}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerEnd}
+          onPointerCancel={onPointerEnd}
+          style={fabStyle}
           aria-haspopup="menu"
           aria-label="Open member tools"
-          className="fixed z-40 right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] sm:right-6 sm:bottom-6 hidden md:inline-flex items-center gap-1.5 rounded-full bg-[#157F4A] hover:bg-[#11663C] pl-3.5 pr-4 h-12 sm:h-14 sm:pl-4 sm:pr-5 sm:gap-2 text-sm font-bold text-white shadow-[0_12px_32px_-8px_rgba(21,127,74,0.7)] ring-1 ring-white/15 cursor-pointer transition-transform active:scale-95"
+          title="Member tools (drag to move)"
+          className={`fixed z-40 ${fabPos} touch-none select-none hidden md:inline-flex items-center justify-center rounded-full bg-[#157F4A] hover:bg-[#11663C] w-12 h-12 sm:w-[52px] sm:h-[52px] text-white shadow-[0_12px_32px_-8px_rgba(21,127,74,0.7)] ring-1 ring-white/15 cursor-pointer transition-transform active:scale-95`}
         >
           <LayoutGrid className="w-5 h-5" aria-hidden="true" />
-          Tools
         </button>
       )}
 

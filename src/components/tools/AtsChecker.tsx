@@ -171,6 +171,7 @@ export const AtsChecker: React.FC<{ onOpenCv?: () => void }> = ({ onOpenCv }) =>
   const [result, setResult] = useState<AtsResult | null>(null);
   const [title, setTitle] = useState('');
   const [report, setReport] = useState<LocalReport | null>(null);
+  const [texts, setTexts] = useState<{ cv: string; jd: string }>({ cv: '', jd: '' });
   const runId = useRef(0);
   const guessedTitle = useMemo(() => guessJobTitle(jd), [jd]);
 
@@ -226,6 +227,7 @@ export const AtsChecker: React.FC<{ onOpenCv?: () => void }> = ({ onOpenCv }) =>
     const issues = [...local.searchability, ...local.recruiterTips].filter((c) => !c.ok).length;
     set(3, 'done', issues ? `${issues} item${issues === 1 ? '' : 's'} to fix` : 'No issues found');
     if (!live()) return;
+    setTexts({ cv, jd });
     setReport(local);
 
     set(4, 'run', 'Reading both texts like a recruiter…');
@@ -277,7 +279,7 @@ export const AtsChecker: React.FC<{ onOpenCv?: () => void }> = ({ onOpenCv }) =>
 
       {steps && <div id="ats-progress" className="scroll-mt-24"><Progress steps={steps} /></div>}
 
-      {report && <ReportView report={report} />}
+      {report && <ReportView report={report} cv={texts.cv} jd={texts.jd} />}
 
       {result && (
         <Panel>
@@ -386,7 +388,71 @@ const TermTable: React.FC<{ rows: TermRow[]; empty: string }> = ({ rows, empty }
   );
 };
 
-const ReportView: React.FC<{ report: LocalReport }> = ({ report }) => {
+/**
+ * The text with every keyword from the report marked: green where your CV has
+ * it, red (in the job post only) where it is missing.
+ */
+const Highlighted: React.FC<{ text: string; rows: TermRow[]; showMissing: boolean }> = ({ text, rows, showMissing }) => {
+  const parts = useMemo(() => {
+    const terms = rows.filter((r) => r.cv > 0 || showMissing).map((r) => r.term).filter(Boolean);
+    if (!terms.length || !text) return [{ t: text, m: null as null | boolean }];
+    const matched = new Set(rows.filter((r) => r.cv > 0).map((r) => r.term.toLowerCase()));
+    const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    // Longest first, so "power bi" wins over "power".
+    const re = new RegExp(`(?<![A-Za-z0-9])(${terms.sort((a, b) => b.length - a.length).map(esc).join('|')})s?(?![A-Za-z0-9])`, 'gi');
+    const out: Array<{ t: string; m: null | boolean }> = [];
+    let last = 0;
+    for (const m of text.matchAll(re)) {
+      const i = m.index ?? 0;
+      if (i > last) out.push({ t: text.slice(last, i), m: null });
+      const key = m[1].toLowerCase();
+      out.push({ t: m[0], m: matched.has(key) });
+      last = i + m[0].length;
+    }
+    if (last < text.length) out.push({ t: text.slice(last), m: null });
+    return out;
+  }, [text, rows, showMissing]);
+  return (
+    <div className="max-h-80 overflow-y-auto rounded-xl border border-slate-800 bg-slate-950/50 p-3 text-xs leading-relaxed text-slate-300 whitespace-pre-wrap break-words">
+      {parts.map((p, i) =>
+        p.m === null ? <React.Fragment key={i}>{p.t}</React.Fragment>
+        : p.m ? <mark key={i} className="rounded px-0.5 bg-brand-500/25 text-brand-100 font-semibold">{p.t}</mark>
+        : <mark key={i} className="rounded px-0.5 bg-red-500/20 text-red-100 underline decoration-red-400/70 decoration-dotted underline-offset-2">{p.t}</mark>,
+      )}
+    </div>
+  );
+};
+
+const MatchedText: React.FC<{ report: LocalReport; cv: string; jd: string }> = ({ report, cv, jd }) => {
+  const [tab, setTab] = useState<'jd' | 'cv'>('jd');
+  const rows = useMemo(() => [...report.hardSkills, ...report.softSkills, ...report.otherKeywords], [report]);
+  const hit = rows.filter((r) => r.cv > 0).length;
+  if (!rows.length) return null;
+  return (
+    <Panel>
+      <SectionTitle
+        action={
+          <div role="tablist" className="inline-flex rounded-full border border-white/10 p-0.5">
+            {(['jd', 'cv'] as const).map((t) => (
+              <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
+                className={`px-3 py-1 rounded-full text-[11px] font-semibold cursor-pointer ${tab === t ? 'bg-[#157F4A] text-white' : 'text-slate-300'}`}>
+                {t === 'jd' ? 'Job post' : 'Your CV'}
+              </button>
+            ))}
+          </div>
+        }
+      >
+        Matched words
+      </SectionTitle>
+      <p className="mb-2 text-[11px] text-slate-400">
+        <span className="rounded px-1 bg-brand-500/25 text-brand-100 font-semibold">Green</span> words are in both. {tab === 'jd' && <><span className="rounded px-1 bg-red-500/20 text-red-100">Red</span> words are in the post but not your CV. </>}{hit} of {rows.length} keywords matched.
+      </p>
+      <Highlighted text={tab === 'jd' ? jd : cv} rows={rows} showMissing={tab === 'jd'} />
+    </Panel>
+  );
+};
+
+const ReportView: React.FC<{ report: LocalReport; cv: string; jd: string }> = ({ report, cv, jd }) => {
   const missingHard = report.hardSkills.filter((r) => r.cv === 0).map((r) => r.term);
   const issues = [...report.searchability, ...report.recruiterTips].filter((c) => !c.ok).length;
   return (
@@ -426,6 +492,8 @@ const ReportView: React.FC<{ report: LocalReport }> = ({ report }) => {
           <p className="mt-3 text-[11px] text-slate-500">Tips don't change the match rate, but recruiters notice them.</p>
         </Panel>
       </div>
+
+      <MatchedText report={report} cv={cv} jd={jd} />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <Panel><SectionTitle>Hard skills</SectionTitle><TermTable rows={report.hardSkills} empty="No specific tools or skills detected in the post." /></Panel>

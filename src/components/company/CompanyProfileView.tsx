@@ -23,6 +23,7 @@ import { useFullDirectory } from '../../lib/directory-access';
 import { AppTab } from '../../lib/router';
 import { MembersOnlyCard } from '../shared/MembersOnlyGate';
 import { EMPLOYMENT_TYPE_LABELS } from '../../types/database.types';
+import { CorrectionsPanel } from '../shared/CorrectionsPanel';
 import { CompanyInternships } from '../guidebook/CompanyInternships';
 
 interface CompanyProfileViewProps {
@@ -602,6 +603,7 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
       </>
       )}
 
+      {org && <CorrectionsPanel type="company" targetKey={org.slug} label={org.name} />}
     </div>
   );
 };
