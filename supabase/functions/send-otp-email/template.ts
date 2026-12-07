@@ -11,7 +11,7 @@ export const CODE_TEMPLATE = `<!DOCTYPE html>
   <meta name="format-detection" content="telephone=no, date=no, address=no, email=no, url=no">
   <meta name="color-scheme" content="light">
   <meta name="supported-color-schemes" content="light">
-  <title>Your IBA RU Alumni Directory code</title>
+  <title>Your IBA RU Alliance code</title>
   <!--[if mso]>
   <noscript>
     <xml>
@@ -100,7 +100,7 @@ export const CODE_TEMPLATE = `<!DOCTYPE html>
                             IBA RU</div>
                           <div
                             style="font-size:10px; line-height:16px; font-weight:500; letter-spacing:3px; text-transform:uppercase; color:#94A3B8;">
-                            Alumni Network</div>
+                            Alliance</div>
                         </td>
                       </tr>
                     </table>
@@ -172,7 +172,7 @@ export const CODE_TEMPLATE = `<!DOCTYPE html>
                 With warm regards,
               </p>
               <p style="margin:2px 0 32px 0; font-size:15px; line-height:25px; font-weight:600; color:#0F172A;">
-                IBA RU Alumni Directory<br>
+                IBA RU Alliance<br>
                 <span style="font-size:13px; line-height:20px; font-weight:400; color:#64748B;">Institute of Business
                   Administration, University of Rajshahi</span>
               </p>
@@ -188,9 +188,8 @@ export const CODE_TEMPLATE = `<!DOCTYPE html>
                 University of Rajshahi, Rajshahi-6205, Bangladesh
               </p>
               <p style="margin:0; font-size:11px; line-height:18px; color:#64748B;">
-                You are receiving this because a sign-in code was requested for this address in the IBA RU
-                Alumni Directory.<br>
-                &copy; {{year}} IBA RU Alumni Directory.
+                You are receiving this because a sign-in code was requested for this address in the IBA RU Alliance.<br>
+                &copy; {{year}} IBA RU Alliance.
               </p>
             </td>
           </tr>

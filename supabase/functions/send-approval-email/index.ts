@@ -22,7 +22,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
 import { APPROVAL_TEMPLATE } from './template.ts';
 
 const SITE_URL = 'https://ibarualumni.vercel.app';
-const SENDER_NAME = 'IBA RU Alumni Directory';
+const SENDER_NAME = 'IBA RU Alliance';
 /** A resend within this window is treated as a double click. */
 const RESEND_GAP_MS = 2 * 60 * 1000;
 
@@ -86,9 +86,9 @@ function plainText(values: Record<string, string>): string {
   return [
     `Dear ${values.full_name},`,
     '',
-    'We are pleased to let you know that your profile is now published in the official IBA RU Alumni Directory, where your fellow graduates can find and connect with you.',
+    'We are pleased to let you know that your profile is now published in the official IBA RU Alliance, where your fellow graduates can find and connect with you.',
     '',
-    'Thank you for being part of the IBA RU Alumni Network. We look forward to working together with you for the betterment of the whole IBA RU network.',
+    'Thank you for being part of the IBA RU Alliance. We look forward to working together with you for the betterment of the whole IBA RU network.',
     '',
     'Your profile',
     `Name: ${values.full_name}`,
@@ -101,13 +101,13 @@ function plainText(values: Record<string, string>): string {
     `${values.site_url}/profile`,
     '',
     'With warm regards,',
-    'IBA RU Alumni Directory',
+    'IBA RU Alliance',
     'Institute of Business Administration, University of Rajshahi',
     '',
     '--',
     'Institute of Business Administration (IBA)',
     'University of Rajshahi, Rajshahi-6205, Bangladesh',
-    'You are receiving this one-time message because you created a profile in the IBA RU Alumni Directory.',
+    'You are receiving this one-time message because you created a profile in the IBA RU Alliance.',
   ].join('\r\n');
 }
 
@@ -282,7 +282,7 @@ Deno.serve(async (req) => {
     site_url: SITE_URL,
     year: String(new Date().getFullYear()),
   };
-  const subject = `Welcome to the IBA RU Alumni Directory, ${values.first_name}`;
+  const subject = `Welcome to the IBA RU Alliance, ${values.first_name}`;
 
   try {
     const { data: credentials, error: credentialsError } = await db.rpc('get_gmail_credentials');

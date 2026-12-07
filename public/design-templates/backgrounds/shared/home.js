@@ -54,7 +54,7 @@
           </div>
           <div>
             <div class="font-extrabold text-white tracking-wider text-base leading-tight flex items-center gap-1.5">IBA RU</div>
-            <p class="text-[10px] text-slate-400 font-mono tracking-[0.2em] uppercase font-medium">Alumni Network</p>
+            <p class="text-[10px] text-slate-400 font-mono tracking-[0.2em] uppercase font-medium">Alliance</p>
           </div>
         </a>
         <nav class="hidden lg:flex items-center gap-6">
@@ -145,7 +145,7 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="flex flex-col md:flex-row items-center justify-between gap-3 md:gap-6">
         <div class="text-center md:text-left">
-          <span class="font-semibold text-slate-200 text-sm tracking-tight">IBA RU Alumni Directory</span>
+          <span class="font-semibold text-slate-200 text-sm tracking-tight">IBA RU Alliance</span>
           <p class="text-xs text-slate-500 mt-0.5">Institute of Business Administration (IBA)<br />University of Rajshahi, Rajshahi-6205, Bangladesh.</p>
         </div>
         <div class="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-slate-400">
@@ -153,7 +153,7 @@
         </div>
       </div>
       <div class="mt-3 flex flex-wrap items-center justify-center md:justify-between gap-x-4 gap-y-1 text-[11px] text-slate-600">
-        <span class="text-center md:text-left">© 2026 IBA RU Alumni Directory.<span class="hidden sm:inline"> A career intelligence network connecting graduates, organizations, and institutional leadership.</span></span>
+        <span class="text-center md:text-left">© 2026 IBA RU Alliance.<span class="hidden sm:inline"> A career intelligence network connecting graduates, organizations, and institutional leadership.</span></span>
         <a href="#" class="hover:text-blue-400 transition-colors">Privacy</a>
       </div>
     </div>

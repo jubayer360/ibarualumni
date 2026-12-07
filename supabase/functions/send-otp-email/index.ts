@@ -16,7 +16,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
 import { CODE_TEMPLATE } from './template.ts';
 
-const SENDER_NAME = 'IBA RU Alumni Directory';
+const SENDER_NAME = 'IBA RU Alliance';
 const SITE_URL = 'https://ibarualumni.vercel.app';
 
 const corsHeaders = {
@@ -58,8 +58,8 @@ function firstName(name: string): string {
 function buildBodies(code: string, name: string, purpose: string): { subject: string; html: string; text: string } {
   const greeting = name ? `Hi ${firstName(name)},` : 'Hi,';
   const reason = purpose === 'signup'
-    ? 'Use this code to finish creating your IBA RU Alumni Directory account.'
-    : 'Use this code to log in to the IBA RU Alumni Directory and set your password.';
+    ? 'Use this code to finish creating your IBA RU Alliance account.'
+    : 'Use this code to log in to the IBA RU Alliance and set your password.';
   const text = [
     greeting,
     '',
@@ -69,13 +69,13 @@ function buildBodies(code: string, name: string, purpose: string): { subject: st
     '',
     'It works for 10 minutes. Paste it on the page you came from.',
     '',
-    'IBA RU Alumni Directory',
+    'IBA RU Alliance',
     'Institute of Business Administration, University of Rajshahi',
   ].join('\r\n');
   const values: Record<string, string> = {
     headline: purpose === 'signup' ? 'Confirm your email' : 'Your sign-in code',
     intro: purpose === 'signup'
-      ? 'One last step before your profile joins the IBA RU Alumni Directory.'
+      ? 'One last step before your profile joins the IBA RU Alliance.'
       : 'Use the code below to sign in and set your password.',
     greeting,
     reason,
@@ -85,7 +85,7 @@ function buildBodies(code: string, name: string, purpose: string): { subject: st
   };
   const html = CODE_TEMPLATE.replace(/\{\{([a-z_]+)\}\}/g, (match, key: string) =>
     key in values ? escapeHtml(values[key]) : match);
-  return { subject: `${code} is your IBA RU Alumni Directory code`, html, text };
+  return { subject: `${code} is your IBA RU Alliance code`, html, text };
 }
 
 function base64(bytes: Uint8Array): string {

@@ -20,11 +20,11 @@ const ContactLink: React.FC = () => (
 export const PrivacyPolicyView: React.FC = () => (
   <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14 animate-in fade-in duration-300">
     <header>
-      <p className="text-xs font-semibold uppercase tracking-wider text-brand-400">IBA RU Alumni Directory</p>
+      <p className="text-xs font-semibold uppercase tracking-wider text-brand-400">IBA RU Alliance</p>
       <h1 className="mt-2 text-2xl sm:text-3xl font-bold text-white tracking-tight">Privacy Policy</h1>
       <p className="mt-2 text-xs text-slate-500">Last updated {LAST_UPDATED}</p>
       <p className="mt-5 text-sm leading-relaxed text-slate-300">
-        The IBA RU Alumni Directory is a volunteer-run directory for graduates and students of the Institute of
+        The IBA RU Alliance is a volunteer-run directory for graduates and students of the Institute of
         Business Administration (IBA), University of Rajshahi. This page explains what information the directory
         collects, who can see it, and how you can change or remove it.
       </p>

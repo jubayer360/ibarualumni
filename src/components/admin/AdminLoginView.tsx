@@ -53,7 +53,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
           className="inline-flex items-center gap-2 text-xs font-medium text-slate-400 hover:text-white transition-colors cursor-pointer group"
         >
           <ArrowLeft className="w-3.5 h-3.5 stroke-[2] group-hover:-translate-x-1 transition-transform" />
-          <span>Back to Alumni Network</span>
+          <span>Back to IBA RU Alliance</span>
         </button>
       </div>
 
@@ -73,7 +73,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
               IBA RU
             </div>
             <p className="text-[10px] text-slate-400 font-mono tracking-[0.25em] uppercase font-semibold mt-0.5">
-              Alumni Network
+              Alliance
             </p>
           </div>
 

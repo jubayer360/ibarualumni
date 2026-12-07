@@ -78,12 +78,12 @@ export const InstallPrompt: React.FC = () => {
   };
 
   return (
-    <div className="md:hidden fixed z-[44] inset-x-3 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] sheet-rise" role="dialog" aria-label="Install the IBA RU Alumni app">
+    <div className="md:hidden fixed z-[44] inset-x-3 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] sheet-rise" role="dialog" aria-label="Install the IBA RU Alliance app">
       <div className="rounded-3xl border border-white/[0.08] bg-[#111113]/95 backdrop-blur-md shadow-[0_24px_48px_-20px_rgba(0,0,0,0.9)] p-4">
         <div className="flex items-start gap-3">
           <img src="/icons/icon-192.png" alt="" width={52} height={52} className="w-[52px] h-[52px] rounded-[14px] shrink-0 shadow-[0_8px_18px_-8px_rgba(0,0,0,0.8)]" />
           <div className="min-w-0 flex-1">
-            <p className="text-[15px] font-bold text-white leading-snug">Get IBA RU Alumni on your phone</p>
+            <p className="text-[15px] font-bold text-white leading-snug">Get IBA RU Alliance on your phone</p>
             <p className="text-[13px] text-slate-400 leading-snug mt-0.5">Opens from your home screen like an app, with the bottom menu.</p>
           </div>
           <button type="button" onClick={notNow} aria-label="Close" className="-m-1 p-2 rounded-full text-slate-400 hover:bg-white/[0.06]">

@@ -18,7 +18,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
           {/* Institutional Info */}
           <div className="text-center md:text-left">
             <span className="font-semibold text-slate-200 text-sm tracking-tight">
-              IBA RU Alumni Directory
+              IBA RU Alliance
             </span>
             <p className="text-xs text-slate-500 mt-0.5">
               Institute of Business Administration (IBA)
@@ -63,7 +63,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
 
         <div className="mt-3 flex flex-wrap items-center justify-center md:justify-between gap-x-4 gap-y-1 text-[11px] text-slate-600">
           <span className="text-center md:text-left">
-            © {new Date().getFullYear()} IBA RU Alumni Directory.
+            © {new Date().getFullYear()} IBA RU Alliance.
             <span className="hidden sm:inline"> A career intelligence network connecting graduates, organizations, and institutional leadership.</span>
           </span>
           <a {...linkProps('privacy', onNavigate)} className="hover:text-brand-400 transition-colors">
