@@ -413,6 +413,21 @@
 @media (max-width: 767px) {
   .app-shell-pad { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
 }
+.tab-sweep {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.5) 50%, transparent 70%);
+  transform: translateX(-130%);
+  animation: tab-sweep 3.2s ease-in-out 1s infinite;
+}
+@keyframes tab-sweep {
+  0% { transform: translateX(-130%); }
+  35%, 100% { transform: translateX(130%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab-sweep { animation: none; opacity: 0; }
+}
 .sheet-rise { animation: sheet-rise 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .sheet-fade { animation: sheet-fade 0.2s ease both; }
 @keyframes sheet-rise {

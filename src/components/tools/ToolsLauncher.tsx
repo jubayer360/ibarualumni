@@ -136,7 +136,7 @@ export const ToolsLauncher: React.FC<Props> = ({ onNavigate, showFab }) => {
   // Where the button sits: while dragging it follows the finger; at rest it hugs a side edge,
   // clear of the notch, the header and the home indicator.
   let fabStyle: React.CSSProperties | undefined;
-  // Phones keep it above the bottom menu; pop-ups (menu, install card, tools ring) open over it.
+  // Tablets and desktop only; phones open tools from the centre tab of the bottom menu.
   let fabPos = 'right-4 bottom-[calc(6.25rem+env(safe-area-inset-bottom))] sm:right-6 md:bottom-6';
   if (drag) {
     const { a, k } = squash;
@@ -237,7 +237,7 @@ export const ToolsLauncher: React.FC<Props> = ({ onNavigate, showFab }) => {
           aria-haspopup="menu"
           aria-label="Open member tools"
           title="Member tools (drag to move)"
-          className={`fixed z-40 ${fabPos} touch-none select-none inline-flex items-center justify-center rounded-full bg-[#157F4A] hover:bg-[#11663C] w-12 h-12 sm:w-[52px] sm:h-[52px] text-white shadow-[0_12px_32px_-8px_rgba(21,127,74,0.7)] ring-1 ring-white/15 cursor-pointer transition-transform active:scale-95`}
+          className={`fixed z-40 ${fabPos} touch-none select-none hidden md:inline-flex items-center justify-center rounded-full bg-[#157F4A] hover:bg-[#11663C] w-12 h-12 sm:w-[52px] sm:h-[52px] text-white shadow-[0_12px_32px_-8px_rgba(21,127,74,0.7)] ring-1 ring-white/15 cursor-pointer transition-transform active:scale-95`}
         >
           <LayoutGrid className="w-5 h-5" aria-hidden="true" />
         </button>

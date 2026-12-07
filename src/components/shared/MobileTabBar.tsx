@@ -17,7 +17,7 @@ interface Props {
   onSignOut: () => void;
 }
 
-type Item = { key: string; label: string; icon: React.ElementType; tab?: AppTab; action?: () => void; active: boolean };
+type Item = { key: string; label: string; icon: React.ElementType; tab?: AppTab; action?: () => void; active: boolean; featured?: boolean };
 
 const MORE_LINKS: Array<{ tab: AppTab; label: string }> = [
   { tab: 'companies', label: 'Companies' },
@@ -52,7 +52,7 @@ export const MobileTabBar: React.FC<Props> = ({ currentTab, signedIn, onNavigate
     ? [
         { key: 'home', label: 'Home', icon: House, tab: 'home', active: currentTab === 'home' && !menuOpen },
         { key: 'directory', label: 'Directory', icon: Users, tab: 'directory', active: (currentTab === 'directory' || currentTab === 'alumni') && !menuOpen },
-        { key: 'tools', label: 'Tools', icon: LayoutGrid, action: openToolsLauncher, active: currentTab === 'tools' && !menuOpen },
+        { key: 'tools', label: 'Tools', icon: LayoutGrid, action: openToolsLauncher, active: currentTab === 'tools' && !menuOpen, featured: true },
         { key: 'profile', label: 'Profile', icon: UserRound, tab: 'update_profile', active: currentTab === 'update_profile' && !menuOpen },
         { key: 'more', label: 'Menu', icon: Menu, action: () => setMenuOpen((o) => !o), active: moreActive },
       ]
@@ -124,6 +124,18 @@ export const MobileTabBar: React.FC<Props> = ({ currentTab, signedIn, onNavigate
           const cls = `flex flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold transition-colors active:scale-95 ${
             item.active ? 'bg-white/[0.09] text-brand-300' : 'text-slate-300 hover:text-white'
           }`;
+          if (item.featured) {
+            // The centre Tools tab: a green capsule with a light sweep, so it catches the eye.
+            return (
+              <button key={item.key} type="button" onClick={item.action} aria-haspopup="menu" className="relative flex items-center justify-center active:scale-95 transition-transform">
+                <span className="relative overflow-hidden w-full h-full rounded-full bg-[#157F4A] ring-1 ring-white/15 shadow-[0_8px_20px_-8px_rgba(21,127,74,0.9)] flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-white">
+                  <Icon className="w-[22px] h-[22px]" strokeWidth={2.2} aria-hidden="true" />
+                  <span>{item.label}</span>
+                  <span className="tab-sweep" aria-hidden="true" />
+                </span>
+              </button>
+            );
+          }
           const inner = (
             <>
               <Icon className="w-[22px] h-[22px]" strokeWidth={item.active ? 2.4 : 1.9} aria-hidden="true" />
