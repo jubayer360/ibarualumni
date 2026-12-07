@@ -17,6 +17,7 @@ import { batchService } from '../../services/batch-service';
 import { publicBatchName } from '../../lib/batch-label';
 import { getStudentSession } from '../../lib/session';
 import { AppTab, linkProps } from '../../lib/router';
+import { NotificationBell } from './NotificationBell';
 
 interface NavbarProps {
   currentTab: string;
@@ -169,39 +170,8 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
             {signedInName ? (
               /* Authenticated User Mode */
               <div className="flex items-center gap-3">
-                {/* Notification Bell */}
-                <div className="relative" ref={notifMenuRef}>
-                  <button
-                    onClick={() => {
-                      setNotifMenuOpen(!notifMenuOpen);
-                      setAccountMenuOpen(false);
-                    }}
-                    className="w-9 h-9 rounded-xl bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer relative"
-                    title="Notifications"
-                  >
-                    <Bell className="w-4 h-4" />
-                    <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-brand-500 ring-2 ring-[#0A0A0B]" />
-                  </button>
-
-                  {notifMenuOpen && (
-                    <div className="absolute right-0 top-full mt-2 w-72 rounded-2xl bg-[#0F0F11]/75 border border-slate-800 shadow-2xl p-3 z-50 animate-in fade-in zoom-in-95 duration-150">
-                      <div className="flex items-center justify-between pb-2 border-b border-slate-800/80 mb-2">
-                        <span className="text-xs font-bold text-white">Alumni Notifications</span>
-                        <span className="text-[10px] font-mono text-brand-400">2 New</span>
-                      </div>
-                      <div className="space-y-2 text-xs">
-                        <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800/60">
-                          <p className="text-slate-200 font-medium">BBA Directory Sync</p>
-                          <p className="text-[11px] text-slate-400 mt-0.5">Profile synced with institutional records.</p>
-                        </div>
-                        <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800/60">
-                          <p className="text-slate-200 font-medium">Verified Identity</p>
-                          <p className="text-[11px] text-slate-400 mt-0.5">Your official institutional record is active.</p>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
+                {/* Notification Bell: requests, replies, suggestions and flags */}
+                <NotificationBell onNavigate={onNavigate} />
 
                 {/* Authenticated User Capsule & Dropdown */}
                 <div className="relative" ref={accountMenuRef}>
@@ -321,8 +291,9 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
             )}
           </div>
 
-          {/* Mobile menu trigger */}
-          <div className="lg:hidden flex items-center">
+          {/* Mobile menu trigger (with the bell for members) */}
+          <div className="lg:hidden flex items-center gap-1.5">
+            {signedInName && <NotificationBell onNavigate={onNavigate} />}
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}

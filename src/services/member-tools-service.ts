@@ -17,7 +17,7 @@ export class ToolError extends Error {
   }
 }
 
-async function rpc<T = Record<string, unknown>>(name: string, args: Record<string, unknown> = {}): Promise<T> {
+export async function rpc<T = Record<string, unknown>>(name: string, args: Record<string, unknown> = {}): Promise<T> {
   const client = getSupabase();
   const token = getStudentSession()?.token;
   if (!client) throw new ToolError('offline', 'The directory is offline right now.');
@@ -41,6 +41,7 @@ export function toolErrorMessage(error: unknown): string {
     case 'limit_reached': return 'You have reached the limit for this list.';
     case 'invalid_input': return 'Some details are missing. Check the form and try again.';
     case 'not_found': return 'That item no longer exists.';
+    case 'not_linked': return 'Only alumni who work or worked here, or are linked to this profile, can flag it. You can still send a suggestion.';
     default: return 'Something went wrong. Try again.';
   }
 }
@@ -128,7 +129,7 @@ export function personRole(person: PersonCard | null | undefined): string {
   return [role.title, role.organization].filter(Boolean).join(' at ');
 }
 
-export type AdviceKind = 'advice' | 'cv_review';
+export type AdviceKind = 'advice' | 'cv_review' | 'reference';
 export type AdviceStatus = 'pending' | 'accepted' | 'declined' | 'answered';
 
 export interface AdviceRequest {
