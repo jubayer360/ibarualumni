@@ -139,7 +139,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
                 IBA RU
               </div>
               <p className="whitespace-nowrap text-[10px] text-slate-400 font-mono tracking-[0.2em] uppercase font-medium">
-                Alumni Network
+                Alliance
               </p>
             </div>
           </a>

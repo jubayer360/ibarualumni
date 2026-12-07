@@ -83,7 +83,7 @@ export async function downloadCvPdf(cv: CvData, template: CvTemplate, accent: Cv
   const lh = (size: number) => size * s.lineH;
   let y = top;
 
-  doc.setProperties({ title: clean(cv.name || 'CV'), subject: 'Curriculum vitae', creator: 'IBA RU Alumni Network' });
+  doc.setProperties({ title: clean(cv.name || 'CV'), subject: 'Curriculum vitae', creator: 'IBA RU Alliance' });
 
   const ensure = (h: number) => {
     if (y + h > bottom) {
