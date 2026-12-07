@@ -136,7 +136,8 @@ export const ToolsLauncher: React.FC<Props> = ({ onNavigate, showFab }) => {
   // Where the button sits: while dragging it follows the finger; at rest it hugs a side edge,
   // clear of the notch, the header and the home indicator.
   let fabStyle: React.CSSProperties | undefined;
-  let fabPos = 'right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] sm:right-6 sm:bottom-6';
+  // Phones keep it above the bottom menu; pop-ups (menu, install card, tools ring) open over it.
+  let fabPos = 'right-4 bottom-[calc(6.25rem+env(safe-area-inset-bottom))] sm:right-6 md:bottom-6';
   if (drag) {
     const { a, k } = squash;
     const lift = reduced ? 1.05 : 1.14;
@@ -152,10 +153,12 @@ export const ToolsLauncher: React.FC<Props> = ({ onNavigate, showFab }) => {
   } else if (dock && typeof window !== 'undefined') {
     const h = window.innerHeight;
     const size = window.innerWidth >= 640 ? 52 : 48;
-    const top = Math.min(Math.max(dock.y * h - size / 2, 72), h - size - 24);
+    const phone = window.innerWidth < 768;
+    const floor = phone ? 100 : 16; // clear of the phone bottom menu
+    const top = Math.min(Math.max(dock.y * h - size / 2, 72), h - size - floor - 8);
     const edge = window.innerWidth >= 640 ? '24px' : '16px';
     fabStyle = {
-      top: `min(${top}px, calc(100dvh - ${size}px - 16px - env(safe-area-inset-bottom)))`,
+      top: `min(${top}px, calc(100dvh - ${size}px - ${floor}px - env(safe-area-inset-bottom)))`,
       // Always position with "left" so the snap from the finger to the edge animates.
       left: dock.side === 'left'
         ? `calc(${edge} + env(safe-area-inset-left))`
@@ -234,7 +237,7 @@ export const ToolsLauncher: React.FC<Props> = ({ onNavigate, showFab }) => {
           aria-haspopup="menu"
           aria-label="Open member tools"
           title="Member tools (drag to move)"
-          className={`fixed z-40 ${fabPos} touch-none select-none hidden md:inline-flex items-center justify-center rounded-full bg-[#157F4A] hover:bg-[#11663C] w-12 h-12 sm:w-[52px] sm:h-[52px] text-white shadow-[0_12px_32px_-8px_rgba(21,127,74,0.7)] ring-1 ring-white/15 cursor-pointer transition-transform active:scale-95`}
+          className={`fixed z-40 ${fabPos} touch-none select-none inline-flex items-center justify-center rounded-full bg-[#157F4A] hover:bg-[#11663C] w-12 h-12 sm:w-[52px] sm:h-[52px] text-white shadow-[0_12px_32px_-8px_rgba(21,127,74,0.7)] ring-1 ring-white/15 cursor-pointer transition-transform active:scale-95`}
         >
           <LayoutGrid className="w-5 h-5" aria-hidden="true" />
         </button>
