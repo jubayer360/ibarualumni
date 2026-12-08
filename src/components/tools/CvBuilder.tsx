@@ -7,6 +7,7 @@ import { useToolDraft, saveLabel } from './useToolDraft';
 import { CV_ACCENTS, CV_TEMPLATES, cvAccentOf, cvCss, cvTemplateOf } from './cvTemplates';
 import { STRONG_VERBS, checkCv } from './cvChecks';
 import { CV_CSS, CvData, CvEntry, CvSectionKey, SECTION_LABELS, cvToHtml, cvToText, emptyEntry, initialCv } from './cv';
+import { trackUsage } from '../../lib/usage';
 
 /** A4 at 96dpi, scaled to fit the preview column. */
 const PAGE_W = 794;
@@ -50,6 +51,7 @@ export const CvBuilder: React.FC<{ onOpenAts?: () => void }> = ({ onOpenAts }) =
     setBusy(true);
     try {
       await downloadCvPdf(cv, design, accent, `${(cv.name || 'My').trim()} CV.pdf`);
+      trackUsage('action', 'cv_pdf');
     } finally {
       setBusy(false);
     }
