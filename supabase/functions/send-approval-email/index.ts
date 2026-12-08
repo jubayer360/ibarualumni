@@ -21,7 +21,8 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
 import { APPROVAL_TEMPLATE } from './template.ts';
 
-const SITE_URL = 'https://helloiba.com';
+// www is the host Vercel serves; the bare domain redirects to it, and a redirect on the logo can stop it loading in some mail apps.
+const SITE_URL = 'https://www.helloiba.com';
 const SENDER_NAME = 'IBA RU Alliance';
 /** A resend within this window is treated as a double click. */
 const RESEND_GAP_MS = 2 * 60 * 1000;
