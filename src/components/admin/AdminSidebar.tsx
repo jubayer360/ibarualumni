@@ -13,13 +13,14 @@ import {
   Layers,
   ShieldCheck,
   KeyRound,
+  BarChart3,
   X
 } from 'lucide-react';
 import ruLogo from '../../rulogo.png';
 import { adminProfileService } from '../../services/admin-profile-service';
 import { getSupabase } from '../../lib/supabase';
 
-export type AdminTab = 'dashboard' | 'people' | 'companies' | 'catalog' | 'batches' | 'submissions' | 'roster' | 'activities' | 'database' | 'ai' | 'admins';
+export type AdminTab = 'dashboard' | 'analytics' | 'people' | 'companies' | 'catalog' | 'batches' | 'submissions' | 'roster' | 'activities' | 'database' | 'ai' | 'admins';
 
 interface AdminSidebarProps {
   currentTab: AdminTab;
@@ -106,6 +107,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     badgeTone?: string;
   }> = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'analytics', label: 'Analytics', icon: BarChart3 },
     { id: 'people', label: 'People', icon: Users },
     {
       id: 'companies',

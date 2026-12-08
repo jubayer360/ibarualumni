@@ -4,6 +4,7 @@ import { getSupabase } from '../lib/supabase';
 /** Sections of the admin area. The server checks the same keys (has_admin_access). */
 export const ADMIN_SECTIONS = [
   'dashboard',
+  'analytics',
   'people',
   'companies',
   'catalog',
@@ -19,6 +20,7 @@ export type AdminSection = (typeof ADMIN_SECTIONS)[number];
 /** Sidebar names of the sections, used wherever access is described. */
 export const ADMIN_SECTION_LABELS: Record<AdminSection, string> = {
   dashboard: 'Dashboard',
+  analytics: 'Analytics',
   people: 'People',
   companies: 'Companies',
   catalog: 'Sectors & Roles',

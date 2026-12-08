@@ -14,13 +14,14 @@ import { SubmissionsQueue } from './SubmissionsQueue';
 import { SeedStagingManager } from './SeedStagingManager';
 import { AdminAccountsView } from './AdminAccountsView';
 import { AdminAiSettingsView } from './AdminAiSettingsView';
+import { AdminAnalyticsView } from './AdminAnalyticsView';
 import { MarketBackdrop } from '../shared/MarketBackdrop';
 
 /** Below this width the sidebar becomes an overlay and closes after a nav click. */
 const SIDEBAR_COMPACT_MAX_PX = 1023;
 
 /** Sidebar order. 'admins' is open to every admin, not a section that is given out. */
-const TAB_ORDER: AdminTab[] = ['dashboard', 'people', 'companies', 'catalog', 'batches', 'submissions', 'roster', 'activities', 'database', 'ai', 'admins'];
+const TAB_ORDER: AdminTab[] = ['dashboard', 'analytics', 'people', 'companies', 'catalog', 'batches', 'submissions', 'roster', 'activities', 'database', 'ai', 'admins'];
 
 function allowedTabsFor(user: AdminUser | null, area: AdminArea): AdminTab[] {
   if (!user) return [];
@@ -113,6 +114,11 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ area = 'super', onBack
         return {
           title: 'Dashboard',
           subtitle: 'Review and manage alumni data.'
+        };
+      case 'analytics':
+        return {
+          title: 'Analytics',
+          subtitle: 'How members use the portal: logins, tools and batches. Counts only.'
         };
       case 'people':
         return {
@@ -234,6 +240,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ area = 'super', onBack
                 onNavigateToRoles={() => handleSelectTab('catalog')}
               />
             )}
+            {canOpen('analytics') && activeTab === 'analytics' && <AdminAnalyticsView />}
             {canOpen('people') && activeTab === 'people' && <AdminPeopleView />}
             {canOpen('companies') && activeTab === 'companies' && (
               <AdminCompaniesView

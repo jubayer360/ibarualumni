@@ -15,6 +15,7 @@ import { ToolsLauncher } from './components/tools/ToolsLauncher';
 import { MobileTabBar } from './components/shared/MobileTabBar';
 import { InstallPrompt } from './components/shared/InstallPrompt';
 import { playLaunchAnimation } from './lib/app-shell';
+import { trackRoute, trackVisit } from './lib/usage';
 
 const SearchResultsView = lazy(() =>
   import('./components/search/SearchResultsView').then((module) => ({ default: module.SearchResultsView }))
@@ -169,6 +170,13 @@ export default function App() {
     window.history.replaceState({}, '', pathForRoute('directory'));
     setRoute({ tab: 'directory', param: '' });
   }, [currentTab, activeProfileSlug]);
+
+  // Usage counts for the admin Analytics section: the page name only (never which profile or search).
+  useEffect(() => {
+    if (currentTab === 'admin' || currentTab === 'admin_panel') return;
+    trackVisit();
+    trackRoute(currentTab, toolParam);
+  }, [currentTab, toolParam]);
 
   // Admin areas: /superadmin for the Super Admin, /admin for admins it created.
   if (currentTab === 'admin' || currentTab === 'admin_panel') {

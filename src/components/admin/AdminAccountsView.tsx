@@ -23,6 +23,7 @@ import { useConfirm } from '../shared/ConfirmDialog';
 
 const SECTION_HINTS: Record<AdminSection, string> = {
   dashboard: 'Overview and pending updates',
+  analytics: 'Usage numbers: logins, tools, batches',
   people: 'Edit and delete alumni profiles',
   companies: 'Add, edit and delete companies',
   catalog: 'Sectors and job roles',

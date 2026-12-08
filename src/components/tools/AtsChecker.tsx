@@ -6,6 +6,7 @@ import { getStudentSession } from '../../lib/session';
 import { loadToolState } from '../../services/member-tools-service';
 import { Field, Notice, Panel, SectionTitle, ghostBtn, greenBtn, inputCls } from './ui';
 import { CvData, cvToText } from './cv';
+import { trackUsage } from '../../lib/usage';
 
 interface AtsResult {
   score: number;
@@ -233,10 +234,12 @@ export const AtsChecker: React.FC<{ onOpenCv?: () => void }> = ({ onOpenCv }) =>
     setTexts({ cv, jd });
     setReport(local);
 
+    trackUsage('action', 'ats_check');
     set(4, 'run', 'Reading both texts like a recruiter…');
     const ai = await askAi(cv, jd);
     if (!live()) return;
     if (ai.ok) {
+      trackUsage('action', 'ats_ai');
       setResult(ai.result);
       set(4, 'done', `AI score ${ai.result.score}`);
     } else set(4, ai.kind === 'not_set_up' ? 'skip' : 'fail', ai.message);
