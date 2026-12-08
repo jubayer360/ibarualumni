@@ -19,7 +19,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
 const MIN_PASSWORD = 8;
 const MAX_PASSWORD = 72;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const SECTIONS = ['dashboard', 'people', 'companies', 'catalog', 'batches', 'submissions', 'roster', 'activities', 'database'];
+const SECTIONS = ['dashboard', 'people', 'companies', 'catalog', 'batches', 'submissions', 'roster', 'activities', 'database', 'ai'];
 /** About 100 years: used only when an account cannot be deleted outright. */
 const PERMANENT_BAN = '876000h';
 

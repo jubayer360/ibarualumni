@@ -24,7 +24,7 @@ function isWrite(log: AuditLog): boolean {
   if (action === ADMIN_SIGN_IN) return false;
   if (isAdminAccountEntry(log)) return true;
   if (action === 'INSERT' || action === 'UPDATE' || action === 'DELETE') return true;
-  return /SAVE|DELETE|CREAT|UPSERT|IMPORT|CLAIM|LINK|MERGE/.test(action);
+  return /SAVE|DELETE|CREAT|UPSERT|IMPORT|CLAIM|LINK|MERGE|^AI_/.test(action);
 }
 
 function isRejection(log: AuditLog): boolean {
@@ -78,6 +78,17 @@ function adminSummary(log: AuditLog): string | null {
       return `Made ${adminName(after)} a Super Admin`;
     case 'ADMIN_DEMOTED':
       return `Made ${adminName(after)} an admin again`;
+    case 'AI_KEY_UPDATED': {
+      const a = after as { key_hint?: string; model?: string };
+      return `Changed the CV checker's Gemini key (now ending ${a.key_hint || '????'}, model ${a.model || '—'})`;
+    }
+    case 'AI_MODEL_UPDATED': {
+      const a = after as { model?: string };
+      const b = before as { model?: string };
+      return `Changed the CV checker's Gemini model: ${b.model || '—'} → ${a.model || '—'}`;
+    }
+    case 'AI_KEY_REMOVED':
+      return "Removed the CV checker's Gemini key (AI review off)";
     case ADMIN_SIGN_IN:
       return `Signed in at ${after.panel || 'the admin panel'}`;
     case 'ADMIN_UPDATED': {
@@ -103,6 +114,7 @@ function roleLabel(role?: string): string | null {
 function entityLabel(log: AuditLog): string {
   if (log.entity_type === 'admin_access') return 'admin account';
   if (log.entity_type === 'admin_session') return 'sign-in';
+  if (log.entity_type === 'ai_settings') return 'CV checker AI key';
   return log.entity_type;
 }
 
