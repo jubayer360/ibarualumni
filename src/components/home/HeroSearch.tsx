@@ -37,11 +37,6 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({ onSelectEntity, onNaviga
 
   return (
     <div className="relative w-full max-w-4xl mx-auto text-center pt-4 sm:pt-6 pb-0 px-4">
-      {/* Eyebrow pill */}
-      <div className="mb-5 flex justify-center">
-        <span className="eyebrow-pill">One IBA, One Network</span>
-      </div>
-
       {/* Main headline: words rise in, the second line carries the shine */}
       <h1 className="font-display text-[2.6rem] leading-[1.05] sm:text-6xl md:text-7xl font-black tracking-tight text-white mb-6">
         <span className="rise" style={{ animationDelay: '0ms' }}>Find</span>{' '}
