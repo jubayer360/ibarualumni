@@ -19,7 +19,7 @@ interface LoginViewProps {
   onNavigateToSignUp: () => void;
 }
 
-type Step = 'id' | 'password' | 'otp';
+type Step = 'login' | 'otp';
 
 const inputClass =
   'w-full bg-slate-900/90 border border-slate-800 rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-brand-500/60';
@@ -29,7 +29,7 @@ const linkButton =
   'w-full text-center text-[11px] text-slate-400 hover:text-brand-300 underline underline-offset-2 cursor-pointer disabled:opacity-50 disabled:no-underline disabled:cursor-default';
 
 export const LoginView: React.FC<LoginViewProps> = ({ reason, onSuccess, onNavigateToSignUp }) => {
-  const [step, setStep] = useState<Step>('id');
+  const [step, setStep] = useState<Step>('login');
   const [studentId, setStudentId] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
@@ -43,8 +43,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ reason, onSuccess, onNavig
   const [modalError, setModalError] = useState('');
   const [cooldown, restartCooldown] = useCooldown(60);
 
-  const sendCode = async (): Promise<boolean> => {
-    const result = await directoryAccountService.requestOtp('login', studentId);
+  const sendCode = async (roll: string = studentId): Promise<boolean> => {
+    const result = await directoryAccountService.requestOtp('login', roll);
     if (!result.ok) {
       setErrorMessage(result.message);
       return false;
@@ -56,61 +56,73 @@ export const LoginView: React.FC<LoginViewProps> = ({ reason, onSuccess, onNavig
     return true;
   };
 
-  /** Student ID → what the account needs next: a password, or an emailed code. */
-  const handleIdSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+  /** Student ID and password on one screen. Accounts without a password yet get an emailed code. */
+  const handleLoginSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    // Read the fields themselves: a browser-filled login may not have reached state yet.
+    const form = new FormData(event.currentTarget);
+    const roll = String(form.get('username') ?? studentId).replace(/\D/g, '');
+    const enteredPassword = String(form.get('password') ?? password);
+    if (roll !== studentId) setStudentId(roll);
+    setErrorMessage('');
+    setNotRegistered(false);
+    if (!roll) {
+      setErrorMessage('Enter your student ID.');
+      return;
+    }
+    if (!enteredPassword) {
+      setErrorMessage('Enter your password. No password yet? Use the mobile number you joined with.');
+      return;
+    }
+    setLoading(true);
+    const result = await directoryAccountService.loginWithPassword(roll, enteredPassword);
+    if (!result.ok) {
+      if (result.status === 'password_not_set') {
+        await sendCode(roll);
+        setLoading(false);
+        return;
+      }
+      if (result.status === 'invalid' || result.status === 'not_found' || result.status === 'not_registered') {
+        // A wrong pair could also be an ID with no account: say so plainly.
+        const state = await directoryAccountService.loginState(roll);
+        setLoading(false);
+        if (state.ok && state.state === 'not_registered') {
+          setNotRegistered(true);
+          return;
+        }
+        if (state.ok && state.state === 'needs_otp') {
+          setErrorMessage('This account has no password yet. Enter the mobile number you joined with (like 01712345678) as the password, or tap "Email me a code" below.');
+          return;
+        }
+        setErrorMessage(result.message);
+        return;
+      }
+      setLoading(false);
+      setErrorMessage(result.message);
+      return;
+    }
+    setLoading(false);
+    offerToSaveLogin(roll, enteredPassword, result.session.displayName);
+    onSuccess(result.session);
+  };
+
+  /** Forgot password, or no password yet: email a code to the account. */
+  const handleForgot = async () => {
     const roll = studentId.replace(/\D/g, '');
     setErrorMessage('');
     setNotRegistered(false);
-    setLoading(true);
-    const state = await directoryAccountService.loginState(roll);
-    if (!state.ok) {
-      setLoading(false);
-      setErrorMessage(state.message);
+    if (!roll) {
+      setErrorMessage('Enter your student ID first, then tap "Email me a code".');
       return;
     }
-    if (state.state === 'not_registered') {
+    setLoading(true);
+    const state = await directoryAccountService.loginState(roll);
+    if (state.ok && state.state === 'not_registered') {
       setLoading(false);
       setNotRegistered(true);
       return;
     }
-    if (state.state === 'has_password') {
-      setLoading(false);
-      setPassword('');
-      setStep('password');
-      return;
-    }
-    await sendCode();
-    setLoading(false);
-  };
-
-  const handlePasswordSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    // Read the fields themselves: a browser-filled login may not have reached state yet.
-    const form = new FormData(event.currentTarget);
-    const enteredPassword = String(form.get('password') ?? password);
-    setErrorMessage('');
-    setLoading(true);
-    const result = await directoryAccountService.loginWithPassword(studentId, enteredPassword);
-    setLoading(false);
-    if (!result.ok) {
-      if (result.status === 'password_not_set') {
-        setLoading(true);
-        await sendCode();
-        setLoading(false);
-        return;
-      }
-      setErrorMessage(result.message);
-      return;
-    }
-    offerToSaveLogin(studentId, enteredPassword, result.session.displayName);
-    onSuccess(result.session);
-  };
-
-  const handleForgot = async () => {
-    setErrorMessage('');
-    setLoading(true);
-    await sendCode();
+    await sendCode(roll);
     setLoading(false);
   };
 
@@ -169,17 +181,15 @@ export const LoginView: React.FC<LoginViewProps> = ({ reason, onSuccess, onNavig
   };
 
   const backToId = () => {
-    setStep('id');
+    setStep('login');
     setErrorMessage('');
     setPassword('');
     setCode('');
   };
 
-  const heading = step === 'id'
-    ? reason || 'Enter your student ID to log in.'
-    : step === 'password'
-      ? 'Enter your password.'
-      : `We emailed a 6-digit code to ${maskedEmail || 'your email'}.`;
+  const heading = step === 'login'
+    ? reason || 'Enter your student ID and password.'
+    : `We emailed a 6-digit code to ${maskedEmail || 'your email'}.`;
 
   return (
     <div className="max-w-xl mx-auto px-4 py-12">
@@ -190,7 +200,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ reason, onSuccess, onNavig
 
       {/* A username + password form, so browsers offer to save the login and fill it in next time. */}
       <form
-        onSubmit={step === 'id' ? handleIdSubmit : step === 'password' ? handlePasswordSubmit : handleOtpSubmit}
+        onSubmit={step === 'login' ? handleLoginSubmit : handleOtpSubmit}
         autoComplete="on"
         className="glass-panel p-6 sm:p-8 rounded-2xl border border-brand-500/25 space-y-4"
       >
@@ -204,15 +214,15 @@ export const LoginView: React.FC<LoginViewProps> = ({ reason, onSuccess, onNavig
             pattern="[0-9]*"
             autoComplete="username"
             required
-            readOnly={step !== 'id'}
+            readOnly={step !== 'login'}
             value={studentId}
             onChange={(event) => setStudentId(event.target.value.replace(/\D/g, ''))}
             placeholder="Your student ID"
-            className={`${inputClass} ${step !== 'id' ? 'opacity-70' : ''}`}
+            className={`${inputClass} ${step !== 'login' ? 'opacity-70' : ''}`}
           />
         </div>
 
-        {step === 'password' && (
+        {step === 'login' && (
           <PasswordInput
             id="login-password"
             label="Password"
@@ -220,8 +230,12 @@ export const LoginView: React.FC<LoginViewProps> = ({ reason, onSuccess, onNavig
             onChange={setPassword}
             autoComplete="current-password"
             placeholder="Your password"
-            autoFocus
           />
+        )}
+        {step === 'login' && (
+          <p className="-mt-2 text-[11px] text-slate-400">
+            No password yet? Use the mobile number you joined with.
+          </p>
         )}
 
         {step === 'otp' && (
@@ -250,18 +264,16 @@ export const LoginView: React.FC<LoginViewProps> = ({ reason, onSuccess, onNavig
           <span>
             {loading
               ? 'Please wait...'
-              : step === 'id'
-                ? 'Continue'
-                : step === 'password'
-                  ? 'Log in'
-                  : 'Verify code'}
+              : step === 'login'
+                ? 'Log in'
+                : 'Verify code'}
           </span>
           <ArrowRight className="w-4 h-4" />
         </button>
 
-        {step === 'password' && (
+        {step === 'login' && (
           <button type="button" onClick={handleForgot} disabled={loading} className={linkButton}>
-            Forgot password? Email me a code
+            Forgot password or no password yet? Email me a code
           </button>
         )}
         {step === 'otp' && (
@@ -269,7 +281,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ reason, onSuccess, onNavig
             {cooldown > 0 ? `Send a new code in ${cooldown}s` : 'Send a new code'}
           </button>
         )}
-        {step !== 'id' && (
+        {step !== 'login' && (
           <button type="button" onClick={backToId} className={linkButton}>
             Use a different student ID
           </button>
