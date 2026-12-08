@@ -1,4 +1,4 @@
-# IBA RU Alliance
+# IBA RU Network
 
 Alumni directory for the Institute of Business Administration, University of Rajshahi.
 React + Vite on Vercel, Supabase (Postgres, Storage, Auth for admins) as the backend.
