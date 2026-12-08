@@ -89,6 +89,8 @@ function withProfileMeta(html, card, pageUrl) {
   if (image) {
     out = setMeta(out, 'property', 'og:image', image);
     out = setMeta(out, 'property', 'og:image:alt', name);
+    // The site cover's size and type tags don't describe a profile photo.
+    out = out.replace(/\s*<meta\s+property=["']og:image:(?:type|width|height)["'][^>]*>/gi, '');
     out = setMeta(out, 'name', 'twitter:image', image);
     // A portrait photo reads better as a square summary card than a cropped banner.
     out = setMeta(out, 'name', 'twitter:card', 'summary');
