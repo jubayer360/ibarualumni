@@ -16,7 +16,7 @@ const SUPABASE_URL = (process.env.VITE_SUPABASE_URL || 'https://hstjsaktlmvhwiqb
 const SUPABASE_KEY = process.env.VITE_SUPABASE_PUBLISHABLE_KEY
   || process.env.VITE_SUPABASE_ANON_KEY
   || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhzdGpzYWt0bG12aHdpcWJpcmdoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE2MDE3MDIsImV4cCI6MjEwNzE3NzcwMn0.cfG7adVP7p_WXfxu7bbpV9-8-rbcXVwIpMYJX6rgaBk';
-const SITE_NAME = 'IBA RU Alliance';
+const SITE_NAME = 'IBA RU Network';
 const UID_PATTERN = /^[a-z0-9]{4}$/;
 const MAX_DESCRIPTION = 200;
 

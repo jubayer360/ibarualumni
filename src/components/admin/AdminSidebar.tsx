@@ -155,7 +155,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           <div
             onClick={onBackToPublic}
             className="flex items-center gap-3 cursor-pointer group pl-1 select-none min-w-0"
-            title="Return to IBA RU Alliance"
+            title="Return to IBA RU Network"
           >
             <div className="w-8 h-8 rounded-lg flex items-center justify-center transition-transform group-hover:scale-105 flex-shrink-0">
               <img 
@@ -169,7 +169,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                 IBA RU
               </div>
               <p className="text-[9px] text-slate-400 font-mono tracking-[0.2em] uppercase font-semibold">
-                Alliance
+                Network
               </p>
             </div>
           </div>

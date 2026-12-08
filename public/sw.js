@@ -1,5 +1,5 @@
 /*
- * IBA RU Alliance service worker. It makes the site installable and lets it
+ * IBA RU Network service worker. It makes the site installable and lets it
  * open without a connection. It only handles this site's own files: data
  * from Supabase and other hosts always goes straight to the network.
  *

@@ -20,11 +20,11 @@ const ContactLink: React.FC = () => (
 export const PrivacyPolicyView: React.FC = () => (
   <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14 animate-in fade-in duration-300">
     <header>
-      <p className="text-xs font-semibold uppercase tracking-wider text-brand-400">IBA RU Alliance</p>
+      <p className="text-xs font-semibold uppercase tracking-wider text-brand-400">IBA RU Network</p>
       <h1 className="mt-2 text-2xl sm:text-3xl font-bold text-white tracking-tight">Privacy Policy</h1>
       <p className="mt-2 text-xs text-slate-500">Last updated {LAST_UPDATED}</p>
       <p className="mt-5 text-sm leading-relaxed text-slate-300">
-        IBA RU Alliance (helloiba.com) is a volunteer-run professional community for graduates and students of the
+        IBA RU Network (helloiba.com) is a volunteer-run professional community for graduates and students of the
         Institute of Business Administration (IBA), University of Rajshahi. This page explains what information the
         site collects, who can see it, and how you can change or remove it.
       </p>
@@ -49,7 +49,7 @@ export const PrivacyPolicyView: React.FC = () => (
         </p>
         <p>
           We do not use advertising or tracking cookies, and we do not sell or share your information with anyone
-          outside IBA RU Alliance.
+          outside IBA RU Network.
         </p>
       </Section>
 
@@ -86,7 +86,7 @@ export const PrivacyPolicyView: React.FC = () => (
           else.
         </p>
         <p>
-          These emails are sent from IBA RU Alliance's own Gmail account, <ContactLink />, through the Gmail API.
+          These emails are sent from IBA RU Network's own Gmail account, <ContactLink />, through the Gmail API.
           The site's access to that account is limited to sending email: it cannot read, change, or delete any
           messages. No one else's Google account is accessed.
         </p>
