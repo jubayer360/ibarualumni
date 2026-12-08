@@ -1,0 +1,41 @@
+name: Supabase keep-alive
+
+# Free Supabase projects pause after 7 days without activity.
+# This makes a real database read every 3 days so the project stays awake.
+on:
+  schedule:
+    - cron: '17 3 */3 * *' # 03:17 UTC (9:17 AM Dhaka) on days 1, 4, 7 ... of each month
+  workflow_dispatch: {}     # "Run workflow" button in the Actions tab
+  pull_request:
+    paths:
+      - .github/workflows/supabase-keepalive.yml
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # Public values: the same URL and publishable (anon) key ship in src/lib/supabase.ts.
+      SUPABASE_URL: https://hstjsaktlmvhwiqbirgh.supabase.co
+      SUPABASE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhzdGpzYWt0bG12aHdpcWJpcmdoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE2MDE3MDIsImV4cCI6MjEwNzE3NzcwMn0.cfG7adVP7p_WXfxu7bbpV9-8-rbcXVwIpMYJX6rgaBk
+    steps:
+      - name: Query the database (retries up to 3 times)
+        run: |
+          for attempt in 1 2 3; do
+            status=$(curl -sS -o body.json -w '%{http_code}' --max-time 30 \
+              "$SUPABASE_URL/rest/v1/batches?select=id&limit=1" \
+              -H "apikey: $SUPABASE_KEY" \
+              -H "Authorization: Bearer $SUPABASE_KEY" || echo 000)
+            echo "Attempt $attempt: HTTP $status"
+            head -c 300 body.json 2>/dev/null; echo
+            if [ "$status" = "200" ]; then
+              echo "Supabase is awake."
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "::error::Supabase did not answer with 200. The project may be paused: open https://supabase.com/dashboard/project/hstjsaktlmvhwiqbirgh and press Restore."
+          exit 1
