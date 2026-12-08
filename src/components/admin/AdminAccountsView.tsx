@@ -31,6 +31,7 @@ const SECTION_HINTS: Record<AdminSection, string> = {
   roster: 'Import, edit and reset IDs',
   activities: 'Read the activity log',
   database: 'Connection diagnostics',
+  ai: 'Add or change the Gemini key for the CV checker',
 };
 
 const MIN_PASSWORD = 8;

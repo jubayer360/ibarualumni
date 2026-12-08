@@ -9,6 +9,9 @@ import { CvData, cvToText } from './cv';
 
 interface AtsResult {
   score: number;
+  /** Added in the five-part scoring; older responses may not have them. */
+  verdict?: string;
+  breakdown?: Array<{ key: string; label: string; max: number; score: number }>;
   summary: string;
   matched_keywords: string[];
   missing_keywords: string[];
@@ -291,9 +294,28 @@ export const AtsChecker: React.FC<{ onOpenCv?: () => void }> = ({ onOpenCv }) =>
               <div className="h-2 rounded-full bg-slate-800 overflow-hidden mt-3">
                 <div className="h-full bg-brand-500 rounded-full" style={{ width: `${result.score}%` }} />
               </div>
+              {result.verdict && <p className={`text-sm font-semibold mt-2 ${scoreTone}`}>{result.verdict}</p>}
             </div>
             <div className="min-w-0 flex-1 space-y-4">
               <p className="text-sm text-slate-200 leading-relaxed">{result.summary}</p>
+              {result.breakdown && result.breakdown.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2.5">
+                  {result.breakdown.map((b) => {
+                    const pct = b.max ? Math.round((100 * b.score) / b.max) : 0;
+                    return (
+                      <div key={b.key}>
+                        <div className="flex items-baseline justify-between gap-2 text-xs">
+                          <span className="text-slate-300">{b.label}</span>
+                          <span className="font-mono text-slate-400">{b.score}/{b.max}</span>
+                        </div>
+                        <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden mt-1">
+                          <div className="h-full rounded-full" style={{ width: `${pct}%`, background: tone(pct) }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
               <div>
                 <p className="text-xs font-semibold text-slate-300 mb-2">Missing keywords</p>
                 <Chips items={result.missing_keywords} tone="red" />

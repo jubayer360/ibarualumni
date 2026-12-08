@@ -12,13 +12,14 @@ import {
   Upload,
   Layers,
   ShieldCheck,
+  KeyRound,
   X
 } from 'lucide-react';
 import ruLogo from '../../rulogo.png';
 import { adminProfileService } from '../../services/admin-profile-service';
 import { getSupabase } from '../../lib/supabase';
 
-export type AdminTab = 'dashboard' | 'people' | 'companies' | 'catalog' | 'batches' | 'submissions' | 'roster' | 'activities' | 'database' | 'admins';
+export type AdminTab = 'dashboard' | 'people' | 'companies' | 'catalog' | 'batches' | 'submissions' | 'roster' | 'activities' | 'database' | 'ai' | 'admins';
 
 interface AdminSidebarProps {
   currentTab: AdminTab;
@@ -131,6 +132,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { id: 'roster', label: 'Student IDs', icon: Upload },
     { id: 'activities', label: 'Activities', icon: FileText },
     { id: 'database', label: 'Database & Supabase', icon: Database },
+    { id: 'ai', label: 'CV checker AI key', icon: KeyRound },
     { id: 'admins', label: 'Admins', icon: ShieldCheck },
   ];
   const visibleItems = navItems.filter((item) => allowedTabs.includes(item.id));

@@ -13,13 +13,14 @@ import { AdminSupabaseView } from './AdminSupabaseView';
 import { SubmissionsQueue } from './SubmissionsQueue';
 import { SeedStagingManager } from './SeedStagingManager';
 import { AdminAccountsView } from './AdminAccountsView';
+import { AdminAiSettingsView } from './AdminAiSettingsView';
 import { MarketBackdrop } from '../shared/MarketBackdrop';
 
 /** Below this width the sidebar becomes an overlay and closes after a nav click. */
 const SIDEBAR_COMPACT_MAX_PX = 1023;
 
 /** Sidebar order. 'admins' is open to every admin, not a section that is given out. */
-const TAB_ORDER: AdminTab[] = ['dashboard', 'people', 'companies', 'catalog', 'batches', 'submissions', 'roster', 'activities', 'database', 'admins'];
+const TAB_ORDER: AdminTab[] = ['dashboard', 'people', 'companies', 'catalog', 'batches', 'submissions', 'roster', 'activities', 'database', 'ai', 'admins'];
 
 function allowedTabsFor(user: AdminUser | null, area: AdminArea): AdminTab[] {
   if (!user) return [];
@@ -153,6 +154,11 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ area = 'super', onBack
           title: 'Database & Supabase',
           subtitle: 'Live connection diagnostics and table health for the Supabase database.'
         };
+      case 'ai':
+        return {
+          title: 'CV checker AI key',
+          subtitle: 'The Gemini API key and model the CV checker uses for its AI review.'
+        };
       case 'admins':
         return {
           title: 'Admins',
@@ -241,6 +247,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ area = 'super', onBack
             {canOpen('roster') && activeTab === 'roster' && <SeedStagingManager />}
             {canOpen('activities') && activeTab === 'activities' && <AdminActivitiesView />}
             {canOpen('database') && activeTab === 'database' && <AdminSupabaseView />}
+            {canOpen('ai') && activeTab === 'ai' && <AdminAiSettingsView />}
             {canOpen('admins') && activeTab === 'admins' && <AdminAccountsView />}
           </main>
         </div>

@@ -12,6 +12,7 @@ export const ADMIN_SECTIONS = [
   'roster',
   'activities',
   'database',
+  'ai',
 ] as const;
 export type AdminSection = (typeof ADMIN_SECTIONS)[number];
 
@@ -26,6 +27,7 @@ export const ADMIN_SECTION_LABELS: Record<AdminSection, string> = {
   roster: 'Student IDs',
   activities: 'Activities',
   database: 'Database & Supabase',
+  ai: 'CV checker AI key',
 };
 
 /** /superadmin is the Super Admin's panel; /admin is for admins the Super Admin created. */
