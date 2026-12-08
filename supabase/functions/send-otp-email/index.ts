@@ -17,7 +17,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
 import { CODE_TEMPLATE } from './template.ts';
 
 const SENDER_NAME = 'IBA RU Alliance';
-const SITE_URL = 'https://ibarualumni.vercel.app';
+const SITE_URL = 'https://helloiba.com';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
