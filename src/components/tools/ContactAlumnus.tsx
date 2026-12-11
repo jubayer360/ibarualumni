@@ -3,6 +3,7 @@ import { AlertTriangle, ArrowLeft, Copy, Mail, MessageCircle, Phone, X } from 'l
 import { getStudentSession } from '../../lib/session';
 import { PersonCard, personPhoto, personRole } from '../../services/member-tools-service';
 import { Avatar, ghostBtn, greenBtn, inputCls } from './ui';
+import { ModalPortal } from '../shared/ModalPortal';
 
 type Channel = 'message' | 'email' | 'whatsapp';
 type Greeting = 'Assalamu Alaikum' | 'Hello' | 'Hi';
@@ -86,9 +87,7 @@ export const ContactAlumnus: React.FC<{ person: PersonCard; onClose: () => void 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
+    return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
   const pick = (c: Channel) => {
@@ -132,13 +131,14 @@ export const ContactAlumnus: React.FC<{ person: PersonCard; onClose: () => void 
   const actionLabel = channel === 'message' ? 'Copy & open Facebook' : channel === 'email' ? 'Open email' : 'Open WhatsApp';
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/70 p-0 sm:p-4" onClick={onClose} role="presentation">
+    <ModalPortal>
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4" onClick={onClose} role="presentation">
       <div
         role="dialog"
         aria-modal="true"
         aria-label={`Contact ${person.full_name}`}
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-slate-800 bg-[#121214] p-5 space-y-4"
+        className="w-full max-w-lg max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl border border-slate-800 bg-[#121214] p-5 space-y-4"
       >
         <div className="flex items-center gap-3">
           {channel && (
@@ -214,5 +214,6 @@ export const ContactAlumnus: React.FC<{ person: PersonCard; onClose: () => void 
         )}
       </div>
     </div>
+    </ModalPortal>
   );
 };
