@@ -117,6 +117,10 @@ export interface PersonCard {
   batch_name: string | null;
   photo_path: string | null;
   current_role: { title: string | null; organization: string | null } | null;
+  /** Contact details, sent only in the Ask Alumni list for verified members. */
+  contact_email?: string | null;
+  phone?: string | null;
+  facebook_url?: string | null;
 }
 
 export function personPhoto(person: PersonCard | null | undefined): string {

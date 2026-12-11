@@ -17,6 +17,7 @@ import {
   withdrawAdvice,
 } from '../../services/member-tools-service';
 import { SECTORS, sectorOfRole } from '../../lib/sectors';
+import { ContactAlumnus } from './ContactAlumnus';
 import { Avatar, EmptyState, Field, Notice, Panel, SectionTitle, dangerBtn, formatDate, ghostBtn, greenBtn, inputCls } from './ui';
 
 type View = 'find' | 'sent' | 'inbox';
@@ -57,7 +58,6 @@ export const AskAlumnus: React.FC = () => {
         else setError(toolErrorMessage(e));
         setAlumni([]);
       });
-    void refreshInbox();
   }, []);
 
   const [sector, setSector] = useState('');
@@ -96,49 +96,14 @@ export const AskAlumnus: React.FC = () => {
     return <EmptyState title="For verified members" body="Ask an alumnus opens once an admin verifies your profile. Check back soon." />;
   }
 
-  const pendingIn = inbox?.received.filter((r) => r.status === 'pending').length || 0;
-  const showInbox = Boolean(inbox && (inbox.is_alumnus || inbox.received.length));
-
-  const tabs: Array<{ id: View; label: string; badge?: number }> = [
-    { id: 'find', label: 'Find an alumnus' },
-    { id: 'sent', label: 'My requests', badge: inbox?.sent.length },
-    ...(showInbox ? [{ id: 'inbox' as View, label: 'Requests to me', badge: pendingIn || undefined }] : []),
-  ];
-
   return (
     <div className="space-y-4">
-      <div className="no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 flex gap-2 overflow-x-auto">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setView(t.id)}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
-              view === t.id ? 'bg-[#157F4A] text-white' : 'bg-slate-900/80 text-slate-300 border border-slate-800'
-            }`}
-          >
-            {t.label}
-            {t.badge ? <span className="ml-1.5 rounded-full bg-white/15 px-1.5 py-0.5 text-[10px]">{t.badge}</span> : null}
-          </button>
-        ))}
-      </div>
-
       {error && <Notice tone="error">{error}</Notice>}
       {flash && <Notice tone="success">{flash}</Notice>}
 
       {view === 'find' && (
         <>
-          {composeTo && (
-            <Compose
-              to={composeTo}
-              onClose={() => setComposeTo(null)}
-              onSent={async () => {
-                setFlash(`Request sent to ${composeTo.full_name}. You will see the reply under My requests.`);
-                setComposeTo(null);
-                await refreshInbox();
-              }}
-            />
-          )}
+          {composeTo && <ContactAlumnus person={composeTo} onClose={() => setComposeTo(null)} />}
           <div className="relative">
             <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name, company, role or batch" className={`${inputCls} mt-0 pl-9`} />
@@ -194,7 +159,6 @@ export const AskAlumnus: React.FC = () => {
                     onClick={() => {
                       setFlash('');
                       setComposeTo(a);
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                     className={greenBtn}
                   >
