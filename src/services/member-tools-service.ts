@@ -133,53 +133,10 @@ export function personRole(person: PersonCard | null | undefined): string {
   return [role.title, role.organization].filter(Boolean).join(' at ');
 }
 
-export type AdviceKind = 'advice' | 'cv_review' | 'reference';
-export type AdviceStatus = 'pending' | 'accepted' | 'declined' | 'answered';
-
-export interface AdviceRequest {
-  id: string;
-  kind: AdviceKind;
-  subject: string;
-  message: string;
-  cv_link: string | null;
-  status: AdviceStatus;
-  reply: string | null;
-  created_at: string;
-  updated_at: string;
-  person: PersonCard;
-}
-
-export interface AdviceInbox {
-  is_alumnus: boolean;
-  sent: AdviceRequest[];
-  received: AdviceRequest[];
-}
-
 export async function listAlumniForAdvice(): Promise<PersonCard[]> {
   return (await rpc<{ alumni: PersonCard[] }>('advice_alumni_list')).alumni;
 }
 
-export async function sendAdviceRequest(input: { to: string; kind: AdviceKind; subject: string; message: string; cvLink?: string }): Promise<void> {
-  await rpc('advice_request_send', {
-    p_to: input.to,
-    p_kind: input.kind,
-    p_subject: input.subject,
-    p_message: input.message,
-    p_cv_link: input.cvLink || null,
-  });
-}
-
-export async function loadAdviceInbox(): Promise<AdviceInbox> {
-  return rpc<AdviceInbox>('advice_requests_mine');
-}
-
-export async function respondToAdvice(id: string, status: 'accepted' | 'declined' | 'answered', reply?: string): Promise<void> {
-  await rpc('advice_request_respond', { p_id: id, p_status: status, p_reply: reply || null });
-}
-
-export async function withdrawAdvice(id: string): Promise<void> {
-  await rpc('advice_request_withdraw', { p_id: id });
-}
 
 // ------------------------------------------------------- opportunities
 

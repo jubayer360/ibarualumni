@@ -43,11 +43,6 @@ export interface UsageAnalytics {
   devices: { phone: number; tablet: number; desktop: number; app: number; browser: number };
   pages: Array<{ name: string; views: number }>;
   community: {
-    asks_sent: number;
-    cv_reviews_sent: number;
-    asks_answered: number;
-    asks_pending: number;
-    median_reply_hours: number | null;
     opportunities_posted: number;
     opportunities_open: number;
     trackers_created: number;

@@ -8,9 +8,9 @@ import { TOOLS, ToolId, ToolMark } from '../tools/toolIdentity';
 import { Avatar, formatDate } from '../tools/ui';
 import { TONE_CLS, addToApplicationTracker, templateOf, todayIso } from '../tools/trackerTemplates';
 import {
-  AdviceInbox, Opportunity, Tracker, TrackerItem, ToolError,
-  createTracker, listOpportunities, listTrackers, loadAdviceInbox, personPhoto, personRole,
-  respondToAdvice, saveTrackerItem, toolErrorMessage,
+  Opportunity, Tracker, TrackerItem, ToolError,
+  createTracker, listOpportunities, listTrackers, personPhoto, personRole,
+  saveTrackerItem, toolErrorMessage,
 } from '../../services/member-tools-service';
 
 /**
@@ -239,111 +239,18 @@ const TrackersCard: React.FC<{ onNavigate: MemberHomeProps['onNavigate'] }> = ({
 
 // ------------------------------------------------------------ Ask an alumnus
 
-const AdviceCard: React.FC<{ onNavigate: MemberHomeProps['onNavigate'] }> = ({ onNavigate }) => {
-  const [inbox, setInbox] = useLoad<AdviceInbox>(loadAdviceInbox);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState('');
-
-  const pendingIn = inbox.state === 'ready' ? inbox.data.received.filter((r) => r.status === 'pending') : [];
-  const acceptedIn = inbox.state === 'ready' ? inbox.data.received.filter((r) => r.status === 'accepted') : [];
-  const sent = inbox.state === 'ready' ? inbox.data.sent.slice(0, 3) : [];
-
-  const respond = async (id: string, status: 'accepted' | 'declined') => {
-    setBusy(id);
-    setError('');
-    try {
-      await respondToAdvice(id, status);
-      setInbox((prev) => prev.state !== 'ready' ? prev : {
-        state: 'ready',
-        data: { ...prev.data, received: prev.data.received.map((r) => (r.id === id ? { ...r, status } : r)) },
-      });
-    } catch (e) {
-      setError(toolErrorMessage(e));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const statusLabel: Record<string, string> = {
-    pending: 'Waiting', accepted: 'Accepted', declined: 'Declined', answered: 'Replied',
-  };
-
-  return (
-    <section className={cardCls} aria-label="Ask an alumnus">
-      <CardHeader tool="ask" title="Ask an alumnus" href={linkProps('tools', onNavigate, 'ask')} badge={pendingIn.length} />
-      {inbox.state === 'loading' && <Loading />}
-      {inbox.state === 'error' && <Muted>{inbox.message}</Muted>}
-      {inbox.state === 'ready' && (
-        <div className="space-y-3">
-          {pendingIn.length > 0 && (
-            <div>
-              <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">New requests for you</p>
-              <ul className="space-y-1.5">
-                {pendingIn.slice(0, 3).map((r) => (
-                  <li key={r.id} className="rounded-xl border border-white/5 bg-white/[0.03] px-2.5 py-2">
-                    <div className="flex items-center gap-2.5">
-                      <Avatar name={r.person.full_name} src={personPhoto(r.person)} size={30} />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs sm:text-sm font-semibold text-white">{r.subject}</p>
-                        <p className="truncate text-[11px] text-slate-500">
-                          {r.person.full_name} · {r.kind === 'cv_review' ? 'CV review' : r.kind === 'reference' ? 'Reference' : 'Advice'}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="mt-2 flex gap-2">
-                      <button type="button" disabled={busy === r.id} onClick={() => respond(r.id, 'accepted')}
-                        className="flex-1 rounded-lg bg-[#157F4A] hover:bg-[#11663C] px-2 py-1.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-50">
-                        Accept
-                      </button>
-                      <button type="button" disabled={busy === r.id} onClick={() => respond(r.id, 'declined')}
-                        className="flex-1 rounded-lg bg-white/5 border border-white/15 hover:bg-white/10 px-2 py-1.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-50">
-                        Decline
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {acceptedIn.length > 0 && (
-            <a {...linkProps('tools', onNavigate, 'ask')}
-              className="flex items-center justify-between gap-2 rounded-xl border border-brand-500/25 bg-brand-500/10 px-3 py-2 text-xs sm:text-sm font-semibold text-brand-100 hover:bg-brand-500/15">
-              <span className="flex items-center gap-2"><PenLine className="w-3.5 h-3.5" aria-hidden="true" /> {acceptedIn.length} accepted {acceptedIn.length === 1 ? 'request needs' : 'requests need'} your reply</span>
-              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-            </a>
-          )}
-          {sent.length > 0 && (
-            <div>
-              <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">Your requests</p>
-              <ul className="space-y-1">
-                {sent.map((r) => (
-                  <li key={r.id}>
-                    <a {...linkProps('tools', onNavigate, 'ask')} className="flex items-center gap-2 rounded-lg px-1 py-1 hover:bg-white/[0.04]">
-                      <span className="min-w-0 flex-1 truncate text-xs sm:text-sm text-slate-200">
-                        {r.subject} <span className="text-slate-500">· {r.person.full_name}</span>
-                      </span>
-                      <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${r.status === 'answered' ? TONE_CLS.green : r.status === 'declined' ? TONE_CLS.red : r.status === 'accepted' ? TONE_CLS.blue : TONE_CLS.slate}`}>
-                        {statusLabel[r.status]}
-                      </span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {pendingIn.length === 0 && acceptedIn.length === 0 && sent.length === 0 && (
-            <Muted>Get career advice or a CV review from IBA alumni. Your requests and their replies show up here.</Muted>
-          )}
-          <a {...linkProps('tools', onNavigate, 'ask')}
-            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-white/5 border border-white/15 hover:bg-white/10 px-3 py-2 text-xs font-semibold text-white">
-            <Plus className="w-3.5 h-3.5" aria-hidden="true" /> Ask an alumnus
-          </a>
-        </div>
-      )}
-      {error && <p className="mt-2 text-xs text-red-300">{error}</p>}
-    </section>
-  );
-};
+const AdviceCard: React.FC<{ onNavigate: MemberHomeProps['onNavigate'] }> = ({ onNavigate }) => (
+  <section className={cardCls} aria-label="Ask an alumnus">
+    <CardHeader tool="ask" title="Ask an alumnus" href={linkProps('tools', onNavigate, 'ask')} />
+    <div className="space-y-3">
+      <Muted>Reach IBA alumni by Facebook, email or WhatsApp, with a ready message to start from.</Muted>
+      <a {...linkProps('tools', onNavigate, 'ask')}
+        className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-white/5 border border-white/15 hover:bg-white/10 px-3 py-2 text-xs font-semibold text-white">
+        <Plus className="w-3.5 h-3.5" aria-hidden="true" /> Ask an alumnus
+      </a>
+    </div>
+  </section>
+);
 
 // ------------------------------------------------------------- opportunities
 

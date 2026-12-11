@@ -23,7 +23,7 @@ export interface ToolIdentity {
 export const TOOLS: ToolIdentity[] = [
   { id: 'cgpa', label: 'CGPA planner', blurb: 'See the GPA you need each semester to hit your target.', icon: Calculator, accent: '#818cf8' },
   { id: 'trackers', label: 'Trackers', blurb: 'Exam weeks, internship and job applications, goals.', icon: ListChecks, accent: '#fbbf24' },
-  { id: 'ask', label: 'Ask an alumnus', blurb: 'Request career advice or a CV review from alumni.', icon: MessageCircleQuestion, accent: '#2dd4bf' },
+  { id: 'ask', label: 'Ask an alumnus', blurb: 'Reach alumni by Facebook, email or WhatsApp.', icon: MessageCircleQuestion, accent: '#2dd4bf' },
   { id: 'opportunities', label: 'Opportunities', blurb: 'Jobs and internships shared by alumni.', icon: Briefcase, accent: '#38bdf8' },
   { id: 'cv', label: 'CV builder', blurb: 'An ATS-friendly CV, ready to save as PDF.', icon: FileText, accent: '#fb7185' },
   { id: 'ats', label: 'ATS checker', blurb: 'Match your CV against a job description.', icon: ScanSearch, accent: '#c084fc' },

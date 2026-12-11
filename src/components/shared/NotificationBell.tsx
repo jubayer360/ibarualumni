@@ -1,13 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Bell, FileText, Handshake, MessageCircleQuestion, CheckCircle2, XCircle, Flag, Lightbulb } from 'lucide-react';
-import { AdviceRequest, loadAdviceInbox, personPhoto } from '../../services/member-tools-service';
+import { Bell, Flag, Lightbulb } from 'lucide-react';
 import { loadMyCorrectionNotices, CorrectionNotice } from '../../services/corrections-service';
 import { getStudentSession } from '../../lib/session';
 
 /**
- * The bell in the header. It shows what needs the member: requests from juniors
- * or anyone else (advice, CV review, reference), answers to their own requests,
- * and suggestions or flags on profiles they are linked to. "New" means newer
+ * The bell in the header. It shows suggestions or flags on profiles the member
+ * is linked to. "New" means newer
  * than the last time the member opened the bell on this device.
  */
 
@@ -23,8 +21,6 @@ type Item = {
   param?: string;
 };
 
-const KIND_LABEL: Record<string, string> = { advice: 'career advice', cv_review: 'a CV review', reference: 'a reference' };
-const KIND_ICON: Record<string, React.ElementType> = { advice: MessageCircleQuestion, cv_review: FileText, reference: Handshake };
 
 function ago(iso: string): string {
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
@@ -35,37 +31,8 @@ function ago(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 }
 
-function toItems(received: AdviceRequest[], sent: AdviceRequest[], notices: CorrectionNotice[]): Item[] {
+function toItems(notices: CorrectionNotice[]): Item[] {
   const out: Item[] = [];
-  received.forEach((r) => {
-    if (r.status !== 'pending') return;
-    out.push({
-      id: `in-${r.id}`,
-      at: r.created_at,
-      icon: KIND_ICON[r.kind] || MessageCircleQuestion,
-      tone: 'text-teal-300 bg-teal-400/10',
-      title: `${r.person.full_name} asked you for ${KIND_LABEL[r.kind] || 'help'}`,
-      text: r.subject,
-      photo: personPhoto(r.person),
-      tab: 'tools',
-      param: 'ask',
-    });
-  });
-  sent.forEach((r) => {
-    if (r.status === 'pending') return;
-    const ok = r.status !== 'declined';
-    out.push({
-      id: `out-${r.id}-${r.status}`,
-      at: r.updated_at,
-      icon: ok ? CheckCircle2 : XCircle,
-      tone: ok ? 'text-brand-300 bg-brand-400/10' : 'text-slate-300 bg-white/5',
-      title: `${r.person.full_name} ${r.status === 'answered' ? 'replied to' : r.status === 'accepted' ? 'accepted' : 'declined'} your request`,
-      text: r.subject,
-      photo: personPhoto(r.person),
-      tab: 'tools',
-      param: 'ask',
-    });
-  });
   notices.forEach((n) => {
     const flag = n.kind === 'flag';
     out.push({
@@ -93,11 +60,8 @@ export const NotificationBell: React.FC<{ onNavigate: (tab: string, param?: stri
   const ref = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
-    const [inbox, notices] = await Promise.all([
-      loadAdviceInbox().catch(() => ({ is_alumnus: false, sent: [], received: [] })),
-      loadMyCorrectionNotices().catch(() => [] as CorrectionNotice[]),
-    ]);
-    setItems(toItems(inbox.received || [], inbox.sent || [], notices));
+    const notices = await loadMyCorrectionNotices().catch(() => [] as CorrectionNotice[]);
+    setItems(toItems(notices));
   }, []);
 
   useEffect(() => {
@@ -167,7 +131,7 @@ export const NotificationBell: React.FC<{ onNavigate: (tab: string, param?: stri
             <div className="py-6 text-center">
               <Bell className="w-5 h-5 mx-auto text-slate-600" />
               <p className="mt-2 text-xs text-slate-300 font-medium">You're all caught up</p>
-              <p className="mt-0.5 text-[11px] text-slate-500">Requests for advice, CV reviews or references will show up here.</p>
+              <p className="mt-0.5 text-[11px] text-slate-500">Suggestions and flags on your profile will show up here.</p>
             </div>
           ) : (
             <ul className="max-h-[60vh] overflow-y-auto space-y-1.5 -mx-1 px-1">

@@ -522,13 +522,6 @@ export const AdminAnalyticsView: React.FC = () => {
 
             <Card title="Members helping members" note={`Last ${data.days} days`}>
               <div className="grid grid-cols-2 gap-2">
-                <Stat label="Asks sent" value={n(data.community.asks_sent)} note={`${n(data.community.cv_reviews_sent)} were CV reviews`} />
-                <Stat
-                  label="Answered"
-                  value={`${pct(data.community.asks_answered, data.community.asks_sent)}%`}
-                  note={data.community.median_reply_hours != null ? `Typical reply in ${data.community.median_reply_hours} h` : `${n(data.community.asks_answered)} answered`}
-                />
-                <Stat label="Waiting for a reply" value={n(data.community.asks_pending)} note="All time" />
                 <Stat label="Opportunities posted" value={n(data.community.opportunities_posted)} note={`${n(data.community.opportunities_open)} open now`} />
                 <Stat label="Trackers made" value={n(data.community.trackers_created)} note={`${n(data.community.tracker_items_added)} items added`} />
                 <Stat label="Corrections sent" value={n(data.community.corrections_sent)} />
