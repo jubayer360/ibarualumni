@@ -16,6 +16,7 @@ import {
   toolErrorMessage,
   withdrawAdvice,
 } from '../../services/member-tools-service';
+import { SECTORS, sectorOfRole } from '../../lib/sectors';
 import { Avatar, EmptyState, Field, Notice, Panel, SectionTitle, dangerBtn, formatDate, ghostBtn, greenBtn, inputCls } from './ui';
 
 type View = 'find' | 'sent' | 'inbox';
@@ -233,23 +234,8 @@ export const AskAlumnus: React.FC = () => {
 
 // ------------------------------------------------------------ helpers
 
-/** Sector from the current employer and title, for the filter chips. */
-const SECTORS: Array<{ id: string; label: string; re: RegExp }> = [
-  { id: 'bank', label: 'Banking & finance', re: /bank|finance|financial|insurance|securities|capital|brokerage|leasing|investment|audit|accounts?/i },
-  { id: 'fmcg', label: 'FMCG & retail', re: /unilever|nestl|bat\b|tobacco|reckitt|pran|akij|square (?:toiletries|food)|marico|fmcg|foods?|beverage|retail|consumer/i },
-  { id: 'telco', label: 'Telecom & tech', re: /grameenphone|robi|banglalink|teletalk|telecom|software|tech|digital|it\b|bkash|nagad|developer|engineer|data/i },
-  { id: 'pharma', label: 'Pharma & health', re: /pharma|health|hospital|medical|beximco|incepta|renata/i },
-  { id: 'consult', label: 'Consulting', re: /consult|advis|kpmg|pwc|deloitte|ey\b|lightcastle/i },
-  { id: 'gov', label: 'Government', re: /government|ministry|bcs|bangladesh bank|civil service|officer \(bcs\)|upazila|deputy commissioner/i },
-  { id: 'edu', label: 'Academia', re: /university|lecturer|professor|school|college|teacher|faculty/i },
-  { id: 'dev', label: 'NGO & development', re: /brac(?! bank)|ngo|foundation|unicef|undp|usaid|world bank|development|care bangladesh/i },
-  { id: 'biz', label: 'Entrepreneurs', re: /founder|owner|entrepreneur|proprietor|ceo/i },
-];
-
 function sectorOf(a: PersonCard): string {
-  const text = `${a.current_role?.title || ''} ${a.current_role?.organization || ''}`;
-  if (!text.trim()) return '';
-  return SECTORS.find((x) => x.re.test(text))?.id || '';
+  return sectorOfRole(a.current_role?.title, a.current_role?.organization);
 }
 
 /** Oldest batch number first is less useful than newest: sort by the number in the name, descending. */

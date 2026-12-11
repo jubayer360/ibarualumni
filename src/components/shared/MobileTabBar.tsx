@@ -51,14 +51,14 @@ export const MobileTabBar: React.FC<Props> = ({ currentTab, signedIn, onNavigate
   const items: Item[] = signedIn
     ? [
         { key: 'home', label: 'Home', icon: House, tab: 'home', active: currentTab === 'home' && !menuOpen },
-        { key: 'directory', label: 'Directory', icon: Users, tab: 'directory', active: (currentTab === 'directory' || currentTab === 'alumni') && !menuOpen },
+        { key: 'directory', label: 'Alumni', icon: Users, tab: 'directory', active: (currentTab === 'directory' || currentTab === 'alumni') && !menuOpen },
         { key: 'tools', label: 'Tools', icon: LayoutGrid, action: openToolsLauncher, active: currentTab === 'tools' && !menuOpen, featured: true },
         { key: 'profile', label: 'Profile', icon: UserRound, tab: 'update_profile', active: currentTab === 'update_profile' && !menuOpen },
         { key: 'more', label: 'Menu', icon: Menu, action: () => setMenuOpen((o) => !o), active: moreActive },
       ]
     : [
         { key: 'home', label: 'Home', icon: House, tab: 'home', active: currentTab === 'home' && !menuOpen },
-        { key: 'directory', label: 'Directory', icon: Users, tab: 'directory', active: (currentTab === 'directory' || currentTab === 'alumni') && !menuOpen },
+        { key: 'directory', label: 'Alumni', icon: Users, tab: 'directory', active: (currentTab === 'directory' || currentTab === 'alumni') && !menuOpen },
         { key: 'companies', label: 'Companies', icon: Building2, tab: 'companies', active: currentTab === 'companies' && !menuOpen },
         { key: 'login', label: 'Log in', icon: LogIn, tab: 'login', active: (currentTab === 'login' || currentTab === 'alumni_link') && !menuOpen },
         { key: 'more', label: 'Menu', icon: Menu, action: () => setMenuOpen((o) => !o), active: moreActive },

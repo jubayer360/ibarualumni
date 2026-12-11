@@ -94,7 +94,7 @@ export default function App() {
     };
   }, []);
 
-  // Normalize aliases and trailing slashes (e.g. /directory → /directories) and keep state in sync with back/forward.
+  // Normalize aliases and trailing slashes (e.g. /directory → /alumni) and keep state in sync with back/forward.
   useEffect(() => {
     const canonical = canonicalPath();
     if (canonical) window.history.replaceState({}, '', canonical);

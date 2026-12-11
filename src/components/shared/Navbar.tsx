@@ -89,7 +89,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
   );
 
   const navItems: Array<{ id: AppTab; label: string }> = [
-    { id: 'directory', label: 'Directory' },
+    { id: 'directory', label: 'Alumni' },
     { id: 'companies', label: 'Companies' },
     { id: 'batches', label: 'Batches' },
     { id: 'analytics', label: 'Analytics' },

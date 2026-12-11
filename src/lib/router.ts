@@ -44,7 +44,7 @@ export function isAdminAreaPath(pathname: string): boolean {
 /** Top-level path for each tab. Tabs with a param append `/<param>`, except the directory, which uses `?q=`. */
 const TAB_PATHS: Record<AppTab, string> = {
   home: '/',
-  directory: '/directories',
+  directory: '/alumni',
   // A profile is /profile/<public_uid>; /profile alone is the signed-in member's editor.
   alumni: '/profile',
   companies: '/companies',
@@ -66,6 +66,7 @@ const TAB_PATHS: Record<AppTab, string> = {
 /** Old or alternative spellings that should land on a canonical path. */
 const PATH_ALIASES: Record<string, AppTab> = {
   directory: 'directory',
+  directories: 'directory',
   company: 'companies',
   batch: 'batches',
   role: 'roles',
@@ -128,7 +129,7 @@ export function parseLocation(loc: Pick<Location, 'pathname' | 'search'> = windo
   if (!tab) return { tab: 'home', param: '' };
 
   if (tab === 'directory') {
-    // Old /directories/<student_id> profile links are retired and fall back to the list.
+    // Old /directories and /directory links land on /alumni; old /directories/<student_id> profile links are retired and fall back to the list.
     if (segments[1]) return { tab, param: '' };
     const query = new URLSearchParams(loc.search).get('q') ?? '';
     return { tab, param: query };
