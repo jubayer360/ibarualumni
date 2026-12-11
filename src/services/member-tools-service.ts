@@ -120,6 +120,8 @@ export interface PersonCard {
   /** Contact details, sent only in the Ask Alumni list for verified members. */
   contact_email?: string | null;
   phone?: string | null;
+  /** False when the phone number is not on WhatsApp; show a Call option instead. */
+  phone_is_whatsapp?: boolean | null;
   facebook_url?: string | null;
 }
 

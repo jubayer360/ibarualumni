@@ -240,6 +240,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
             notSignedUp={rosterOnly}
             email={profile.private_email}
             phone={profile.phone}
+            phoneIsWhatsapp={profile.phone_is_whatsapp}
             canSee={fullDirectory}
             loading={contactLoading}
             onNavigate={onNavigate}

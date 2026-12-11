@@ -308,6 +308,8 @@ export interface AlumniProfile {
   contact_email?: string;
   phone?: string;
   phone_local?: string;
+  /** False when the phone number is not on WhatsApp. */
+  phone_is_whatsapp?: boolean;
   
   // Lifecycle & Publication States
   profile_status: ProfileStatus;

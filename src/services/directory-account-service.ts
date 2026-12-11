@@ -14,6 +14,8 @@ export interface DirectoryBatch {
 export interface ProfileInput {
   fullName: string;
   phone: string;
+  /** Whether the phone number is also on WhatsApp. Defaults to yes. */
+  phoneIsWhatsapp?: boolean;
   batchId: string;
   graduationYear: number | null;
   email: string;
@@ -69,6 +71,7 @@ function asSession(
     token: String(data.session_token || fallback.token || ''),
     verificationStatus: String(data.verification_status || 'unverified'),
     phone: String(data.phone || fallback.phone || ''),
+    phoneIsWhatsapp: data.phone_is_whatsapp !== false,
     displayName: String(data.full_name || ''),
     batchId: String(data.batch_id || ''),
     batchName: publicBatchName(String(data.batch_name || '')),
@@ -338,6 +341,10 @@ class DirectoryAccountService {
       const uploaded = await this.uploadProfilePhoto(session.profileId, session.token, input.photo);
       if (uploaded) session.photoUrl = uploaded;
     }
+    if (session.token && input.phoneIsWhatsapp === false) {
+      await this.setPhoneWhatsapp(session.token, false);
+      session.phoneIsWhatsapp = false;
+    }
     if (session.profileId && (input.district || input.division || input.upazila)) {
       const saved = await this.save(session.token, input);
       if (saved.ok) session = saved.session;
@@ -375,7 +382,18 @@ class DirectoryAccountService {
       const uploaded = await this.uploadProfilePhoto(session.profileId, token, input.photo);
       if (uploaded) session.photoUrl = uploaded;
     }
+    if (typeof input.phoneIsWhatsapp === 'boolean') {
+      await this.setPhoneWhatsapp(token, input.phoneIsWhatsapp);
+      session.phoneIsWhatsapp = input.phoneIsWhatsapp;
+    }
     return { ok: true, session };
+  }
+
+  /** Saves whether the signed-in member's phone number is also on WhatsApp. */
+  private async setPhoneWhatsapp(token: string, isWhatsapp: boolean): Promise<void> {
+    const client = getSupabase();
+    if (!client || !token) return;
+    await client.rpc('set_phone_whatsapp', { p_token: token, p_is_whatsapp: isWhatsapp });
   }
 
   /** Stores a photo for a logged-in account and points the profile at it. */

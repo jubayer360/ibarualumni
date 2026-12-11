@@ -40,6 +40,7 @@ export const DirectoryProfileForm: React.FC<DirectoryProfileFormProps> = ({
   const [fullName, setFullName] = useState(session?.displayName || '');
   const [studentId, setStudentId] = useState(session?.studentId || '');
   const [phone, setPhone] = useState(session?.phone || '');
+  const [phoneIsWhatsapp, setPhoneIsWhatsapp] = useState(session?.phoneIsWhatsapp !== false);
   const [email, setEmail] = useState(session?.email || '');
   const [batchId, setBatchId] = useState(session?.batchId || '');
   const [graduationYear, setGraduationYear] = useState(session?.graduationYear ? String(session.graduationYear) : '');
@@ -118,6 +119,7 @@ export const DirectoryProfileForm: React.FC<DirectoryProfileFormProps> = ({
     const input = {
       fullName,
       phone,
+      phoneIsWhatsapp,
       batchId,
       graduationYear: year,
       email: normalizeEmail(email),
@@ -244,6 +246,10 @@ export const DirectoryProfileForm: React.FC<DirectoryProfileFormProps> = ({
           <label className="block text-xs font-semibold text-slate-300">
             Phone number
             <input required readOnly={mode === 'edit'} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="017XXXXXXXX" className="mt-1 w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono read-only:text-slate-400" />
+          </label>
+          <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+            <input type="checkbox" checked={phoneIsWhatsapp} onChange={(event) => setPhoneIsWhatsapp(event.target.checked)} className="h-4 w-4 accent-emerald-500" />
+            <span>This is also my WhatsApp number</span>
           </label>
           <label className="block text-xs font-semibold text-slate-300">
             Email <span className="text-brand-400">*</span>

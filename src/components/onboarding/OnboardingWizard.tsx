@@ -538,6 +538,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   const [lookupId, setLookupId] = useState('');
   const [fullName, setFullName] = useState(session?.displayName || '');
   const [studentId, setStudentId] = useState(session?.studentId || '');
+  const [phoneIsWhatsapp, setPhoneIsWhatsapp] = useState(session?.phoneIsWhatsapp !== false);
   const [phone, setPhone] = useState(
     (session?.phone || '').replace(/^\+88/, '')
   );
@@ -788,6 +789,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     const input = {
       fullName,
       phone: '+88' + currentPhone,
+      phoneIsWhatsapp,
       batchId,
       graduationYear: year,
       email: normalizeEmail(email),
@@ -1107,6 +1109,15 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                         <div className="w-1.5 h-1.5 rounded-full bg-green-500"></div>
                         <p>Visible to alumni only, not public</p>
                       </div>
+                    </label>
+                    <label className="flex items-center gap-2 -mt-2 text-xs text-slate-300 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={phoneIsWhatsapp}
+                        onChange={(e) => setPhoneIsWhatsapp(e.target.checked)}
+                        className="h-4 w-4 rounded border-slate-600 bg-slate-900 accent-emerald-500"
+                      />
+                      <span>This is also my WhatsApp number</span>
                     </label>
                     <FormInput
                       label="Email Address"

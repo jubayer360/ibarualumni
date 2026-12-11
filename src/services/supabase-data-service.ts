@@ -892,6 +892,7 @@ export class SupabaseDataService {
       is_directory_visible: row.is_verified === false || (row.profile_state === 'active' && row.publication_status === 'published'),
       private_email: row.contact_email || undefined,
       phone: row.phone_local || undefined,
+      phone_is_whatsapp: row.phone_is_whatsapp !== false,
 
       profile_status: row.is_verified === false || row.publication_status === 'published' ? 'published' : 'pending_review',
       verification_status: (row.verification_status as any) || 'unverified',

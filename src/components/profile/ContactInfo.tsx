@@ -8,6 +8,7 @@ interface ContactInfoProps {
   name: string;
   email?: string;
   phone?: string;
+  phoneIsWhatsapp?: boolean;
   /** True for approved members and admins; everyone else sees the sign-in prompt. */
   canSee: boolean;
   /** A roster name with no profile yet: there are no contact details to unlock. */
@@ -44,7 +45,7 @@ const SignInButtons: React.FC<{ onNavigate: ContactInfoProps['onNavigate'] }> = 
  * Contact card under a profile's header. Members see the phone and email;
  * visitors see them blurred with a prompt to log in or join.
  */
-export const ContactInfo: React.FC<ContactInfoProps> = ({ name, email, phone, canSee, notSignedUp = false, loading = false, onNavigate, profileId, facebookUrl, batchName, photoUrl, role }) => {
+export const ContactInfo: React.FC<ContactInfoProps> = ({ name, email, phone, phoneIsWhatsapp, canSee, notSignedUp = false, loading = false, onNavigate, profileId, facebookUrl, batchName, photoUrl, role }) => {
   const session = getStudentSession();
   const signedIn = Boolean(session);
   const [asking, setAsking] = useState(false);
@@ -139,6 +140,7 @@ export const ContactInfo: React.FC<ContactInfoProps> = ({ name, email, phone, ca
             current_role: role || null,
             contact_email: email || null,
             phone: phone || null,
+            phone_is_whatsapp: phoneIsWhatsapp !== false,
             facebook_url: facebookUrl || null,
           }}
         />

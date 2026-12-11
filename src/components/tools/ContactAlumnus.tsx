@@ -5,10 +5,11 @@ import { PersonCard, personPhoto, personRole } from '../../services/member-tools
 import { Avatar, ghostBtn, greenBtn, inputCls } from './ui';
 import { ModalPortal } from '../shared/ModalPortal';
 
-type Channel = 'message' | 'email' | 'whatsapp';
+type Channel = 'message' | 'email' | 'whatsapp' | 'call';
 type Greeting = 'Assalamu Alaikum' | 'Hello' | 'Hi';
 const GREETINGS: Greeting[] = ['Assalamu Alaikum', 'Hello', 'Hi'];
 const PURPOSE = '[Write your question here, short and specific.]';
+const CALL_PURPOSE = '[one line on what you need].';
 
 const ETIQUETTE: Record<Channel, { title: string; points: string[] }> = {
   message: {
@@ -36,6 +37,14 @@ const ETIQUETTE: Record<Channel, { title: string; points: string[] }> = {
       "Don't talk about anything irrelevant or unnecessary.",
     ],
   },
+  call: {
+    title: 'Before you call',
+    points: [
+      'Greet first.',
+      'Introduce yourself in short, in two lines: your name, batch and why you are calling.',
+      "Ask if they are free now and can spare a few minutes. If not, ask when suits them.",
+    ],
+  },
 };
 
 function me() {
@@ -56,6 +65,12 @@ function template(channel: Channel, greeting: Greeting): { subject: string; body
     return {
       subject: '',
       body: [`${greeting},`, intro, PURPOSE, 'If a short call suits you, please let me know a convenient time.', 'Thank you.'].join('\n\n'),
+    };
+  }
+  if (channel === 'call') {
+    return {
+      subject: '',
+      body: [`${greeting}.`, `I'm ${name} from ${batch} batch, IBA, University of Rajshahi.\nI'm calling about ${CALL_PURPOSE}`, 'Are you free now? May I have a few minutes of your time?'].join('\n\n'),
     };
   }
   return {
@@ -104,7 +119,7 @@ export const ContactAlumnus: React.FC<{ person: PersonCard; onClose: () => void;
     setGreeting(g);
   };
 
-  const unfilled = body.includes(PURPOSE) || subject.includes('[Topic]');
+  const unfilled = body.includes(PURPOSE) || body.includes(CALL_PURPOSE) || subject.includes('[Topic]');
 
   const copy = async (text: string) => {
     try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
@@ -119,17 +134,21 @@ export const ContactAlumnus: React.FC<{ person: PersonCard; onClose: () => void;
       window.location.href = `mailto:${person.contact_email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     } else if (channel === 'whatsapp' && person.phone) {
       window.open(`https://wa.me/${waNumber(person.phone)}?text=${encodeURIComponent(body)}`, '_blank', 'noopener,noreferrer');
+    } else if (channel === 'call' && person.phone) {
+      window.location.href = `tel:${person.phone.replace(/[^\d+]/g, '')}`;
     }
   };
 
+  const onWhatsapp = person.phone_is_whatsapp !== false;
   const options: Array<{ id: Channel; label: string; hint: string; icon: React.ElementType; show: boolean }> = [
     { id: 'message', label: 'Message', hint: 'On Facebook', icon: MessageCircle, show: !!person.facebook_url },
     { id: 'email', label: 'Email', hint: person.contact_email || '', icon: Mail, show: !!person.contact_email },
-    { id: 'whatsapp', label: 'WhatsApp', hint: 'Text first, no direct calls', icon: Phone, show: !!person.phone },
+    { id: 'whatsapp', label: 'WhatsApp', hint: 'Text first, no direct calls', icon: Phone, show: !!person.phone && onWhatsapp },
+    { id: 'call', label: 'Call', hint: 'Phone call, not on WhatsApp', icon: Phone, show: !!person.phone && !onWhatsapp },
   ];
   const visible = options.filter((o) => o.show);
   const rules = channel ? ETIQUETTE[channel] : null;
-  const actionLabel = channel === 'message' ? 'Copy & open Facebook' : channel === 'email' ? 'Open email' : 'Open WhatsApp';
+  const actionLabel = channel === 'message' ? 'Copy & open Facebook' : channel === 'email' ? 'Open email' : channel === 'call' ? 'Call now' : 'Open WhatsApp';
 
   return (
     <ModalPortal>
@@ -199,8 +218,8 @@ export const ContactAlumnus: React.FC<{ person: PersonCard; onClose: () => void;
                 <input value={subject} onChange={(e) => setSubject(e.target.value)} className={inputCls} />
               </label>
             )}
-            <label className="block text-xs text-slate-400">Your message (replace the part in brackets with your question)
-              <textarea rows={channel === 'email' ? 13 : 9} value={body} onChange={(e) => setBody(e.target.value)} className={inputCls} />
+            <label className="block text-xs text-slate-400">{channel === 'call' ? 'What to say when they pick up (fill in the part in brackets)' : 'Your message (replace the part in brackets with your question)'}
+              <textarea rows={channel === 'email' ? 13 : channel === 'call' ? 6 : 9} value={body} onChange={(e) => setBody(e.target.value)} className={inputCls} />
             </label>
             {unfilled && <p className="text-[11px] text-amber-300">Replace the text in [brackets] before you send.</p>}
             {note && <p className="text-[11px] text-[#2dd4bf]">{note}</p>}

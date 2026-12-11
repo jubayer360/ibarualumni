@@ -12,6 +12,8 @@ export interface StudentSession {
   verificationStatus: string;
   /** Contact phone shown on the profile form. Not a credential. */
   phone: string;
+  /** Whether the phone number is also on WhatsApp. */
+  phoneIsWhatsapp?: boolean;
   displayName: string;
   batchId: string;
   batchName: string;
