@@ -28,7 +28,7 @@ import { directoryAccountService, DirectoryBatch } from '../../services/director
 import { organizationService } from '../../services/organization-service';
 import { emptyRole, RoleDraft, RoleHistoryFields } from '../submission/RoleHistoryFields';
 import { AchievementDraft, AchievementFields, emptyAchievement } from '../profile/AchievementFields';
-import { StudentSession } from '../../lib/session';
+import { StudentSession, setStudentSession } from '../../lib/session';
 import { BangladeshGeoDropdown, BangladeshGeoSelection } from '../shared/BangladeshGeoDropdown';
 import { ProfilePhotoField } from '../profile/ProfilePhotoField';
 import { normalizePhoneNumber } from '../../lib/phone-utils';
@@ -585,7 +585,12 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   // Sign-up: the details wait here while the emailed code and password confirm the account.
-  const [signupConfirm, setSignupConfirm] = useState<{ maskedEmail: string } | null>(null);
+  // early: BBA 08 onward, the code goes to the email on file right after the ID check,
+  // and the account exists before the profile details are filled in.
+  const [signupConfirm, setSignupConfirm] = useState<{ maskedEmail: string; early?: boolean } | null>(null);
+  const [emailOtp, setEmailOtp] = useState(false);
+  const accountSessionRef = React.useRef<StudentSession | null>(null);
+  const [accountCreated, setAccountCreated] = useState(false);
   const [signupDone, setSignupDone] = useState(false);
   const pendingSignupRef = React.useRef<Parameters<typeof directoryAccountService.register>[1] | null>(null);
   const organizations = organizationService.getAllOrganizations();
@@ -732,6 +737,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       return;
     }
     setStudentId(lookupId.trim());
+    setEmailOtp(result.emailOtp);
     if (result.officialName) {
       setFullName(result.officialName);
     }
@@ -749,7 +755,20 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     });
   };
 
-  const handleWelcomeModalContinue = () => {
+  const handleWelcomeModalContinue = async () => {
+    if (emailOtp && !accountSessionRef.current) {
+      // BBA 08 onward: confirm the ID with a code sent to the email an admin uploaded.
+      setLoading(true);
+      const sent = await directoryAccountService.requestOtp('signup', studentId);
+      setLoading(false);
+      setWelcomeModal(null);
+      if (!sent.ok && sent.status !== 'wait') {
+        setErrorMessage(sent.message);
+        return;
+      }
+      setSignupConfirm({ maskedEmail: sent.ok ? sent.maskedEmail : 'the email on file', early: true });
+      return;
+    }
     setWelcomeModal(null);
     goNext();
   };
@@ -806,6 +825,20 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       achievements,
     };
 
+    if ((mode === 'signup' || mode === 'alumni') && accountSessionRef.current) {
+      // BBA 08 onward: the account already exists; this fills in the profile.
+      setLoading(true);
+      const saved = await directoryAccountService.save(accountSessionRef.current.token, input);
+      setLoading(false);
+      if (!saved.ok) {
+        setErrorMessage(saved.message);
+        return;
+      }
+      sessionResultRef.current = saved.session;
+      setSignupDone(true);
+      return;
+    }
+
     if (mode === 'signup' || mode === 'alumni') {
       // Last stage: email a code. The code and a chosen password then create the account.
       setLoading(true);
@@ -835,6 +868,25 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   };
 
   const handleSignupConfirm = async (code: string, password: string): Promise<string> => {
+    if (signupConfirm?.early) {
+      const created = await directoryAccountService.registerWithCode(studentId, code, password);
+      if (!created.ok) {
+        if (created.status === 'already_used' || created.status === 'not_found' || created.status === 'no_email_on_file') {
+          setSignupConfirm(null);
+          setErrorMessage(created.message);
+        }
+        return created.message;
+      }
+      offerToSaveLogin(studentId, password, created.session.displayName);
+      accountSessionRef.current = created.session;
+      // Keep the account signed in on this device, so leaving now still lands on the profile form next time.
+      setStudentSession(created.session);
+      setAccountCreated(true);
+      if (created.session.email) setEmail(created.session.email);
+      setSignupConfirm(null);
+      goNext();
+      return '';
+    }
     const input = pendingSignupRef.current;
     if (!input) return 'Something went wrong. Go back and submit again.';
     const result = await directoryAccountService.register(studentId, input, code, password);
@@ -854,6 +906,10 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   };
 
   const handleSignupResend = async (): Promise<string> => {
+    if (signupConfirm?.early) {
+      const again = await directoryAccountService.requestOtp('signup', studentId);
+      return again.ok ? '' : again.message;
+    }
     const input = pendingSignupRef.current;
     if (!input) return 'Something went wrong. Go back and submit again.';
     const sent = await directoryAccountService.requestOtp('signup', studentId, input.email);
@@ -1126,6 +1182,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                       inputMode="email"
                       required
                       value={email}
+                      readOnly={accountCreated}
                       onChange={handleEmailChange}
                       onBlur={handleEmailBlur}
                       warning={emailWarning}
@@ -1213,7 +1270,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                       {errorMessage}
                     </motion.div>
                   )}
-                  <NavButtons canGoBack={mode !== 'edit'} onNext={handleIdentityContinue} />
+                  <NavButtons canGoBack={mode !== 'edit' && !accountCreated} onNext={handleIdentityContinue} />
                 </div>
               </StepCard>
             )}
@@ -1319,6 +1376,8 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
           onConfirm={handleSignupConfirm}
           onResend={handleSignupResend}
           onCancel={() => setSignupConfirm(null)}
+          fromRoster={Boolean(signupConfirm.early)}
+          cancelLabel={signupConfirm.early ? 'Use a different student ID' : undefined}
         />
       )}
 

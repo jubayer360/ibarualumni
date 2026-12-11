@@ -129,6 +129,8 @@ function authMessage(status: string | undefined, retry?: number): string {
       return 'There is no email address on this account. Email hi@jubayer.pro and an admin will help you.';
     case 'invalid_email':
       return 'Enter a valid email address.';
+    case 'no_email_on_file':
+      return 'Your email is not on file for this student ID yet, so you cannot sign up. Email hi@jubayer.pro with your student ID and the email address to add.';
     case 'wait':
       return `A code was just sent. You can ask for another in ${retry ?? 60} seconds.`;
     case 'too_many':
@@ -182,7 +184,7 @@ class DirectoryAccountService {
     })) as DirectoryBatch[];
   }
 
-  public async lookupRoll(studentId: string): Promise<{ ok: true; officialName: string; batchId: string; batchName: string; graduationYear: number | null } | { ok: false; message: string }> {
+  public async lookupRoll(studentId: string): Promise<{ ok: true; officialName: string; batchId: string; batchName: string; graduationYear: number | null; emailOtp: boolean } | { ok: false; message: string }> {
     const client = getSupabase();
     if (!client) return { ok: false, message: 'The directory database is not connected.' };
     const { data, error } = await client.rpc('lookup_student_roll', { p_student_id: studentId.replace(/\D/g, '') });
@@ -194,6 +196,9 @@ class DirectoryAccountService {
       if (row?.status === 'not_found') {
         return { ok: false, message: NOT_ON_ROSTER };
       }
+      if (row?.status === 'no_email_on_file') {
+        return { ok: false, message: authMessage('no_email_on_file') };
+      }
       return { ok: false, message: messageFrom(error, row) };
     }
     return {
@@ -202,6 +207,7 @@ class DirectoryAccountService {
       batchId: String(row.batch_id || ''),
       batchName: publicBatchName(String(row.batch_name || '')),
       graduationYear: typeof row.graduation_year === 'number' ? row.graduation_year : null,
+      emailOtp: row.email_otp === true,
     };
   }
 
@@ -352,6 +358,23 @@ class DirectoryAccountService {
     return { ok: true, session };
   }
 
+  /**
+   * BBA 08 onward: the code emailed to the address on file and a password create
+   * the account first. The profile stays off the directory until a phone number is added.
+   */
+  public async registerWithCode(studentId: string, code: string, password: string): Promise<{ ok: true; session: StudentSession } | Failure> {
+    const client = getSupabase();
+    if (!client) return { ok: false, message: 'The directory database is not connected.' };
+    const { data, error } = await client.rpc('register_student_with_code', {
+      p_student_id: studentId.replace(/\D/g, ''),
+      p_code: code.trim(),
+      p_password: password,
+    });
+    const row = (data || null) as Record<string, unknown> | null;
+    if (error || !row?.success) return { ok: false, status: String(row?.status || ''), message: messageFrom(error, row) };
+    return { ok: true, session: asSession(row) };
+  }
+
   public async save(token: string, input: ProfileInput): Promise<{ ok: true; session: StudentSession } | Failure> {
     const client = getSupabase();
     if (!client) return { ok: false, message: 'The directory database is not connected.' };
@@ -374,7 +397,16 @@ class DirectoryAccountService {
       if (row?.status === 'invalid_session') clearStudentSession();
       return { ok: false, status: String(row?.status || ''), message: messageFrom(error, row) };
     }
-    const session = asSession(row, { token, phone: input.phone, linkedinUrl: input.linkedinUrl, facebookUrl: input.facebookUrl });
+    let session = asSession(row, { token, phone: input.phone, linkedinUrl: input.linkedinUrl, facebookUrl: input.facebookUrl });
+    // A member with no phone on file (new BBA 08+ accounts) adds it here; a number already on file stays as it is.
+    if (!row.phone && input.phone) {
+      const phoneSaved = await client.rpc('set_profile_phone', { p_token: token, p_phone: input.phone });
+      const phoneRow = (phoneSaved.data || null) as Record<string, unknown> | null;
+      if (phoneSaved.error || !phoneRow?.success) {
+        return { ok: false, status: String(phoneRow?.status || ''), message: messageFrom(phoneSaved.error, phoneRow) };
+      }
+      session = asSession(phoneRow, { token, phone: input.phone, linkedinUrl: input.linkedinUrl, facebookUrl: input.facebookUrl });
+    }
     if (session.profileId && (input.linkedinUrl || input.facebookUrl)) {
       await this.syncSocialLinks(session.profileId, token, input.linkedinUrl, input.facebookUrl);
     }

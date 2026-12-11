@@ -26,7 +26,10 @@ export const SignupConfirmModal: React.FC<{
   /** Asks for another code; resolves to an error message, or '' when it was sent. */
   onResend: () => Promise<string>;
   onCancel: () => void;
-}> = ({ studentId, maskedEmail, onConfirm, onResend, onCancel }) => {
+  /** Says where the address came from (e.g. the email on file for the ID). */
+  fromRoster?: boolean;
+  cancelLabel?: string;
+}> = ({ studentId, maskedEmail, onConfirm, onResend, onCancel, fromRoster = false, cancelLabel = 'Go back and edit my details' }) => {
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -71,7 +74,8 @@ export const SignupConfirmModal: React.FC<{
         {/* Lets the browser save the new password against this student ID. */}
         <input type="text" name="username" autoComplete="username" value={studentId} readOnly hidden />
         <p className="text-center text-xs text-slate-400 leading-relaxed">
-          We emailed a 6-digit code to <span className="font-semibold text-slate-200">{maskedEmail}</span>.
+          We emailed a 6-digit code to <span className="font-semibold text-slate-200">{maskedEmail}</span>
+          {fromRoster ? ', the email on file for your student ID' : ''}.
           Paste it here and choose a password to create your account.
         </p>
         <OtpCodeInput value={code} onChange={setCode} id="signup-otp" autoFocus />
@@ -85,7 +89,7 @@ export const SignupConfirmModal: React.FC<{
           {cooldown > 0 ? `Send a new code in ${cooldown}s` : 'Send a new code'}
         </button>
         <button type="button" onClick={onCancel} disabled={busy} className={linkButton}>
-          Go back and edit my details
+          {cancelLabel}
         </button>
       </form>
     </AuthModal>

@@ -164,6 +164,14 @@ export default function App() {
     goTo(tab as AppTab, param || '');
   };
 
+  // A member with no phone number keeps landing on Edit Profile until they add one.
+  useEffect(() => {
+    if (!studentSession || studentSession.phone) return;
+    if (['update_profile', 'alumni_link', 'claim', 'login', 'privacy'].includes(currentTab)) return;
+    window.history.replaceState({}, '', pathForRoute('update_profile'));
+    setRoute({ tab: 'update_profile', param: '' });
+  }, [studentSession, currentTab]);
+
   // A profile route with no public ID has nothing to show; send it to the directory.
   useEffect(() => {
     if (currentTab !== 'alumni' || activeProfileSlug) return;

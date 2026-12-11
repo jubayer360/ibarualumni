@@ -40,6 +40,8 @@ export const DirectoryProfileForm: React.FC<DirectoryProfileFormProps> = ({
   const [fullName, setFullName] = useState(session?.displayName || '');
   const [studentId, setStudentId] = useState(session?.studentId || '');
   const [phone, setPhone] = useState(session?.phone || '');
+  // A number already on the profile stays as it is; a profile without one must add it.
+  const phoneLocked = Boolean(session?.phone);
   const [phoneIsWhatsapp, setPhoneIsWhatsapp] = useState(session?.phoneIsWhatsapp !== false);
   const [email, setEmail] = useState(session?.email || '');
   const [batchId, setBatchId] = useState(session?.batchId || '');
@@ -205,6 +207,7 @@ export const DirectoryProfileForm: React.FC<DirectoryProfileFormProps> = ({
     );
   }
 
+  const needsPhone = mode === 'edit' && !phoneLocked;
   const title = mode === 'signup' ? 'Sign up' : mode === 'edit' ? 'Edit Profile' : 'Alumni';
   const intro = mode === 'signup'
     ? 'This roll is on the roster. Finish the account once. The same student ID cannot be used again.'
@@ -218,6 +221,11 @@ export const DirectoryProfileForm: React.FC<DirectoryProfileFormProps> = ({
         <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">{title}</h1>
         <p className="text-xs sm:text-sm text-slate-400 mt-1 max-w-lg mx-auto">{intro}</p>
       </div>
+      {needsPhone && (
+        <div className="mb-4 rounded-xl border border-amber-500/40 bg-amber-950/30 px-4 py-3 text-xs text-amber-200">
+          Add your phone number to finish your profile. Your profile shows in the directory, and the rest of the site opens, once it is saved.
+        </div>
+      )}
       <form onSubmit={handleSubmit} className="glass-panel p-6 sm:p-8 rounded-2xl border border-brand-500/20 space-y-4">
         <ProfilePhotoField
           preview={photoPreview}
@@ -245,7 +253,7 @@ export const DirectoryProfileForm: React.FC<DirectoryProfileFormProps> = ({
           )}
           <label className="block text-xs font-semibold text-slate-300">
             Phone number
-            <input required readOnly={mode === 'edit'} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="017XXXXXXXX" className="mt-1 w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono read-only:text-slate-400" />
+            <input required readOnly={mode === 'edit' && phoneLocked} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="017XXXXXXXX" className="mt-1 w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono read-only:text-slate-400" />
           </label>
           <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
             <input type="checkbox" checked={phoneIsWhatsapp} onChange={(event) => setPhoneIsWhatsapp(event.target.checked)} className="h-4 w-4 accent-emerald-500" />

@@ -509,6 +509,7 @@ export class SupabaseDataService {
     valid?: number;
     inserted?: number;
     names_taken?: number;
+    emails_added?: number;
     errors?: unknown;
     duplicates?: unknown;
   }> {
@@ -535,6 +536,7 @@ export class SupabaseDataService {
       valid,
       inserted: Number(commit.data?.inserted || 0),
       names_taken: Number(commit.data?.names_taken || 0),
+      emails_added: Number(commit.data?.emails_added || 0),
       errors: report.errors,
       duplicates: report.duplicates,
     };

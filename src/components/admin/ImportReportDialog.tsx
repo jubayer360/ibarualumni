@@ -43,17 +43,18 @@ export const ImportReportDialog: React.FC<ImportReportDialogProps> = ({ report, 
 
   const added = report.validRowsAdded;
   const namesTaken = report.namesTaken ?? 0;
+  const emailsAdded = report.emailsAdded ?? 0;
   const rejected = report.duplicateCount;
   const invalid = report.errorCount;
   const clean = !report.failure && rejected === 0 && invalid === 0;
-  const nothingDone = added === 0 && namesTaken === 0;
+  const nothingDone = added === 0 && namesTaken === 0 && emailsAdded === 0;
 
   const headline = report.failure
     ? 'Import failed'
     : nothingDone
       ? 'No student IDs were added'
       : clean
-        ? 'All student IDs were added'
+        ? (added === 0 ? 'Roster updated' : 'All student IDs were added')
         : `${plural(rejected + invalid, 'student ID')} not added`;
 
   const HeadIcon = clean ? CheckCircle2 : report.failure || nothingDone ? XCircle : AlertTriangle;
@@ -72,6 +73,7 @@ export const ImportReportDialog: React.FC<ImportReportDialogProps> = ({ report, 
   const tiles = [
     { label: 'Added', value: added, tone: 'text-emerald-400 border-emerald-500/30 bg-emerald-950/20' },
     { label: 'Name filled in', value: namesTaken, tone: 'text-cyan-400 border-cyan-500/30 bg-cyan-950/20' },
+    { label: 'Email added', value: emailsAdded, tone: 'text-emerald-400 border-emerald-500/30 bg-emerald-950/20' },
     { label: 'Rejected', value: rejected, tone: 'text-amber-300 border-amber-500/30 bg-amber-950/20' },
     { label: 'Invalid lines', value: invalid, tone: 'text-rose-400 border-rose-500/30 bg-rose-950/20' },
   ];

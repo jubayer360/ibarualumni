@@ -9,11 +9,15 @@ export interface ParsedStudentRow {
   line: number;
   student_id: string;
   official_name?: string | null;
+  email?: string | null;
 }
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 /**
- * One student ID per line (e.g. "1111111111" or "1111111111, Karim").
- * If a comma is present, the value after the comma is treated as the official name.
+ * One student ID per line: "1111111111", "1111111111, Karim" or
+ * "1111111111, Karim, karim@gmail.com". Any field after the ID that looks like an
+ * email is the email; the rest is the official name.
  */
 export function parseStudentIdList(text: string): {
   ids: string[];
@@ -32,12 +36,19 @@ export function parseStudentIdList(text: string): {
 
     let token = '';
     let officialName: string | null = null;
+    let email: string | null = null;
 
-    if (line.includes(',')) {
-      const commaIndex = line.indexOf(',');
-      token = line.slice(0, commaIndex).trim().replace(/^["']|["']$/g, '').replace(/\s+/g, '');
-      const rawName = line.slice(commaIndex + 1).trim().replace(/^["']|["']$/g, '');
-      if (rawName) officialName = rawName;
+    if (line.includes(',') || line.includes('\t')) {
+      const parts = line.split(line.includes(',') ? ',' : '\t').map((part) => part.trim().replace(/^["']|["']$/g, '').trim());
+      token = (parts[0] || '').replace(/\s+/g, '');
+      const nameParts: string[] = [];
+      for (const part of parts.slice(1)) {
+        if (!part) continue;
+        if (!email && EMAIL_PATTERN.test(part)) email = part.toLowerCase();
+        else if (/^e-?mail$/i.test(part) || /^name$/i.test(part)) continue;
+        else nameParts.push(part);
+      }
+      if (nameParts.length) officialName = nameParts.join(', ');
     } else {
       token = line.split(/[\t|]/)[0].trim().replace(/^["']|["']$/g, '').replace(/\s+/g, '');
     }
@@ -70,6 +81,7 @@ export function parseStudentIdList(text: string): {
       line: index + 1,
       student_id: token,
       official_name: officialName,
+      email,
     });
   });
 

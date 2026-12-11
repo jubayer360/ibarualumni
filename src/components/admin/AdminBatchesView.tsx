@@ -46,6 +46,7 @@ export const AdminBatchesView: React.FC = () => {
   const [admissionYear, setAdmissionYear] = useState('');
   const [graduationYear, setGraduationYear] = useState('');
   const [studentIdDraft, setStudentIdDraft] = useState('');
+  const [emailDraft, setEmailDraft] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirm, confirmDialog] = useConfirm();
@@ -136,11 +137,11 @@ export const AdminBatchesView: React.FC = () => {
     await loadStudents(batchId);
   };
 
-  const addStudentIds = async (batchId: string, fileName: string, ids: string[]) => {
+  const addStudentIds = async (batchId: string, fileName: string, ids: string[], email?: string) => {
     const result = await supabaseDataService.importStudentCsv(
       fileName,
       batchId,
-      ids.map((studentId) => ({ student_id: studentId })),
+      ids.map((studentId) => ({ student_id: studentId, email: email || null })),
     );
     if (!result.ok) {
       const detail = Array.isArray(result.errors) && result.errors.length
@@ -149,8 +150,15 @@ export const AdminBatchesView: React.FC = () => {
       setError((result.error || 'Could not add those student IDs.') + detail);
       return false;
     }
-    const added = result.inserted ?? result.valid ?? 0;
-    setMessage(added === 1 ? '1 student ID added.' : `${added} student IDs added.`);
+    const added = result.inserted ?? 0;
+    const emailed = result.emails_added ?? 0;
+    setMessage(
+      added > 0
+        ? (added === 1 ? '1 student ID added.' : `${added} student IDs added.`)
+        : emailed > 0
+          ? 'Email saved for that student ID.'
+          : 'Nothing changed. That student ID is already on the roster.',
+    );
     setOpenBatchId(batchId);
     await loadStudents(batchId);
     return true;
@@ -159,16 +167,24 @@ export const AdminBatchesView: React.FC = () => {
   const handleAddStudent = async (event: React.FormEvent, batchId: string) => {
     event.preventDefault();
     const studentId = studentIdDraft.replace(/\D/g, '');
+    const email = emailDraft.trim().toLowerCase();
     setError(null);
     setMessage(null);
     if (!/^\d{7,12}$/.test(studentId)) {
       setError('Student ID must be 7 to 12 digits.');
       return;
     }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setError('Enter a valid email address.');
+      return;
+    }
     setSaving(true);
     try {
-      const added = await addStudentIds(batchId, `student-id-${studentId}.csv`, [studentId]);
-      if (added) setStudentIdDraft('');
+      const added = await addStudentIds(batchId, `student-id-${studentId}.csv`, [studentId], email);
+      if (added) {
+        setStudentIdDraft('');
+        setEmailDraft('');
+      }
     } finally {
       setSaving(false);
     }
@@ -196,7 +212,7 @@ export const AdminBatchesView: React.FC = () => {
       const result = await supabaseDataService.importStudentCsv(
         file.name,
         batchId,
-        parsed.ids.map((studentId) => ({ student_id: studentId })),
+        parsed.rows.map((row) => ({ student_id: row.student_id, name: row.official_name || null, email: row.email || null })),
       );
       // Rejected IDs were already on the roster before this upload, so the
       // current roster still shows which batch each one belongs to.
@@ -220,7 +236,7 @@ export const AdminBatchesView: React.FC = () => {
       <div>
         <h2 className="text-xl font-bold text-white tracking-tight">Batches</h2>
         <p className="text-xs text-slate-400 mt-0.5">
-          Edit a cohort, then add student IDs to that batch. One ID at a time, or a file with one ID per line. The student fills in their name later.
+          Edit a cohort, then add student IDs to that batch. One ID at a time, or a file with one student per line: ID, name, email. From BBA 08 onward, sign-up sends a code to that email, so add one for every student. Uploading an ID that is already on the roster adds its email, as long as nobody has signed up with it.
         </p>
       </div>
 
@@ -328,6 +344,15 @@ export const AdminBatchesView: React.FC = () => {
                         placeholder="Student ID"
                         className="min-w-0 flex-1 bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono"
                       />
+                      <input
+                        type="email"
+                        inputMode="email"
+                        autoComplete="off"
+                        value={openBatchId === batch.id ? emailDraft : ''}
+                        onChange={(event) => setEmailDraft(event.target.value.replace(/\s/g, ''))}
+                        placeholder="Student email"
+                        className="min-w-0 flex-1 bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white"
+                      />
                       <button
                         type="submit"
                         disabled={saving}
@@ -343,6 +368,7 @@ export const AdminBatchesView: React.FC = () => {
                     <div key={student.id} className="flex items-center justify-between gap-2 text-xs">
                       <div className="min-w-0">
                         <p className="text-white font-mono">{student.student_id}</p>
+                        {student.seed_email && <p className="text-slate-500 truncate">{student.seed_email}</p>}
                         <p className="text-slate-400">
                           {claimLabel(student.claim_status)}
                           {student.public_uid && (

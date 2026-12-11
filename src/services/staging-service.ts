@@ -11,6 +11,7 @@ export interface StudentIdImportReport {
   totalRowsParsed: number;
   validRowsAdded: number;
   namesTaken?: number;
+  emailsAdded?: number;
   errorCount: number;
   duplicateCount: number;
   errors: Array<{
@@ -44,6 +45,7 @@ interface ImportResult {
   valid?: number;
   inserted?: number;
   names_taken?: number;
+  emails_added?: number;
   errors?: unknown;
   duplicates?: unknown;
 }
@@ -110,6 +112,7 @@ export function buildStudentIdImportReport(
     totalRowsParsed: parsed.ids.length + parsed.errors.length,
     validRowsAdded: result.ok ? result.inserted ?? 0 : 0,
     namesTaken: result.ok ? Number(result.names_taken || 0) : 0,
+    emailsAdded: result.ok ? Number(result.emails_added || 0) : 0,
     errorCount: errors.length,
     duplicateCount: duplicates.length,
     errors,
