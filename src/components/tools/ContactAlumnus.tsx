@@ -206,8 +206,8 @@ export const ContactAlumnus: React.FC<{ person: PersonCard; onClose: () => void 
 
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => void go()} className={greenBtn}>{actionLabel}</button>
-              <button type="button" onClick={() => void copy(body).then((ok) => setNote(ok ? 'Message copied.' : 'Could not copy. Select the text and copy it.'))} className={ghostBtn}>
-                <Copy className="w-3.5 h-3.5" /> Copy
+              <button type="button" onClick={() => void copy(channel === 'email' ? `Subject: ${subject}\n\n${body}` : body).then((ok) => setNote(ok ? 'Template copied.' : 'Could not copy. Select the text and copy it.'))} className={ghostBtn}>
+                <Copy className="w-3.5 h-3.5" /> Copy template
               </button>
             </div>
           </div>
