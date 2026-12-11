@@ -45,21 +45,22 @@ function me() {
 
 function template(channel: Channel, greeting: Greeting): { subject: string; body: string } {
   const { name, batch } = me();
+  const intro = `I'm ${name} from ${batch} batch, Institute of Business Administration, University of Rajshahi.`;
   if (channel === 'email') {
     return {
       subject: `[Topic]: query from a ${batch} student, IBA RU`,
-      body: `${greeting},\n\nI hope you're doing well. I'm ${name} from ${batch} batch, Institute of Business Administration, University of Rajshahi.\n\n${PURPOSE}\n\nThank you for your time.\n\nRegards,\n${name}\n${batch}, IBA, University of Rajshahi`,
+      body: [`${greeting},`, "I hope you're doing well.", intro, PURPOSE, 'Thank you for your time.', `Regards,\n${name}\n${batch}, IBA, University of Rajshahi`].join('\n\n'),
     };
   }
   if (channel === 'whatsapp') {
     return {
       subject: '',
-      body: `${greeting}, I'm ${name} from ${batch} batch, IBA, University of Rajshahi. ${PURPOSE} If a short call suits you, please let me know a convenient time. Thank you.`,
+      body: [`${greeting},`, intro, PURPOSE, 'If a short call suits you, please let me know a convenient time.', 'Thank you.'].join('\n\n'),
     };
   }
   return {
     subject: '',
-    body: `${greeting},\nI'm ${name} from ${batch} batch, Institute of Business Administration, University of Rajshahi.\n${PURPOSE}\nThank you for your time.`,
+    body: [`${greeting},`, intro, PURPOSE, 'Thank you for your time.'].join('\n\n'),
   };
 }
 
@@ -199,7 +200,7 @@ export const ContactAlumnus: React.FC<{ person: PersonCard; onClose: () => void 
               </label>
             )}
             <label className="block text-xs text-slate-400">Your message (replace the part in brackets with your question)
-              <textarea rows={channel === 'whatsapp' ? 6 : 9} value={body} onChange={(e) => setBody(e.target.value)} className={inputCls} />
+              <textarea rows={channel === 'email' ? 13 : 9} value={body} onChange={(e) => setBody(e.target.value)} className={inputCls} />
             </label>
             {unfilled && <p className="text-[11px] text-amber-300">Replace the text in [brackets] before you send.</p>}
             {note && <p className="text-[11px] text-[#2dd4bf]">{note}</p>}
