@@ -30,7 +30,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
           {/* Quick Navigation Links */}
           <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-slate-400">
             <a {...linkProps('directory', onNavigate)} className="hover:text-brand-400 transition-colors">
-              Directory
+              Alumni
             </a>
             <a {...linkProps('companies', onNavigate)} className="hover:text-brand-400 transition-colors">
               Companies
@@ -56,7 +56,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               </a>
             )}
             <a {...linkProps('alumni_link', onNavigate)} className="hover:text-brand-400 transition-colors">
-              Alumni
+              Join the Network
             </a>
           </div>
         </div>
