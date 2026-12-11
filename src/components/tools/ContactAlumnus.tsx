@@ -77,7 +77,7 @@ function httpUrl(url: string): string {
   return /^https?:\/\//i.test(url) ? url : `https://${url.replace(/^\/+/, '')}`;
 }
 
-export const ContactAlumnus: React.FC<{ person: PersonCard; onClose: () => void }> = ({ person, onClose }) => {
+export const ContactAlumnus: React.FC<{ person: PersonCard; onClose: () => void; photoUrl?: string }> = ({ person, onClose, photoUrl }) => {
   const [channel, setChannel] = useState<Channel | null>(null);
   const [greeting, setGreeting] = useState<Greeting>('Assalamu Alaikum');
   const [subject, setSubject] = useState('');
@@ -147,7 +147,7 @@ export const ContactAlumnus: React.FC<{ person: PersonCard; onClose: () => void 
               <ArrowLeft className="w-4 h-4" />
             </button>
           )}
-          <Avatar name={person.full_name} src={personPhoto(person)} size={40} />
+          <Avatar name={person.full_name} src={photoUrl || personPhoto(person)} size={40} />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-bold text-white truncate">{person.full_name}</p>
             <p className="text-xs text-slate-400 truncate">{personRole(person) || person.batch_name}</p>

@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Contact, Lock, Mail, Phone } from 'lucide-react';
 import { AppTab, linkProps } from '../../lib/router';
 import { getStudentSession } from '../../lib/session';
+import { ContactAlumnus } from '../tools/ContactAlumnus';
 
 interface ContactInfoProps {
   name: string;
@@ -14,6 +15,12 @@ interface ContactInfoProps {
   /** The member check or the member records are still loading: show placeholders, not a prompt. */
   loading?: boolean;
   onNavigate: (tab: AppTab, param?: string) => void;
+  /** For the Ask pop-up: whose profile this is, and how to reach them. */
+  profileId?: string;
+  facebookUrl?: string;
+  batchName?: string;
+  photoUrl?: string;
+  role?: { title: string | null; organization: string | null } | null;
 }
 
 const SignInButtons: React.FC<{ onNavigate: ContactInfoProps['onNavigate'] }> = ({ onNavigate }) => (
@@ -37,8 +44,12 @@ const SignInButtons: React.FC<{ onNavigate: ContactInfoProps['onNavigate'] }> = 
  * Contact card under a profile's header. Members see the phone and email;
  * visitors see them blurred with a prompt to log in or join.
  */
-export const ContactInfo: React.FC<ContactInfoProps> = ({ name, email, phone, canSee, notSignedUp = false, loading = false, onNavigate }) => {
-  const signedIn = Boolean(getStudentSession());
+export const ContactInfo: React.FC<ContactInfoProps> = ({ name, email, phone, canSee, notSignedUp = false, loading = false, onNavigate, profileId, facebookUrl, batchName, photoUrl, role }) => {
+  const session = getStudentSession();
+  const signedIn = Boolean(session);
+  const [asking, setAsking] = useState(false);
+  // Members get the same Ask pop-up as the Ask Alumni page, except on their own profile.
+  const canAsk = canSee && !notSignedUp && !loading && Boolean(email || phone || facebookUrl) && (!profileId || session?.profileId !== profileId);
 
   let body: React.ReactNode;
   if (loading && !notSignedUp) {
@@ -108,8 +119,30 @@ export const ContactInfo: React.FC<ContactInfoProps> = ({ name, email, phone, ca
           <Contact className="h-3 w-3" />
         </div>
         <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-slate-400">Contact</h2>
+        {canAsk && (
+          <button type="button" onClick={() => setAsking(true)} className="ml-auto rounded-full bg-[#157F4A] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-brand-600 cursor-pointer">
+            Ask
+          </button>
+        )}
       </div>
       {body}
+      {asking && (
+        <ContactAlumnus
+          onClose={() => setAsking(false)}
+          photoUrl={photoUrl}
+          person={{
+            id: profileId || '',
+            public_uid: null,
+            full_name: name,
+            batch_name: batchName || null,
+            photo_path: null,
+            current_role: role || null,
+            contact_email: email || null,
+            phone: phone || null,
+            facebook_url: facebookUrl || null,
+          }}
+        />
+      )}
     </section>
   );
 };

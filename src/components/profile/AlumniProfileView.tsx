@@ -243,6 +243,11 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
             canSee={fullDirectory}
             loading={contactLoading}
             onNavigate={onNavigate}
+            profileId={profile.id}
+            facebookUrl={(socials || []).find((s: { platform?: string; url?: string }) => s.platform?.toLowerCase().includes('facebook') && s.url?.trim())?.url}
+            batchName={batch?.name}
+            photoUrl={profile.avatar_url || undefined}
+            role={profile.current_job_title || profile.current_organization_name ? { title: profile.current_job_title || null, organization: profile.current_organization_name || null } : null}
           />
         }
         onSelectBatch={onSelectBatch}
