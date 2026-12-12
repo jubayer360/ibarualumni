@@ -40,9 +40,9 @@ export const CountryAlumniDirectoryView: React.FC<CountryAlumniDirectoryViewProp
   ) || {
     name: countryName,
     code: countryName.slice(0, 2).toUpperCase(),
-    alumniCount: 1642,
-    percentage: 75.8,
-    city: 'Dhaka',
+    alumniCount: 0,
+    percentage: 0,
+    city: '',
     isMajor: true,
     hasCallout: true,
     region: 'Global'
@@ -284,7 +284,7 @@ export const CountryAlumniDirectoryView: React.FC<CountryAlumniDirectoryViewProp
                     <div className="text-slate-400 flex items-center gap-1.5 truncate text-[11px]">
                       <MapPin className="w-3.5 h-3.5 text-slate-500 flex-shrink-0" />
                       <span className="truncate">
-                        {person.location_city || 'Capital City'}, {countryInfo.name}
+                        {person.location_city ? `${person.location_city}, ${countryInfo.name}` : countryInfo.name}
                       </span>
                     </div>
                   </div>

@@ -27,6 +27,7 @@ import {
 import { ComprehensiveAlumniRecord } from '../data/mock-dataset';
 import { isValidUUID } from '../lib/uuid';
 import { clearStudentSession } from '../lib/session';
+import { countryOrDefault, DEFAULT_COUNTRY } from '../lib/countries';
 
 /** employment_types.slug ('full-time', 'founder', …) to the app's EmploymentType. */
 function employmentTypeFromSlug(slug?: string | null): EmploymentType | undefined {
@@ -886,8 +887,9 @@ export class SupabaseDataService {
       upazila: row.upazila || undefined,
       union_name: row.union_name || undefined,
 
-      location_city: row.district || row.location_city || undefined,
-      location_country: (row.district || row.location_city) ? 'Bangladesh' : 'Bangladesh',
+      // The home district is in Bangladesh, so it only stands in for the city of members living there.
+      location_city: countryOrDefault(row.country) === DEFAULT_COUNTRY ? (row.district || row.location_city || undefined) : undefined,
+      location_country: countryOrDefault(row.country),
 
       is_email_public: false,
       is_phone_public: false,

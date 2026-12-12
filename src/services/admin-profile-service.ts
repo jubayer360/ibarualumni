@@ -183,6 +183,13 @@ export const adminProfileService = {
     if (error) throw new Error(error.message);
   },
 
+  /** Sets the country the member lives in (footprint world map). */
+  async setCountry(profileId: string, country: string): Promise<void> {
+    const client = await asAdmin();
+    const { error } = await client.rpc('admin_set_profile_country', { p_profile_id: profileId, p_country: country });
+    if (error) throw new Error(error.message);
+  },
+
   /** Uploads a new photo for the profile, or removes it when photo is null. Returns the new public URL. */
   async setPhoto(profileId: string, photo: Blob | null): Promise<string> {
     const client = await asAdmin();
