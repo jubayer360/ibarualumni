@@ -224,7 +224,7 @@ class ProfileService {
         if (remote.ok) mode = 'admin';
       }
       if (!remote.ok) {
-        // Public visitors: full profiles without phone or email, plus the roster names.
+        // Public visitors: directory-card fields only (migration 060), plus the roster names.
         const [fullRemote, publicRemote, publicStats] = await Promise.all([
           supabaseDataService.fetchPublicFullProfiles(),
           publicProfilesRequest,
