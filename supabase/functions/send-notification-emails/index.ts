@@ -1,4 +1,4 @@
-// Sends the queued notification emails (migration 060) through the active
+// Sends the queued notification emails (migration 062) through the active
 // email sender set (Super Admin > Email sending), falling back to the next set.
 //
 // Only things a member has to act on are ever queued: a flag or suggestion on

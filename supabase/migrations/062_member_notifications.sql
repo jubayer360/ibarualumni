@@ -1,4 +1,4 @@
--- 060: Member notifications with email opt-out.
+-- 062: Member notifications with email opt-out.
 --
 -- Rule: the bell in the header shows everything. Email goes out only for things
 -- the member has to act on, and every member can turn email off.

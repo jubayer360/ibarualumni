@@ -1,5 +1,5 @@
 /**
- * Member notifications (migration 060).
+ * Member notifications (migration 062).
  *
  * The bell shows everything. Email goes out only for things a member has to act
  * on (a flag or suggestion on their own profile, a job or internship matched to
@@ -36,7 +36,7 @@ export interface NotificationFeed {
   items: MemberNotification[];
   unread: number;
   prefs: NotificationPrefs | null;
-  /** false until migration 060 is live: the bell then shows the older suggestions-only list. */
+  /** false until migration 062 is live: the bell then shows the older suggestions-only list. */
   live: boolean;
 }
 
@@ -51,7 +51,7 @@ export async function loadNotifications(): Promise<NotificationFeed> {
     return { items: res.items || [], unread: res.unread || 0, prefs: res.prefs || null, live: true };
   } catch (error) {
     if (!(error instanceof ToolError && error.status === 'error' && missingFunction(error))) throw error;
-    // Before migration 060 runs: build the same list from suggestions and flags.
+    // Before migration 062 runs: build the same list from suggestions and flags.
     const notices = await loadMyCorrectionNotices().catch(() => []);
     return {
       live: false,

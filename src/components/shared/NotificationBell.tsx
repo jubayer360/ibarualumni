@@ -78,7 +78,7 @@ export const NotificationBell: React.FC<{ onNavigate: (tab: string, param?: stri
   const [prefs, setPrefs] = useState<NotificationPrefs | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
-  // Before migration 060 is live, "new" is tracked per device, as before.
+  // Before migration 062 is live, "new" is tracked per device, as before.
   const [seen, setSeen] = useState<string>(() => {
     try { return localStorage.getItem(seenKey) || ''; } catch { return ''; }
   });
