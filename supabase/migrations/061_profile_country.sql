@@ -1,3 +1,4 @@
+-- Migration 061 (run after 060_public_directory_card_fields_only.sql; works in either order).
 -- The country a member lives in, for the footprint world map. Everyone starts in Bangladesh.
 ALTER TABLE public.alumni_profiles
   ADD COLUMN IF NOT EXISTS country TEXT NOT NULL DEFAULT 'Bangladesh';
