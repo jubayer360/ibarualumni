@@ -1,5 +1,5 @@
-// Sends the "profile approved" welcome email through the Gmail API as the
-// directory's Gmail account. Called by the admin panel right after
+// Sends the "profile approved" welcome email through the active email sender
+// set (Super Admin > Email sending), falling back to the next set if it fails. Called by the admin panel right after
 // admin_decide_submission approves a submission, and again from the profile
 // editor when an admin resends it (after fixing an address, or when Gmail
 // bounced the first one).
@@ -8,8 +8,8 @@
 //           or   { profile_id: string, resend: true }, with the admin's session JWT.
 // Response: { status: 'sent' | 'already_sent' | 'no_email', to?: string }
 //
-// Gmail OAuth credentials live in Supabase Vault and are read through
-// public.get_gmail_credentials(), which only the service role may call.
+// Sender sets and their secrets (Vault) are read in ../_shared/mailer.ts through
+// public.email_sender_chain(), which only the service role may call.
 //
 // Gmail's outgoing filter once blocked this email ("appears suspicious and
 // wasn't delivered"). The design stays, but these were taken out and should
@@ -20,10 +20,10 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
 import { APPROVAL_TEMPLATE } from './template.ts';
+import { sendEmail } from '../_shared/mailer.ts';
 
 // www is the host Vercel serves; the bare domain redirects to it, and a redirect on the logo can stop it loading in some mail apps.
 const SITE_URL = 'https://www.helloiba.com';
-const SENDER_NAME = 'IBA RU Network';
 /** A resend within this window is treated as a double click. */
 const RESEND_GAP_MS = 2 * 60 * 1000;
 
@@ -112,95 +112,6 @@ function plainText(values: Record<string, string>): string {
   ].join('\r\n');
 }
 
-function base64(bytes: Uint8Array): string {
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  }
-  return btoa(binary);
-}
-
-function base64Lines(text: string): string {
-  return base64(new TextEncoder().encode(text)).replace(/.{1,76}/g, '$&\r\n');
-}
-
-function encodeHeader(text: string): string {
-  return `=?UTF-8?B?${base64(new TextEncoder().encode(text))}?=`;
-}
-
-interface Recipient {
-  email: string;
-  name: string;
-}
-
-function buildMessage(from: string, to: Recipient, subject: string, html: string, text: string): string {
-  const boundary = `iba-ru-${crypto.randomUUID()}`;
-  const message = [
-    `From: "${SENDER_NAME}" <${from}>`,
-    to.name ? `To: ${encodeHeader(to.name)} <${to.email}>` : `To: <${to.email}>`,
-    `Subject: ${encodeHeader(subject)}`,
-    `Date: ${new Date().toUTCString()}`,
-    'MIME-Version: 1.0',
-    `Content-Type: multipart/alternative; boundary="${boundary}"`,
-    '',
-    `--${boundary}`,
-    'Content-Type: text/plain; charset="UTF-8"',
-    'Content-Transfer-Encoding: base64',
-    '',
-    base64Lines(text),
-    `--${boundary}`,
-    'Content-Type: text/html; charset="UTF-8"',
-    'Content-Transfer-Encoding: base64',
-    '',
-    base64Lines(html),
-    `--${boundary}--`,
-    '',
-  ].join('\r\n');
-  return base64(new TextEncoder().encode(message)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-interface GmailCredentials {
-  gmail_client_id?: string;
-  gmail_client_secret?: string;
-  gmail_refresh_token?: string;
-  gmail_sender?: string;
-}
-
-async function sendGmail(credentials: GmailCredentials, to: Recipient, subject: string, html: string, text: string): Promise<void> {
-  const { gmail_client_id, gmail_client_secret, gmail_refresh_token, gmail_sender } = credentials;
-  if (!gmail_client_id || !gmail_client_secret || !gmail_refresh_token || !gmail_sender) {
-    throw new Error('Gmail credentials are not configured in Vault');
-  }
-
-  const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      client_id: gmail_client_id,
-      client_secret: gmail_client_secret,
-      refresh_token: gmail_refresh_token,
-      grant_type: 'refresh_token',
-    }),
-  });
-  const token = await tokenResponse.json();
-  if (!tokenResponse.ok || !token.access_token) {
-    throw new Error(`Google token refresh failed: ${token.error_description || token.error || tokenResponse.status}`);
-  }
-
-  const sendResponse = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token.access_token}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ raw: buildMessage(gmail_sender, to, subject, html, text) }),
-  });
-  if (!sendResponse.ok) {
-    const detail = await sendResponse.text();
-    throw new Error(`Gmail send failed (${sendResponse.status}): ${detail.slice(0, 300)}`);
-  }
-}
-
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
@@ -286,15 +197,7 @@ Deno.serve(async (req) => {
   const subject = `Welcome to the IBA RU Network, ${values.first_name}`;
 
   try {
-    const { data: credentials, error: credentialsError } = await db.rpc('get_gmail_credentials');
-    if (credentialsError) throw new Error(credentialsError.message);
-    await sendGmail(
-      credentials as GmailCredentials,
-      { email: profile.contact_email, name },
-      subject,
-      fillTemplate(values),
-      plainText(values)
-    );
+    await sendEmail(db, { to: profile.contact_email, toName: name, subject, html: fillTemplate(values), text: plainText(values) });
   } catch (error) {
     await db.from('alumni_profiles').update({ approval_email_sent_at: previousSentAt }).eq('id', profile.id);
     const message = error instanceof Error ? error.message : String(error);

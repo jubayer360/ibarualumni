@@ -87,6 +87,14 @@ function adminSummary(log: AuditLog): string | null {
       const b = before as { model?: string };
       return `Changed the CV checker's Gemini model: ${b.model || '—'} → ${a.model || '—'}`;
     }
+    case 'EMAIL_SET_CREATED':
+    case 'EMAIL_SET_UPDATED':
+    case 'EMAIL_SET_ACTIVATED':
+    case 'EMAIL_SET_ORDER':
+    case 'EMAIL_SET_DELETED':
+    case 'EMAIL_SETTINGS_UPDATED':
+    case 'EMAIL_SECRET_REVEALED':
+      return (after as { message?: string }).message || null;
     case 'AI_KEY_REMOVED':
       return "Removed the CV checker's Gemini key (AI review off)";
     case ADMIN_SIGN_IN:
@@ -115,6 +123,7 @@ function entityLabel(log: AuditLog): string {
   if (log.entity_type === 'admin_access') return 'admin account';
   if (log.entity_type === 'admin_session') return 'sign-in';
   if (log.entity_type === 'ai_settings') return 'CV checker AI key';
+  if (log.entity_type === 'email_sender') return 'email sending';
   return log.entity_type;
 }
 

@@ -14,6 +14,7 @@ import { SubmissionsQueue } from './SubmissionsQueue';
 import { SeedStagingManager } from './SeedStagingManager';
 import { AdminAccountsView } from './AdminAccountsView';
 import { AdminAiSettingsView } from './AdminAiSettingsView';
+import { AdminEmailSendingView } from './AdminEmailSendingView';
 import { AdminAnalyticsView } from './AdminAnalyticsView';
 import { MarketBackdrop } from '../shared/MarketBackdrop';
 
@@ -21,13 +22,17 @@ import { MarketBackdrop } from '../shared/MarketBackdrop';
 const SIDEBAR_COMPACT_MAX_PX = 1023;
 
 /** Sidebar order. 'admins' is open to every admin, not a section that is given out. */
-const TAB_ORDER: AdminTab[] = ['dashboard', 'analytics', 'people', 'companies', 'catalog', 'batches', 'submissions', 'roster', 'activities', 'database', 'ai', 'admins'];
+const TAB_ORDER: AdminTab[] = ['dashboard', 'analytics', 'people', 'companies', 'catalog', 'batches', 'submissions', 'roster', 'activities', 'database', 'ai', 'email', 'admins'];
 
 function allowedTabsFor(user: AdminUser | null, area: AdminArea): AdminTab[] {
   if (!user) return [];
   return TAB_ORDER.filter((tab) =>
     // Every admin may add admins (with at most their own sections) in their own panel.
-    tab === 'admins' ? (area === 'super') === (user.role === 'super_admin') : canAccess(user, tab)
+    tab === 'admins'
+      ? (area === 'super') === (user.role === 'super_admin')
+      : tab === 'email'
+        ? area === 'super' && user.role === 'super_admin'
+        : canAccess(user, tab)
   );
 }
 
@@ -165,6 +170,11 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ area = 'super', onBack
           title: 'CV checker AI key',
           subtitle: 'The Gemini API key and model the CV checker uses for its AI review.'
         };
+      case 'email':
+        return {
+          title: 'Email sending',
+          subtitle: 'Which accounts send the site\'s emails, with backups that take over when one hits its limit.'
+        };
       case 'admins':
         return {
           title: 'Admins',
@@ -255,6 +265,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ area = 'super', onBack
             {canOpen('activities') && activeTab === 'activities' && <AdminActivitiesView />}
             {canOpen('database') && activeTab === 'database' && <AdminSupabaseView />}
             {canOpen('ai') && activeTab === 'ai' && <AdminAiSettingsView />}
+            {canOpen('email') && activeTab === 'email' && <AdminEmailSendingView />}
             {canOpen('admins') && activeTab === 'admins' && <AdminAccountsView />}
           </main>
         </div>
