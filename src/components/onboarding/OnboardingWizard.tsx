@@ -591,6 +591,9 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   const [emailOtp, setEmailOtp] = useState(false);
   const accountSessionRef = React.useRef<StudentSession | null>(null);
   const [accountCreated, setAccountCreated] = useState(false);
+  // Name from the admin roster; once the account exists it is fixed, like the email and ID.
+  const [rosterName, setRosterName] = useState('');
+  const nameLocked = accountCreated && rosterName.trim() !== '';
   const [signupDone, setSignupDone] = useState(false);
   const pendingSignupRef = React.useRef<Parameters<typeof directoryAccountService.register>[1] | null>(null);
   const organizations = organizationService.getAllOrganizations();
@@ -738,6 +741,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     }
     setStudentId(lookupId.trim());
     setEmailOtp(result.emailOtp);
+    setRosterName(result.officialName || '');
     if (result.officialName) {
       setFullName(result.officialName);
     }
@@ -1100,8 +1104,10 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                       icon={User}
                       required
                       value={fullName}
-                      onChange={setFullName}
+                      onChange={nameLocked ? () => { } : setFullName}
+                      readOnly={nameLocked}
                       placeholder="e.g. Md. Name"
+                      hint={nameLocked ? 'From the student roster.' : undefined}
                     />
                     {(mode === 'signup' || mode === 'alumni') && (
                       <FormInput
@@ -1187,7 +1193,9 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                       onBlur={handleEmailBlur}
                       warning={emailWarning}
                       placeholder="name@gmail.com"
-                      hint="We email you here when your profile is approved, so check it carefully. Not shown publicly."
+                      hint={accountCreated
+                        ? 'The email on file for your student ID. Not shown publicly.'
+                        : 'We email you here when your profile is approved, so check it carefully. Not shown publicly.'}
                     />
                     <div>
                       <label className="block text-xs font-semibold text-slate-300">
