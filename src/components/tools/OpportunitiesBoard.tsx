@@ -14,6 +14,7 @@ import {
 } from '../../services/member-tools-service';
 import { Avatar, EmptyState, Field, Notice, Panel, SectionTitle, dangerBtn, formatDate, ghostBtn, greenBtn, inputCls } from './ui';
 import { addToApplicationTracker, todayIso } from './trackerTemplates';
+import { sendQueuedEmails } from '../../services/notifications-service';
 
 type Filter = 'all' | OpportunityKind | 'saved' | 'mine';
 type Sort = 'newest' | 'deadline';
@@ -276,6 +277,7 @@ const PostForm: React.FC<{ initial: OpportunityInput; onCancel: () => void; onSa
           setError('');
           try {
             await saveOpportunity(f);
+            if (!f.id) sendQueuedEmails();
             onSaved();
           } catch (err) {
             setError(toolErrorMessage(err));
