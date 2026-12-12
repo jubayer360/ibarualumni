@@ -14,6 +14,7 @@ import { DetectedEntityType } from './services/search-service';
 import { ToolsLauncher } from './components/tools/ToolsLauncher';
 import { MobileTabBar } from './components/shared/MobileTabBar';
 import { InstallPrompt } from './components/shared/InstallPrompt';
+import { UnsubscribeNotice } from './components/shared/UnsubscribeNotice';
 import { playLaunchAnimation } from './lib/app-shell';
 import { trackRoute, trackVisit } from './lib/usage';
 
@@ -209,6 +210,7 @@ export default function App() {
       <div className="min-h-svh flex flex-col">
       {/* Main Navbar */}
       <Navbar currentTab={currentTab} onNavigate={handleNavigate} onSignOut={handleSignOut} />
+      <UnsubscribeNotice />
 
       {/* Main Content Area — stacks above the footer so its pop-ups and modals are never covered */}
       <main key={`${currentTab}/${route.param}`} className="page-enter flex-1 relative z-20 flex flex-col justify-between w-full min-w-0">

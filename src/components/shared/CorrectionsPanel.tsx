@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ChevronDown, Flag, Lightbulb, Lock, PencilLine, Send, ShieldCheck } from 'lucide-react';
 import { getStudentSession } from '../../lib/session';
+import { sendQueuedEmails } from '../../services/notifications-service';
 import { Correction, CorrectionField, CorrectionKind, CorrectionTarget, listCorrections, submitCorrection, withdrawCorrection } from '../../services/corrections-service';
 import { personPhoto, toolErrorMessage } from '../../services/member-tools-service';
 import { Avatar, Field, Notice, formatDate, greenBtn, inputCls } from '../tools/ui';
@@ -47,6 +48,7 @@ export const CorrectionsPanel: React.FC<{ type: CorrectionTarget; targetKey: str
     setSent('');
     try {
       await submitCorrection({ type, key: targetKey, label, kind, field, message: message.trim() });
+      sendQueuedEmails();
       setMessage('');
       setSent(kind === 'flag' ? 'Flag added. Linked alumni and the admins can see it.' : 'Thanks! Your suggestion is in.');
       load();
