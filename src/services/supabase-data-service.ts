@@ -131,8 +131,8 @@ export class SupabaseDataService {
   // =========================================================================
 
   /**
-   * Public directory (public_alumni_profiles view): every roster name, plus the
-   * address of approved profiles (is_verified). No career data.
+   * Public directory (public_alumni_profiles view): every roster name and batch.
+   * No career data and no address (migration 060).
    */
   public async fetchPublicProfiles(): Promise<RemoteFetch<ComprehensiveAlumniRecord[]>> {
     const client = getSupabase();
@@ -169,8 +169,10 @@ export class SupabaseDataService {
   }
 
   /**
-   * Full published records for anyone (public_directory_profiles RPC): photo,
-   * bio, career, education, achievements and social links. No phone or email.
+   * Directory-card fields for logged-out visitors (public_directory_profiles RPC):
+   * name, photo, batch and the current role and organization only. Bio, past jobs,
+   * education, links, activities, achievements, address, phone and email stay in
+   * the database until a member logs in (migration 060).
    */
   public async fetchPublicFullProfiles(): Promise<RemoteFetch<ComprehensiveAlumniRecord[]>> {
     const client = getSupabase();
