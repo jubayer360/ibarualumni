@@ -236,7 +236,7 @@ export const AdminBatchesView: React.FC = () => {
       <div>
         <h2 className="text-xl font-bold text-white tracking-tight">Batches</h2>
         <p className="text-xs text-slate-400 mt-0.5">
-          Edit a cohort, then add student IDs to that batch. One ID at a time, or a file with one student per line: ID, name, email. From BBA 08 onward, sign-up sends a code to that email, so add one for every student. Uploading an ID that is already on the roster adds its email, as long as nobody has signed up with it.
+          Edit a cohort, then add student IDs to that batch. One ID at a time, or a file with one student per line: ID, name, email. From BBA 07 onward, sign-up sends a code to that email, so add one for every student. Uploading an ID that is already on the roster adds its email, as long as nobody has signed up with it.
         </p>
       </div>
 

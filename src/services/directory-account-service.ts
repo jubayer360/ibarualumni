@@ -359,7 +359,7 @@ class DirectoryAccountService {
   }
 
   /**
-   * BBA 08 onward: the code emailed to the address on file and a password create
+   * BBA 07 onward: the code emailed to the address on file and a password create
    * the account first. The profile stays off the directory until a phone number is added.
    */
   public async registerWithCode(studentId: string, code: string, password: string): Promise<{ ok: true; session: StudentSession } | Failure> {
@@ -398,7 +398,7 @@ class DirectoryAccountService {
       return { ok: false, status: String(row?.status || ''), message: messageFrom(error, row) };
     }
     let session = asSession(row, { token, phone: input.phone, linkedinUrl: input.linkedinUrl, facebookUrl: input.facebookUrl });
-    // A member with no phone on file (new BBA 08+ accounts) adds it here; a number already on file stays as it is.
+    // A member with no phone on file (new BBA 07+ accounts) adds it here; a number already on file stays as it is.
     if (!row.phone && input.phone) {
       const phoneSaved = await client.rpc('set_profile_phone', { p_token: token, p_phone: input.phone });
       const phoneRow = (phoneSaved.data || null) as Record<string, unknown> | null;

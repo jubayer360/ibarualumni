@@ -585,7 +585,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   // Sign-up: the details wait here while the emailed code and password confirm the account.
-  // early: BBA 08 onward, the code goes to the email on file right after the ID check,
+  // early: BBA 07 onward, the code goes to the email on file right after the ID check,
   // and the account exists before the profile details are filled in.
   const [signupConfirm, setSignupConfirm] = useState<{ maskedEmail: string; early?: boolean } | null>(null);
   const [emailOtp, setEmailOtp] = useState(false);
@@ -757,7 +757,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
 
   const handleWelcomeModalContinue = async () => {
     if (emailOtp && !accountSessionRef.current) {
-      // BBA 08 onward: confirm the ID with a code sent to the email an admin uploaded.
+      // BBA 07 onward: confirm the ID with a code sent to the email an admin uploaded.
       setLoading(true);
       const sent = await directoryAccountService.requestOtp('signup', studentId);
       setLoading(false);
@@ -826,7 +826,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     };
 
     if ((mode === 'signup' || mode === 'alumni') && accountSessionRef.current) {
-      // BBA 08 onward: the account already exists; this fills in the profile.
+      // BBA 07 onward: the account already exists; this fills in the profile.
       setLoading(true);
       const saved = await directoryAccountService.save(accountSessionRef.current.token, input);
       setLoading(false);
