@@ -27,6 +27,8 @@ export interface ProfileInput {
   district?: string;
   division?: string;
   upazila?: string;
+  /** Country the member lives in. Defaults to Bangladesh. */
+  country?: string;
   photo?: Blob | null;
   employment: RoleDraft[];
   achievements: AchievementDraft[];
@@ -84,6 +86,7 @@ function asSession(
     district: String(data.district || ''),
     division: String(data.division || ''),
     upazila: String(data.upazila || ''),
+    country: String(data.country || 'Bangladesh'),
     photoUrl: profilePhotoPublicUrl(String(data.profile_photo_path || '')),
     employment: employment.map((role) => {
       const row = role as Record<string, unknown>;
@@ -418,10 +421,25 @@ class DirectoryAccountService {
       await this.setPhoneWhatsapp(token, input.phoneIsWhatsapp);
       session.phoneIsWhatsapp = input.phoneIsWhatsapp;
     }
+    if (input.country && input.country !== session.country) {
+      const saved = await this.setCountry(token, input.country);
+      if (!saved.ok) return saved;
+      session.country = saved.country;
+    }
     return { ok: true, session };
   }
 
   /** Saves whether the signed-in member's phone number is also on WhatsApp. */
+  /** Sets the country the member lives in (shown on the footprint world map). */
+  public async setCountry(token: string, country: string): Promise<{ ok: true; country: string } | Failure> {
+    const client = getSupabase();
+    if (!client || !token) return { ok: false, message: 'The directory database is not connected.' };
+    const { data, error } = await client.rpc('set_profile_country', { p_token: token, p_country: country });
+    const row = (data || null) as Record<string, unknown> | null;
+    if (error || !row?.success) return { ok: false, status: String(row?.status || ''), message: messageFrom(error, row) };
+    return { ok: true, country: String(row.country || country) };
+  }
+
   private async setPhoneWhatsapp(token: string, isWhatsapp: boolean): Promise<void> {
     const client = getSupabase();
     if (!client || !token) return;

@@ -88,12 +88,13 @@ export const DirectoryPersonCard: React.FC<DirectoryPersonCardProps> = ({
           )}
 
           {/* Location (omitted cleanly if missing) */}
-          {fullDirectory && profile.location_city && (
+          {fullDirectory && (profile.location_city || (profile.location_country && profile.location_country !== 'Bangladesh')) && (
             <div className="flex items-center gap-1.5 text-xs text-slate-400 font-normal pt-0.5 min-w-0">
               <MapPin className="w-3.5 h-3.5 text-slate-500 stroke-[2] flex-shrink-0" />
               <span className="min-w-0 break-words">
-                {profile.location_city}
-                {profile.location_country && profile.location_country !== 'Bangladesh' ? `, ${profile.location_country}` : ''}
+                {[profile.location_city, profile.location_country && profile.location_country !== 'Bangladesh' ? profile.location_country : '']
+                  .filter(Boolean)
+                  .join(', ')}
               </span>
             </div>
           )}

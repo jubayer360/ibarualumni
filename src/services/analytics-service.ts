@@ -1,6 +1,7 @@
 import { profileService } from './profile-service';
 import { organizationService } from './organization-service';
 import { batchService } from './batch-service';
+import { mapNameForCountry } from '../lib/countries';
 
 export interface AnalyticsKPIs {
   totalAlumni: number;
@@ -76,6 +77,9 @@ const COUNTRY_META: CountryMeta[] = [
   { code: 'QA', mapName: 'Qatar', coordinates: [51.53, 25.29], region: 'Middle East' },
   { code: 'KW', mapName: 'Kuwait', coordinates: [47.98, 29.38], region: 'Middle East' },
   { code: 'OM', mapName: 'Oman', coordinates: [58.41, 23.59], region: 'Middle East' },
+  { code: 'BH', mapName: 'Bahrain', coordinates: [50.59, 26.23], region: 'Middle East' },
+  { code: 'MV', mapName: 'Maldives', coordinates: [73.51, 4.18], region: 'South Asia' },
+  { code: 'MU', mapName: 'Mauritius', coordinates: [57.5, -20.16], region: 'Africa' },
   { code: 'SG', mapName: 'Singapore', coordinates: [103.82, 1.35], region: 'Southeast Asia' },
   { code: 'MY', mapName: 'Malaysia', coordinates: [101.69, 3.14], region: 'Southeast Asia' },
   { code: 'TH', mapName: 'Thailand', coordinates: [100.5, 13.76], region: 'Southeast Asia' },
@@ -310,7 +314,7 @@ class AnalyticsService {
 
     profiles.forEach(p => {
       const c = p.location_country || 'Bangladesh';
-      const city = p.location_city || 'Dhaka';
+      const city = p.location_city || (c === 'Bangladesh' ? 'Dhaka' : '');
       const existing = countryMap.get(c) || { count: 0, city };
       existing.count += 1;
       countryMap.set(c, existing);
@@ -327,7 +331,7 @@ class AnalyticsService {
           percentage: Number(((data.count / profiles.length) * 100).toFixed(1)),
           city: data.city,
           coordinates: meta?.coordinates,
-          mapName: meta?.mapName || cName,
+          mapName: meta?.mapName || mapNameForCountry(cName),
           isMajor: data.count >= 3 || cName.toLowerCase().includes('bangladesh'),
           hasCallout: true,
           region: meta?.region || 'Global'
@@ -410,11 +414,10 @@ class AnalyticsService {
 
   public getAlumniByCountry(countryName: string) {
     const canonical = profileService.getAllProfiles();
-    const clean = countryName.toLowerCase();
+    const clean = countryName.trim().toLowerCase();
 
-    return canonical.filter(p => 
-      (p.location_country || 'Bangladesh').toLowerCase().includes(clean)
-    );
+    // Exact match, so Niger does not pull in Nigeria.
+    return canonical.filter(p => (p.location_country || 'Bangladesh').trim().toLowerCase() === clean);
   }
 }
 

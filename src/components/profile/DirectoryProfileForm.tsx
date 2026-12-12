@@ -8,6 +8,8 @@ import { emptyRole, RoleDraft, RoleHistoryFields } from '../submission/RoleHisto
 import { AchievementDraft, AchievementFields, emptyAchievement } from './AchievementFields';
 import { StudentSession } from '../../lib/session';
 import { BangladeshGeoDropdown } from '../shared/BangladeshGeoDropdown';
+import { CountrySelect } from '../shared/CountrySelect';
+import { countryOrDefault } from '../../lib/countries';
 import { ProfilePhotoField } from './ProfilePhotoField';
 import { SavedDialog } from '../shared/SavedDialog';
 import { normalizePhoneNumber } from '../../lib/phone-utils';
@@ -53,6 +55,7 @@ export const DirectoryProfileForm: React.FC<DirectoryProfileFormProps> = ({
   const [district, setDistrict] = useState(session?.district || '');
   const [division, setDivision] = useState(session?.division || '');
   const [upazila, setUpazila] = useState(session?.upazila || '');
+  const [country, setCountry] = useState(countryOrDefault(session?.country));
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [photoPreview, setPhotoPreview] = useState(session?.photoUrl || '');
   const [roles, setRoles] = useState<RoleDraft[]>(() =>
@@ -133,6 +136,7 @@ export const DirectoryProfileForm: React.FC<DirectoryProfileFormProps> = ({
       district,
       division,
       upazila,
+      country,
       photo,
       employment: roles,
       achievements,
@@ -292,6 +296,11 @@ export const DirectoryProfileForm: React.FC<DirectoryProfileFormProps> = ({
           <label className="block text-xs font-semibold text-slate-300">
             Facebook profile
             <input type="url" value={facebookUrl} onChange={(event) => setFacebookUrl(event.target.value)} placeholder="https://facebook.com/username" className="mt-1 w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white" />
+          </label>
+          <label className="block text-xs font-semibold text-slate-300">
+            Country you live in
+            <CountrySelect value={country} onChange={setCountry} className="mt-1" />
+            <span className="mt-1 block text-[10px] text-slate-500">Shown on the alumni world map.</span>
           </label>
           <div className="sm:col-span-2">
             <span className="block text-xs font-semibold text-slate-300 mb-1.5">Home district</span>

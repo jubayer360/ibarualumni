@@ -8,6 +8,8 @@ import { emptyRole, RoleDraft, RoleHistoryFields } from '../submission/RoleHisto
 import { AchievementDraft, AchievementFields, emptyAchievement } from '../profile/AchievementFields';
 import { ProfilePhotoField } from '../profile/ProfilePhotoField';
 import { BangladeshGeoDropdown } from '../shared/BangladeshGeoDropdown';
+import { CountrySelect } from '../shared/CountrySelect';
+import { countryOrDefault } from '../../lib/countries';
 import { profilePhotoPublicUrl } from '../../lib/supabase';
 import { verifyEmail } from '../../lib/email-utils';
 
@@ -32,6 +34,8 @@ export const AdminProfileEditor: React.FC<{
   const [division, setDivision] = useState('');
   const [district, setDistrict] = useState('');
   const [upazila, setUpazila] = useState('');
+  const [country, setCountry] = useState('Bangladesh');
+  const [savedCountry, setSavedCountry] = useState('Bangladesh');
   const [photoPreview, setPhotoPreview] = useState('');
   const [newPhoto, setNewPhoto] = useState<Blob | null>(null);
   const [removePhoto, setRemovePhoto] = useState(false);
@@ -62,6 +66,8 @@ export const AdminProfileEditor: React.FC<{
       setDivision(String(data.division || ''));
       setDistrict(String(data.district || ''));
       setUpazila(String(data.upazila || ''));
+      setCountry(countryOrDefault(String(data.country || '')));
+      setSavedCountry(countryOrDefault(String(data.country || '')));
       setPhotoPreview(profilePhotoPublicUrl(String(data.profile_photo_path || '')));
       setNewPhoto(null);
       setRemovePhoto(false);
@@ -132,6 +138,10 @@ export const AdminProfileEditor: React.FC<{
         employment: roles,
         achievements,
       });
+      if (country !== savedCountry) {
+        await adminProfileService.setCountry(profileId, country);
+        setSavedCountry(country);
+      }
       if (newPhoto) {
         await adminProfileService.setPhoto(profileId, newPhoto);
       } else if (removePhoto) {
@@ -218,6 +228,9 @@ export const AdminProfileEditor: React.FC<{
         </label>
         <label className="text-[11px] text-slate-400">Facebook profile
           <input type="url" value={facebookUrl} onChange={(event) => setFacebookUrl(event.target.value)} placeholder="https://facebook.com/username" className="mt-1 w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white" />
+        </label>
+        <label className="text-[11px] text-slate-400">Country they live in
+          <CountrySelect value={country} onChange={setCountry} className="mt-1" />
         </label>
         <div className="sm:col-span-2">
           <span className="block text-[11px] text-slate-400 mb-1">Home district</span>

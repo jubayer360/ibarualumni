@@ -45,6 +45,8 @@ export interface StudentSession {
   district?: string;
   division?: string;
   upazila?: string;
+  /** Country the member lives in; Bangladesh when not set. */
+  country?: string;
   photoUrl?: string;
 }
 
