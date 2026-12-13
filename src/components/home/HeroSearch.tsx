@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Search, ArrowRight, Building2, Layers, User, Briefcase, Hash } from 'lucide-react';
+import { RotatingWord } from './RotatingWord';
 import { searchService, UnifiedSearchOutput, DetectedEntityType } from '../../services/search-service';
 
 interface HeroSearchProps {
@@ -37,16 +38,14 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({ onSelectEntity, onNaviga
 
   return (
     <div className="relative w-full max-w-4xl mx-auto text-center pt-4 sm:pt-6 pb-0 px-4">
-      {/* Main headline: words rise in, the second line carries the shine */}
+      {/* Main headline: words rise in; on the second line the word after IBA keeps rolling */}
       <h1 className="font-display text-[2.6rem] leading-[1.05] sm:text-6xl md:text-7xl font-black tracking-tight text-white mb-6">
         <span className="rise" style={{ animationDelay: '0ms' }}>Find</span>{' '}
         <span className="rise" style={{ animationDelay: '80ms' }}>your</span>
         <br />
         <span className="rise" style={{ animationDelay: '180ms' }}>
-          <span className="trend-underline">
-            <span className="text-shine">IBA people.</span>
-            <span className="sweep-line" aria-hidden="true" />
-          </span>
+          <span className="text-shine">IBA</span>{' '}
+          <RotatingWord />
         </span>
       </h1>
 
