@@ -33,16 +33,10 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
   const notifMenuRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
 
-  // At the top of the page the bar blends into the hero; once the page
-  // scrolls it lifts into a floating, rounded pill.
-  const [scrolled, setScrolled] = useState(() => typeof window !== 'undefined' && window.scrollY > 12);
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 12);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-  const floating = scrolled || mobileMenuOpen;
+  // The bar keeps one look and simply scrolls away with the page (Raahim, 2026-12-13:
+  // no shrinking or floating pill on scroll). It only gets a background while the
+  // phone menu is open, so the menu stays readable.
+  const floating = mobileMenuOpen;
 
   // A click or tap anywhere outside an open menu, or Escape, closes it.
   useEffect(() => {
@@ -108,17 +102,17 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
     <header
       ref={headerRef}
       data-floating={floating || undefined}
-      className={`sticky top-0 z-40 w-full transition-[padding] duration-500 ease-in-out ${floating ? 'px-3 pt-3 sm:px-4' : 'px-0 pt-0'}`}
+      className={`relative z-40 w-full ${floating ? 'px-3 pt-3 sm:px-4' : 'px-0 pt-0'}`}
     >
       <div
-        className={`mx-auto border transition-all duration-500 ease-in-out ${
+        className={`mx-auto border ${
           floating
             ? `max-w-6xl border-white/[0.07] bg-[#111113]/85 backdrop-blur-md shadow-[0_20px_40px_-24px_rgba(0,0,0,0.9)] ${mobileMenuOpen ? 'rounded-3xl' : 'rounded-[28px] lg:rounded-full'}`
             : 'max-w-7xl border-transparent bg-transparent shadow-none rounded-none'
         }`}
       >
         <div
-          className={`flex items-center justify-between transition-all duration-500 ease-in-out ${
+          className={`flex items-center justify-between ${
             floating ? 'h-14 sm:h-16 pl-3 pr-2 sm:pl-5 sm:pr-3' : 'h-16 sm:h-20 px-4 sm:px-6 lg:px-8'
           }`}
         >
