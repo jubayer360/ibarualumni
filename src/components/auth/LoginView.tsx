@@ -71,7 +71,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ reason, onSuccess, onNavig
       return;
     }
     if (!enteredPassword) {
-      setErrorMessage('Enter your password. No password yet? Use the mobile number you joined with.');
+      setErrorMessage('Enter your password. No password yet? Tap "Email me a code" below.');
       return;
     }
     setLoading(true);
@@ -91,7 +91,10 @@ export const LoginView: React.FC<LoginViewProps> = ({ reason, onSuccess, onNavig
           return;
         }
         if (state.ok && state.state === 'needs_otp') {
-          setErrorMessage('This account has no password yet. Enter the mobile number you joined with (like 01712345678) as the password, or tap "Email me a code" below.');
+          // No password yet: email a code, then they set a password.
+          setLoading(true);
+          await sendCode(roll);
+          setLoading(false);
           return;
         }
         setErrorMessage(result.message);
@@ -234,7 +237,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ reason, onSuccess, onNavig
         )}
         {step === 'login' && (
           <p className="-mt-2 text-[11px] text-slate-400">
-            No password yet? Use the mobile number you joined with.
+            No password yet? Tap "Email me a code" below. We email you a code, then you set a password.
           </p>
         )}
 
