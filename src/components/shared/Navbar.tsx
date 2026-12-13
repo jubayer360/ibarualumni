@@ -33,10 +33,30 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
   const notifMenuRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
 
-  // The bar keeps one look and simply scrolls away with the page (Raahim, 2026-12-13:
-  // no shrinking or floating pill on scroll). It only gets a background while the
-  // phone menu is open, so the menu stays readable.
+  // The bar keeps one look (no shrinking or pill; Raahim, 2026-12-13). Scrolling
+  // down slides it smoothly out of view; scrolling up even a little brings it back.
+  // Away from the top it sits on a dark backdrop so it stays readable over content.
+  const [hidden, setHidden] = useState(false);
+  const [atTop, setAtTop] = useState(() => typeof window === 'undefined' || window.scrollY < 8);
+  const lastY = useRef(typeof window !== 'undefined' ? window.scrollY : 0);
+  useEffect(() => {
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const y = Math.max(0, window.scrollY);
+      const dy = y - lastY.current;
+      setAtTop(y < 8);
+      if (y < 80) setHidden(false);
+      else if (dy > 6) setHidden(true);
+      else if (dy < -6) setHidden(false);
+      if (Math.abs(dy) > 6 || y < 80) lastY.current = y;
+    };
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(update); };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => { window.removeEventListener('scroll', onScroll); if (frame) cancelAnimationFrame(frame); };
+  }, []);
   const floating = mobileMenuOpen;
+  const barHidden = hidden && !mobileMenuOpen && !accountMenuOpen && !notifMenuOpen;
 
   // A click or tap anywhere outside an open menu, or Escape, closes it.
   useEffect(() => {
@@ -102,7 +122,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
     <header
       ref={headerRef}
       data-floating={floating || undefined}
-      className={`relative z-40 w-full ${floating ? 'px-3 pt-3 sm:px-4' : 'px-0 pt-0'}`}
+      className={`sticky top-0 z-40 w-full transition-[transform,background-color,border-color] duration-300 ease-out will-change-transform border-b ${barHidden ? '-translate-y-full' : 'translate-y-0'} ${atTop || floating ? 'bg-transparent border-transparent' : 'bg-[#0A0A0B]/85 backdrop-blur-md border-white/[0.06]'} ${floating ? 'px-3 pt-3 sm:px-4' : 'px-0 pt-0'}`}
     >
       <div
         className={`mx-auto border ${
