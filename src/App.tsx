@@ -202,9 +202,8 @@ export default function App() {
 
   return (
     <div className="app-shell-pad min-h-screen bg-[#0A0A0B] text-slate-100 flex flex-col relative selection:bg-brand-600 selection:text-white overflow-x-clip">
-      {/* Fixed market scenery behind every page, plus a scroll progress hairline */}
+      {/* Fixed market scenery behind every page */}
       <MarketBackdrop />
-      <div className="scroll-progress" aria-hidden="true" />
 
       {/* Navbar and page fill at least one screen, so the footer always sits below the fold, never over the page */}
       <div className="min-h-svh flex flex-col">
