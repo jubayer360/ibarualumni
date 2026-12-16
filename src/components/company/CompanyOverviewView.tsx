@@ -20,9 +20,11 @@ import { organizationService } from '../../services/organization-service';
 import { profileService } from '../../services/profile-service';
 import { CompanyLogo } from '../shared/CompanyLogo';
 import { useFullDirectory } from '../../lib/directory-access';
+import { linkProps, type AppTab } from '../../lib/router';
 
 interface CompanyOverviewViewProps {
   onSelectCompany: (slug: string) => void;
+  onNavigate: (tab: AppTab, param?: string) => void;
 }
 
 interface CompanyDirectoryEntry {
@@ -38,7 +40,8 @@ interface CompanyDirectoryEntry {
 }
 
 export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
-  onSelectCompany
+  onSelectCompany,
+  onNavigate
 }) => {
   const [, setTick] = useState(0);
   // Visitors see the companies; how many alumni work at each is for members.
@@ -226,7 +229,7 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
 
       {/* 2. Network Summary Strip (4 Metrics in unified horizontal glass card) */}
       <div className="bg-[#0F0F11]/80 border border-brand-500/20 rounded-2xl p-4 sm:p-5 mb-8 backdrop-blur-md shadow-[0_8px_32px_-10px_rgba(0,0,0,0.6)]">
-        <div className={`grid grid-cols-2 ${fullDirectory ? 'md:grid-cols-4' : 'md:grid-cols-3'} divide-y md:divide-y-0 md:divide-x divide-slate-800/80 gap-3 md:gap-0`}>
+        <div className={`grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-slate-800/80 gap-3 md:gap-0`}>
           {/* Metric 1: Organizations */}
           <div className="flex items-center gap-3.5 px-2 sm:px-4 py-1.5 md:py-0">
             <div className="w-11 h-11 flex items-center justify-center flex-shrink-0 icon-tile icon-tile--blue">
@@ -241,6 +244,26 @@ export const CompanyOverviewView: React.FC<CompanyOverviewViewProps> = ({
               </div>
             </div>
           </div>
+
+          {/* Metric 2 for visitors: log in to see the alumni (keeps the grid a full 2x2 on phones) */}
+          {!fullDirectory && (
+          <a
+            {...linkProps('login', onNavigate)}
+            className="group flex items-center gap-3.5 px-2 sm:px-4 py-1.5 md:py-0 cursor-pointer"
+          >
+            <div className="w-11 h-11 flex items-center justify-center flex-shrink-0 icon-tile icon-tile--teal">
+              <Lock className="w-5 h-5 stroke-[2]" />
+            </div>
+            <div>
+              <div className="text-xl sm:text-2xl font-extrabold text-white tracking-tight group-hover:text-brand-400 transition-colors leading-9">
+                Log in
+              </div>
+              <div className="text-xs text-slate-400 font-medium">
+                to see the alumni
+              </div>
+            </div>
+          </a>
+          )}
 
           {/* Metric 2: Alumni across organizations (members only) */}
           {fullDirectory && (

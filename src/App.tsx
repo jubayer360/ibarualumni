@@ -302,6 +302,7 @@ export default function App() {
           ) : (
             <CompanyOverviewView
               onSelectCompany={(slug) => goTo('companies', slug)}
+              onNavigate={goTo}
             />
           )
         )}
