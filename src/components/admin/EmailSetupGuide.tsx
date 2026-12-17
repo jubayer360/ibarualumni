@@ -228,7 +228,7 @@ export const EmailSetupGuide: React.FC = () => (
         the service role (secret) key must never go there. Neither key needs changing when you switch email accounts.
       </li>
       <li>
-        The BBA 07–11 waitlist form (mail-iba-ru.vercel.app) is a separate Supabase project with its own Gmail secrets (Edge Functions &gt;
+        The BBA 07–11 waitlist form is a separate Supabase project with its own Gmail secrets (Edge Functions &gt;
         Secrets: <C>GMAIL_CLIENT_ID</C>, <C>GMAIL_CLIENT_SECRET</C>, <C>GMAIL_REFRESH_TOKEN</C>, <C>GMAIL_SENDER</C>, or <C>SMTP_USER</C> and{' '}
         <C>SMTP_PASS</C>). This page does not change it.
       </li>

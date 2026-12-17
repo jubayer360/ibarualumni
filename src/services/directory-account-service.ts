@@ -133,7 +133,7 @@ function authMessage(status: string | undefined, retry?: number): string {
     case 'invalid_email':
       return 'Enter a valid email address.';
     case 'no_email_on_file':
-      return 'You did not register through the email form (mail-iba-ru.vercel.app) in time, so this student ID is frozen for security. To unlock it, email hello.iba.ru@gmail.com with your student ID card and the admit card from your latest exam attached.';
+      return 'You did not register through the email form in time, so this student ID is frozen for security. To unlock it, email hello.iba.ru@gmail.com with your student ID card and the admit card from your latest exam attached.';
     case 'wait':
       return `A code was just sent. You can ask for another in ${retry ?? 60} seconds.`;
     case 'too_many':
