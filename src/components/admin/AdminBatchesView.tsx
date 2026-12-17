@@ -368,7 +368,7 @@ export const AdminBatchesView: React.FC = () => {
                     <div key={student.id} className="flex items-center justify-between gap-2 text-xs">
                       <div className="min-w-0">
                         <p className="text-white font-mono">{student.student_id}</p>
-                        {student.seed_email && <p className="text-slate-500 truncate">{student.seed_email}</p>}
+                        <p className={`truncate ${student.seed_email ? 'text-slate-500' : 'text-amber-300/70'}`}>{student.seed_email || 'No email yet'}</p>
                         <p className="text-slate-400">
                           {claimLabel(student.claim_status)}
                           {student.public_uid && (

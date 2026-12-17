@@ -8,6 +8,7 @@ interface RosterStudentEditorProps {
   registryId: string;
   studentId: string;
   officialName?: string | null;
+  seedEmail?: string | null;
   batchId: string | null;
   onClose: () => void;
   onSaved: () => void;
@@ -17,6 +18,7 @@ export const RosterStudentEditor: React.FC<RosterStudentEditorProps> = ({
   registryId,
   studentId,
   officialName,
+  seedEmail,
   batchId,
   onClose,
   onSaved,
@@ -24,6 +26,7 @@ export const RosterStudentEditor: React.FC<RosterStudentEditorProps> = ({
   const [batches, setBatches] = useState<Batch[]>([]);
   const [draftId, setDraftId] = useState(studentId.replace(/\D/g, ''));
   const [draftName, setDraftName] = useState(officialName || '');
+  const [draftEmail, setDraftEmail] = useState(seedEmail || '');
   const [draftBatchId, setDraftBatchId] = useState(batchId || '');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -46,8 +49,13 @@ export const RosterStudentEditor: React.FC<RosterStudentEditorProps> = ({
       setError('Choose a batch.');
       return;
     }
+    const email = draftEmail.trim().toLowerCase();
+    if (email && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(email)) {
+      setError('Enter a valid email address, or leave it empty.');
+      return;
+    }
     setSaving(true);
-    const result = await supabaseDataService.updateRegistryStudent(registryId, draftId, draftBatchId, draftName);
+    const result = await supabaseDataService.updateRegistryStudent(registryId, draftId, draftBatchId, draftName, email);
     setSaving(false);
     if (!result.ok) {
       setError(result.error || 'Could not save the student ID.');
@@ -63,7 +71,7 @@ export const RosterStudentEditor: React.FC<RosterStudentEditorProps> = ({
         <div className="flex items-center justify-between gap-3 border-b border-slate-800 px-5 py-4">
           <div>
             <h3 className="text-sm font-bold text-white">Edit student record</h3>
-            <p className="text-[11px] text-slate-400 mt-0.5">Update student ID, name, or batch assignment.</p>
+            <p className="text-[11px] text-slate-400 mt-0.5">Update student ID, name, email or batch.</p>
           </div>
           <button type="button" onClick={onClose} className="text-slate-400 hover:text-white cursor-pointer">
             <X className="w-4 h-4" />
@@ -90,6 +98,21 @@ export const RosterStudentEditor: React.FC<RosterStudentEditorProps> = ({
               onChange={(event) => setDraftName(event.target.value)}
               className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-[Arial,Helvetica,sans-serif]"
             />
+          </label>
+          <label className="block text-[11px] text-slate-300 space-y-1">
+            <span>Email (for sign-up codes)</span>
+            <input
+              type="email"
+              inputMode="email"
+              autoComplete="off"
+              placeholder="student@gmail.com"
+              value={draftEmail}
+              onChange={(event) => setDraftEmail(event.target.value)}
+              className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-[Arial,Helvetica,sans-serif]"
+            />
+            <span className="block text-[10px] text-slate-500 leading-relaxed">
+              From BBA 07 onward the sign-up code goes to this address. Adding one unlocks a frozen ID. Leave empty to remove it.
+            </span>
           </label>
           <label className="block text-[11px] text-slate-300 space-y-1">
             <span>Batch</span>

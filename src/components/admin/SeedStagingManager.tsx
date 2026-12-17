@@ -397,7 +397,7 @@ export const SeedStagingManager: React.FC = () => {
                       <td className={`py-2 px-3 font-medium ${rec.official_name ? 'text-slate-100' : 'text-slate-500'}`}>
                         {rec.official_name || '—'}
                       </td>
-                      <td className="py-2 px-3 text-slate-400">{rec.seed_email || '—'}</td>
+                      <td className={`py-2 px-3 ${rec.seed_email ? 'text-slate-300' : 'text-amber-300/80'}`}>{rec.seed_email || 'No email'}</td>
                       <td className="py-2 px-3 text-slate-400">{rec.seed_phone || '—'}</td>
                       <td className="py-2 px-3 text-slate-400">{rec.batch_name || '—'}</td>
                       <td className="py-2 px-3">
@@ -455,6 +455,7 @@ export const SeedStagingManager: React.FC = () => {
               registryId={editingRoster.id}
               studentId={editingRoster.student_id}
               officialName={editingRoster.official_name}
+              seedEmail={editingRoster.seed_email}
               batchId={editingRoster.batch_id}
               onClose={() => setEditingRoster(null)}
               onSaved={() => {

@@ -471,6 +471,7 @@ export class SupabaseDataService {
     studentId: string,
     batchId: string,
     officialName?: string | null,
+    seedEmail?: string | null,
   ): Promise<{ ok: boolean; error?: string }> {
     const client = getSupabase();
     if (!this.isConnected() || !client) return { ok: false, error: 'Supabase is not connected.' };
@@ -481,6 +482,7 @@ export class SupabaseDataService {
       p_student_id: studentId,
       p_batch_id: batchId,
       p_official_name: officialName ? officialName.trim() : null,
+      p_seed_email: seedEmail ? seedEmail.trim().toLowerCase() : null,
     });
     if (error) return { ok: false, error: error.message };
     return { ok: true };
