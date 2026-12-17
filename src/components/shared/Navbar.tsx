@@ -9,7 +9,8 @@ import {
   ExternalLink,
   Pencil,
   Mail,
-  Wrench
+  Wrench,
+  LogIn
 } from 'lucide-react';
 import ruLogo from '../../rulogo.png';
 import { profileService } from '../../services/profile-service';
@@ -297,8 +298,9 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onSignOu
                 </a>
                 <a
                   {...linkProps('login', onNavigate)}
-                  className="whitespace-nowrap flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold text-white bg-white/5 border border-white/15 hover:bg-white/10 hover:border-white/25 transition-all cursor-pointer"
+                  className="whitespace-nowrap flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold text-brand-200 bg-brand-500/15 border border-brand-400/60 hover:bg-brand-500/25 hover:text-white shadow-[0_0_14px_-4px_rgba(52,184,116,0.7)] transition-all cursor-pointer"
                 >
+                  <LogIn className="w-3.5 h-3.5 stroke-[2.5]" />
                   <span>Log in</span>
                 </a>
               </div>

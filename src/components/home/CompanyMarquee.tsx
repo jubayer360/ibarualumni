@@ -67,7 +67,7 @@ export const CompanyMarquee: React.FC<CompanyMarqueeProps> = ({ onSelectCompany 
   return (
     <div className="w-full pt-12 pb-10 relative z-10">
       <div className="max-w-4xl mx-auto px-4 mb-5">
-        <h2 className="section-label">IBA alumni work at</h2>
+        <h2 className="text-center font-display text-xs font-bold uppercase tracking-[0.2em] text-white/45">Our alumni work at</h2>
       </div>
 
       <div className="relative">

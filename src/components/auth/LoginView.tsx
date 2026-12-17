@@ -24,7 +24,7 @@ type Step = 'login' | 'otp';
 const inputClass =
   'w-full bg-slate-900/90 border border-slate-800 rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-brand-500/60';
 const primaryButton =
-  'w-full py-3 rounded-xl bg-[#157F4A] hover:bg-brand-600 text-white font-semibold text-sm flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer';
+  'w-full py-3.5 rounded-xl bg-[#1A9A5A] hover:bg-[#157F4A] text-white font-bold text-[15px] tracking-wide ring-1 ring-brand-300/60 shadow-[0_0_24px_-4px_rgba(52,184,116,0.85)] hover:shadow-[0_0_30px_-2px_rgba(52,184,116,0.95)] transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:shadow-none cursor-pointer';
 const linkButton =
   'w-full text-center text-[11px] text-slate-400 hover:text-brand-300 underline underline-offset-2 cursor-pointer disabled:opacity-50 disabled:no-underline disabled:cursor-default';
 

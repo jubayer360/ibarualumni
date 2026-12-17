@@ -60,7 +60,7 @@ export const MobileTabBar: React.FC<Props> = ({ currentTab, signedIn, onNavigate
         { key: 'home', label: 'Home', icon: House, tab: 'home', active: currentTab === 'home' && !menuOpen },
         { key: 'directory', label: 'Alumni', icon: Users, tab: 'directory', active: (currentTab === 'directory' || currentTab === 'alumni') && !menuOpen },
         { key: 'companies', label: 'Companies', icon: Building2, tab: 'companies', active: currentTab === 'companies' && !menuOpen },
-        { key: 'login', label: 'Log in', icon: LogIn, tab: 'login', active: (currentTab === 'login' || currentTab === 'alumni_link') && !menuOpen },
+        { key: 'login', label: 'Log in', icon: LogIn, tab: 'login', active: (currentTab === 'login' || currentTab === 'alumni_link') && !menuOpen, featured: true },
         { key: 'more', label: 'Menu', icon: Menu, action: () => setMenuOpen((o) => !o), active: moreActive },
       ];
 
@@ -125,14 +125,21 @@ export const MobileTabBar: React.FC<Props> = ({ currentTab, signedIn, onNavigate
             item.active ? 'bg-white/[0.09] text-brand-300' : 'text-slate-300 hover:text-white'
           }`;
           if (item.featured) {
-            // The centre Tools tab: a green capsule with a light sweep, so it catches the eye.
-            return (
+            // A green capsule with a light sweep, so it catches the eye: Tools when signed in, Log in when not.
+            const capsule = (
+              <span className="relative overflow-hidden w-full h-full rounded-full bg-[#157F4A] ring-1 ring-white/15 shadow-[0_8px_20px_-8px_rgba(21,127,74,0.9)] flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-white">
+                <Icon className="w-[22px] h-[22px]" strokeWidth={2.2} aria-hidden="true" />
+                <span>{item.label}</span>
+                <span className="tab-sweep" aria-hidden="true" />
+              </span>
+            );
+            return item.tab ? (
+              <a key={item.key} {...linkProps(item.tab, (tab) => go(tab))} aria-current={item.active ? 'page' : undefined} className="relative flex items-center justify-center active:scale-95 transition-transform">
+                {capsule}
+              </a>
+            ) : (
               <button key={item.key} type="button" onClick={item.action} aria-haspopup="menu" className="relative flex items-center justify-center active:scale-95 transition-transform">
-                <span className="relative overflow-hidden w-full h-full rounded-full bg-[#157F4A] ring-1 ring-white/15 shadow-[0_8px_20px_-8px_rgba(21,127,74,0.9)] flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-white">
-                  <Icon className="w-[22px] h-[22px]" strokeWidth={2.2} aria-hidden="true" />
-                  <span>{item.label}</span>
-                  <span className="tab-sweep" aria-hidden="true" />
-                </span>
+                {capsule}
               </button>
             );
           }
