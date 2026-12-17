@@ -116,7 +116,7 @@ function asSession(
   };
 }
 
-const NOT_ON_ROSTER = 'This student ID is not found. Send an Email to hi@jubayer.pro, attaching your student id, admit card and HSC registration number';
+const NOT_ON_ROSTER = 'This student ID is not found. Send an Email to hello.iba.ru@gmail.com, attaching your student id, admit card and HSC registration number';
 
 /** Plain-language text for a status the auth RPCs and the email function return. */
 function authMessage(status: string | undefined, retry?: number): string {
@@ -129,11 +129,11 @@ function authMessage(status: string | undefined, retry?: number): string {
     case 'already_registered':
       return 'This student ID already has an account. Log in instead.';
     case 'no_email':
-      return 'There is no email address on this account. Email hi@jubayer.pro and an admin will help you.';
+      return 'There is no email address on this account. Email hello.iba.ru@gmail.com and an admin will help you.';
     case 'invalid_email':
       return 'Enter a valid email address.';
     case 'no_email_on_file':
-      return 'Your email is not on file for this student ID yet, so you cannot sign up. Email hi@jubayer.pro with your student ID and the email address to add.';
+      return 'Your email is not on file for this student ID yet, so you cannot sign up. Email hello.iba.ru@gmail.com with your student ID and the email address to add.';
     case 'wait':
       return `A code was just sent. You can ask for another in ${retry ?? 60} seconds.`;
     case 'too_many':
