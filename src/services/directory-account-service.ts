@@ -116,6 +116,10 @@ function asSession(
   };
 }
 
+export const OFFICIAL_EMAIL = 'hello.iba.ru@gmail.com';
+/** A message starting with this is shown as the frozen-ID notice; the student's name follows it. */
+export const FROZEN_ID_PREFIX = '__frozen_id__:';
+
 const NOT_ON_ROSTER = 'This student ID is not found. Send an Email to hello.iba.ru@gmail.com, attaching your student id, admit card and HSC registration number';
 
 /** Plain-language text for a status the auth RPCs and the email function return. */
@@ -133,7 +137,7 @@ function authMessage(status: string | undefined, retry?: number): string {
     case 'invalid_email':
       return 'Enter a valid email address.';
     case 'no_email_on_file':
-      return 'You did not register through the email form in time, so this student ID is frozen for security. To unlock it, email hello.iba.ru@gmail.com with your student ID card and the admit card from your latest exam attached.';
+      return FROZEN_ID_PREFIX;
     case 'wait':
       return `A code was just sent. You can ask for another in ${retry ?? 60} seconds.`;
     case 'too_many':
@@ -200,7 +204,7 @@ class DirectoryAccountService {
         return { ok: false, message: NOT_ON_ROSTER };
       }
       if (row?.status === 'no_email_on_file') {
-        return { ok: false, message: authMessage('no_email_on_file') };
+        return { ok: false, message: FROZEN_ID_PREFIX + String(row.official_name || '') };
       }
       return { ok: false, message: messageFrom(error, row) };
     }

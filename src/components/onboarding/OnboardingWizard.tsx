@@ -24,7 +24,7 @@ import { Check,
 import { publicBatchName } from '../../lib/batch-label';
 import { BatchSearchField } from '../shared/BatchSearchField';
 import { ModalPortal } from '../shared/ModalPortal';
-import { directoryAccountService, DirectoryBatch } from '../../services/directory-account-service';
+import { directoryAccountService, DirectoryBatch, FROZEN_ID_PREFIX } from '../../services/directory-account-service';
 import { organizationService } from '../../services/organization-service';
 import { emptyRole, RoleDraft, RoleHistoryFields } from '../submission/RoleHistoryFields';
 import { AchievementDraft, AchievementFields, emptyAchievement } from '../profile/AchievementFields';
@@ -35,6 +35,7 @@ import { normalizePhoneNumber } from '../../lib/phone-utils';
 import { normalizeEmail, verifyEmail } from '../../lib/email-utils';
 import { SignupConfirmModal, SignupSuccessModal } from '../auth/SignupModals';
 import { maskEmail, offerToSaveLogin } from '../auth/AuthParts';
+import { SignupErrorBox } from './SignupErrorBox';
 
 /* ─── Types ─── */
 interface OnboardingWizardProps {
@@ -878,6 +879,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         if (created.status === 'already_used' || created.status === 'not_found' || created.status === 'no_email_on_file') {
           setSignupConfirm(null);
           setErrorMessage(created.message);
+          return '';
         }
         return created.message;
       }
@@ -896,9 +898,10 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     const result = await directoryAccountService.register(studentId, input, code, password);
     if (!result.ok) {
       // The roll was taken, or is no longer on the roster: nothing more to confirm here.
-      if (result.status === 'already_used' || result.status === 'not_found') {
+      if (result.status === 'already_used' || result.status === 'not_found' || result.status === 'no_email_on_file') {
         setSignupConfirm(null);
         setErrorMessage(result.message);
+        return '';
       }
       return result.message;
     }
@@ -910,14 +913,23 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   };
 
   const handleSignupResend = async (): Promise<string> => {
+    const toModal = (message: string): string => {
+      // A frozen ID ends the sign-up: close the code box and show the notice on the page.
+      if (message.startsWith(FROZEN_ID_PREFIX)) {
+        setSignupConfirm(null);
+        setErrorMessage(message);
+        return '';
+      }
+      return message;
+    };
     if (signupConfirm?.early) {
       const again = await directoryAccountService.requestOtp('signup', studentId);
-      return again.ok ? '' : again.message;
+      return again.ok ? '' : toModal(again.message);
     }
     const input = pendingSignupRef.current;
     if (!input) return 'Something went wrong. Go back and submit again.';
     const sent = await directoryAccountService.requestOtp('signup', studentId, input.email);
-    return sent.ok ? '' : sent.message;
+    return sent.ok ? '' : toModal(sent.message);
   };
 
   const sessionResultRef = React.useRef<StudentSession | null>(null);
@@ -1044,15 +1056,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                     placeholder="Your university ID number on grade sheet."
                     mono
                   />
-                  {errorMessage && (
-                    <motion.div
-                      className="p-3 rounded-xl bg-rose-950/40 border border-rose-500/30 text-rose-300 text-xs"
-                      initial={{ opacity: 0, y: -5 }}
-                      animate={{ opacity: 1, y: 0 }}
-                    >
-                      {errorMessage}
-                    </motion.div>
-                  )}
+                  <SignupErrorBox message={errorMessage} />
                   <motion.button
                     type="submit"
                     disabled={loading}
@@ -1269,15 +1273,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                       />
                     </div>
                   </div>
-                  {errorMessage && (
-                    <motion.div
-                      className="p-3 rounded-xl bg-rose-950/40 border border-rose-500/30 text-rose-300 text-xs"
-                      initial={{ opacity: 0, y: -5 }}
-                      animate={{ opacity: 1, y: 0 }}
-                    >
-                      {errorMessage}
-                    </motion.div>
-                  )}
+                  <SignupErrorBox message={errorMessage} />
                   <NavButtons canGoBack={mode !== 'edit' && !accountCreated} onNext={handleIdentityContinue} />
                 </div>
               </StepCard>
@@ -1344,15 +1340,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                     />
                   </label>
 
-                  {errorMessage && (
-                    <motion.div
-                      className="p-3 rounded-xl bg-rose-950/40 border border-rose-500/30 text-rose-300 text-xs"
-                      initial={{ opacity: 0, y: -5 }}
-                      animate={{ opacity: 1, y: 0 }}
-                    >
-                      {errorMessage}
-                    </motion.div>
-                  )}
+                  <SignupErrorBox message={errorMessage} />
 
                   <NavButtons
                     isSubmit
