@@ -16,7 +16,7 @@ const BD_OPERATORS: Record<string, string> = {
   '013': 'Grameenphone',
   '014': 'Banglalink',
   '015': 'Teletalk',
-  '016': 'Circle',
+  '016': 'Cirkle',
   '017': 'Grameenphone',
   '018': 'Robi Axiata',
   '019': 'Banglalink',
