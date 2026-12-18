@@ -44,20 +44,23 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
             <a {...linkProps('guidebook', onNavigate)} className="hover:text-brand-400 transition-colors">
               Guidebook
             </a>
-            <a {...linkProps('claim', onNavigate)} className="hover:text-brand-400 transition-colors">
-              Sign up
-            </a>
-            <a {...linkProps('login', onNavigate)} className="hover:text-brand-400 transition-colors">
-              Log in
-            </a>
-            {signedIn && (
+            {signedIn ? (
               <a {...linkProps('update_profile', onNavigate)} className="hover:text-brand-400 transition-colors">
                 Edit Profile
               </a>
+            ) : (
+              <>
+                <a {...linkProps('claim', onNavigate)} className="hover:text-brand-400 transition-colors">
+                  Sign up
+                </a>
+                <a {...linkProps('login', onNavigate)} className="hover:text-brand-400 transition-colors">
+                  Log in
+                </a>
+                <a {...linkProps('alumni_link', onNavigate)} className="hover:text-brand-400 transition-colors">
+                  Join the Network
+                </a>
+              </>
             )}
-            <a {...linkProps('alumni_link', onNavigate)} className="hover:text-brand-400 transition-colors">
-              Join the Network
-            </a>
           </div>
         </div>
 

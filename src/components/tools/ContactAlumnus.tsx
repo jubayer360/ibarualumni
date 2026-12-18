@@ -92,13 +92,24 @@ function httpUrl(url: string): string {
   return /^https?:\/\//i.test(url) ? url : `https://${url.replace(/^\/+/, '')}`;
 }
 
+// Skip prefixes such as "Md." or "S. M." so the pop-up says "Ibrahim", not "Md.".
+const NAME_PREFIXES = new Set(['md', 'mohammad', 'mohammed', 'muhammad', 'mohd', 'mst', 'mosammat', 'mossammat', 'most', 'sk', 'sheikh', 'syed', 'sm', 'akm', 'abm', 'a', 'b', 'k', 'm', 's', 'dr', 'mr', 'mrs', 'ms']);
+const friendlyFirstName = (fullName: string) => {
+  const parts = fullName.trim().split(/\s+/);
+  const pick = parts.find((part) => {
+    const bare = part.replace(/[^a-z]/gi, '').toLowerCase();
+    return bare.length > 1 && !NAME_PREFIXES.has(bare) && !/^([a-z]\.){2,}$/i.test(part);
+  }) || parts[parts.length - 1] || fullName;
+  return pick === pick.toUpperCase() ? pick.charAt(0) + pick.slice(1).toLowerCase() : pick;
+};
+
 export const ContactAlumnus: React.FC<{ person: PersonCard; onClose: () => void; photoUrl?: string }> = ({ person, onClose, photoUrl }) => {
   const [channel, setChannel] = useState<Channel | null>(null);
   const [greeting, setGreeting] = useState<Greeting>('Assalamu Alaikum');
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [note, setNote] = useState('');
-  const first = person.full_name.split(' ')[0];
+  const first = friendlyFirstName(person.full_name);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };

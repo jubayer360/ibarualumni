@@ -1,5 +1,6 @@
 import { CorrectionsPanel } from '../shared/CorrectionsPanel';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { getStudentSession } from '../../lib/session';
 import { useLiveRecords } from '../../hooks/useLiveRecords';
 import { 
   ArrowLeft, 
@@ -53,6 +54,11 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
   const [suggestedTitle, setSuggestedTitle] = useState('');
   const [suggestedType, setSuggestedType] = useState<EmploymentType>('full_time');
   const [suggestedStart, setSuggestedStart] = useState('');
+  const suggestFormRef = useRef<HTMLFormElement>(null);
+  // The form opens below the profile, so bring it into view instead of leaving it off screen.
+  useEffect(() => {
+    if (suggestOpen) suggestFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [suggestOpen]);
 
   const record = profileService.getFullRecordBySlug(slug);
 
@@ -255,13 +261,18 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
         onSelectCompany={onSelectCompany}
         onSelectRole={onSelectRole}
         onSuggestRole={fullDirectory ? () => {
+          const me = getStudentSession();
+          if (me) {
+            setSuggesterName((name) => name || me.displayName || '');
+            setSuggesterEmail((email) => email || me.email || '');
+          }
           setSuggestOpen(true);
           setSuggestSent(false);
         } : undefined}
       />
 
       {fullDirectory && suggestOpen && (
-        <form onSubmit={submitSuggestion} className="mt-3 rounded-2xl border border-brand-500/30 bg-[#0F0F11]/75 p-5 space-y-3">
+        <form ref={suggestFormRef} onSubmit={submitSuggestion} className="scroll-mt-20 mt-3 rounded-2xl border border-brand-500/30 bg-[#0F0F11]/75 p-5 space-y-3">
           <h2 className="text-sm font-bold text-white">Suggest a role update</h2>
           <p className="text-[11px] text-slate-400">
             This does not change {profile.display_name}&apos;s profile until an admin approves it. Approved roles appear in their history and on that company profile.

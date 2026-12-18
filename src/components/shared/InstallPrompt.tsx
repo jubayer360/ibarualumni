@@ -38,6 +38,8 @@ export const InstallPrompt: React.FC = () => {
     const ios = isIos();
     // Show after a short pause, so it never covers the page as it opens.
     const timer = window.setTimeout(() => {
+      // Wait while another pop-up is open, so the card never stacks on top of it.
+      if (document.body.style.overflow === 'hidden') return;
       if (isPhone() && !snoozed() && (ios || canPromptInstall())) setVisible(true);
     }, 4000);
     const off = onInstallAvailabilityChange(() => {
