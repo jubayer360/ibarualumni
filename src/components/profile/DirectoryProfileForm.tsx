@@ -1,3 +1,4 @@
+import { getStudentSession } from '../../lib/session';
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { publicBatchName } from '../../lib/batch-label';
@@ -216,7 +217,9 @@ export const DirectoryProfileForm: React.FC<DirectoryProfileFormProps> = ({
   const intro = mode === 'signup'
     ? 'This roll is on the roster. Finish the account once. The same student ID cannot be used again.'
     : mode === 'edit'
-      ? 'Update your profile. A roster student ID opens the full directory. Without one, you can edit this profile and see only names and companies.'
+      ? (getStudentSession()?.verificationStatus === 'admin_verified'
+        ? 'Update your profile. Changes show on the directory once saved.'
+        : 'Update your profile. A roster student ID opens the full directory. Without one, you can edit this profile and see only names and companies.')
       : 'Fill in your own profile. Student ID is optional. Add it to open the full directory.';
 
   return (

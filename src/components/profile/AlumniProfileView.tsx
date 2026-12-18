@@ -1,5 +1,7 @@
 import { CorrectionsPanel } from '../shared/CorrectionsPanel';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
+import { X } from 'lucide-react';
+import { ModalPortal } from '../shared/ModalPortal';
 import { getStudentSession } from '../../lib/session';
 import { useLiveRecords } from '../../hooks/useLiveRecords';
 import { 
@@ -54,11 +56,6 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
   const [suggestedTitle, setSuggestedTitle] = useState('');
   const [suggestedType, setSuggestedType] = useState<EmploymentType>('full_time');
   const [suggestedStart, setSuggestedStart] = useState('');
-  const suggestFormRef = useRef<HTMLFormElement>(null);
-  // The form opens below the profile, so bring it into view instead of leaving it off screen.
-  useEffect(() => {
-    if (suggestOpen) suggestFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [suggestOpen]);
 
   const record = profileService.getFullRecordBySlug(slug);
 
@@ -272,8 +269,20 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
       />
 
       {fullDirectory && suggestOpen && (
-        <form ref={suggestFormRef} onSubmit={submitSuggestion} className="scroll-mt-20 mt-3 rounded-2xl border border-brand-500/30 bg-[#0F0F11]/75 p-5 space-y-3">
-          <h2 className="text-sm font-bold text-white">Suggest a role update</h2>
+        <ModalPortal>
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-black/70 backdrop-blur-sm p-4"
+          onClick={(event) => { if (event.target === event.currentTarget) setSuggestOpen(false); }}
+          onKeyDown={(event) => { if (event.key === 'Escape') setSuggestOpen(false); }}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Suggest a role update"
+        >
+        <form onSubmit={submitSuggestion} className="relative my-auto w-full max-w-lg rounded-2xl border border-brand-500/30 bg-[#0F0F11] p-5 space-y-3 shadow-2xl">
+          <button type="button" onClick={() => setSuggestOpen(false)} aria-label="Close" className="absolute top-3 right-3 p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer">
+            <X className="w-4 h-4" />
+          </button>
+          <h2 className="text-sm font-bold text-white pr-8">Suggest a role update</h2>
           <p className="text-[11px] text-slate-400">
             This does not change {profile.display_name}&apos;s profile until an admin approves it. Approved roles appear in their history and on that company profile.
           </p>
@@ -304,6 +313,8 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
             </>
           )}
         </form>
+        </div>
+        </ModalPortal>
       )}
       <CorrectionsPanel type="profile" targetKey={profile.slug || slug} label={profile.display_name} />
     </div>

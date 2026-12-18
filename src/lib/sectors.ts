@@ -2,7 +2,7 @@
 export const SECTORS: Array<{ id: string; label: string; re: RegExp }> = [
   { id: 'bank', label: 'Banking & finance', re: /bank|finance|financial|insurance|securities|capital|brokerage|leasing|investment|audit|accounts?/i },
   { id: 'fmcg', label: 'FMCG & retail', re: /unilever|nestl|bat\b|tobacco|reckitt|pran|akij|square (?:toiletries|food)|marico|fmcg|foods?|beverage|retail|consumer/i },
-  { id: 'telco', label: 'Telecom & tech', re: /grameenphone|robi|banglalink|teletalk|telecom|software|tech|digital|it\b|bkash|nagad|developer|engineer|data/i },
+  { id: 'telco', label: 'Telecom & tech', re: /grameenphone|robi|banglalink|teletalk|cirkle|telecom|software|tech|digital|it\b|bkash|nagad|developer|engineer|data/i },
   { id: 'pharma', label: 'Pharma & health', re: /pharma|health|hospital|medical|beximco|incepta|renata/i },
   { id: 'consult', label: 'Consulting', re: /consult|advis|kpmg|pwc|deloitte|ey\b|lightcastle/i },
   { id: 'gov', label: 'Government', re: /government|ministry|bcs|bangladesh bank|civil service|officer \(bcs\)|upazila|deputy commissioner/i },

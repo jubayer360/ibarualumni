@@ -40,6 +40,8 @@ export const InstallPrompt: React.FC = () => {
     const timer = window.setTimeout(() => {
       // Wait while another pop-up is open, so the card never stacks on top of it.
       if (document.body.style.overflow === 'hidden') return;
+      // Only on the home page, so it never interrupts someone browsing profiles or tools.
+      if (window.location.pathname !== '/') return;
       if (isPhone() && !snoozed() && (ios || canPromptInstall())) setVisible(true);
     }, 4000);
     const off = onInstallAvailabilityChange(() => {
