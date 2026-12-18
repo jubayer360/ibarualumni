@@ -713,6 +713,16 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     goNext();
   };
 
+  // A new step opens at the top of the form: if the reader had scrolled down
+  // (a long Identity step), bring the form's top back into view.
+  const wizardTopRef = React.useRef<HTMLDivElement>(null);
+  const firstStepRender = React.useRef(true);
+  useEffect(() => {
+    if (firstStepRender.current) { firstStepRender.current = false; return; }
+    const top = wizardTopRef.current?.getBoundingClientRect().top ?? 0;
+    if (top < 0) window.scrollTo({ top: Math.max(0, window.scrollY + top - 16), behavior: 'smooth' });
+  }, [currentStep]);
+
   const goNext = useCallback(() => {
     const next = currentIndex + 1;
     if (next < steps.length) {
@@ -1009,7 +1019,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
 
   /* ─ Render ─ */
   return (
-    <div className="max-w-2xl mx-auto px-4 py-8 relative">
+    <div ref={wizardTopRef} className="max-w-2xl mx-auto px-4 py-8 relative scroll-mt-4">
       {/* Step Progress (hidden on welcome / complete) */}
       {currentStep !== 'welcome' && currentStep !== 'complete' && (
         <motion.div

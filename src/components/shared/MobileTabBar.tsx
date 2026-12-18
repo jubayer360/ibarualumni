@@ -69,7 +69,7 @@ export const MobileTabBar: React.FC<Props> = ({ currentTab, signedIn, onNavigate
       {menuOpen && (
         <div className="md:hidden fixed inset-0 z-[45]" role="dialog" aria-modal="true" aria-label="Menu">
           <button type="button" aria-label="Close menu" onClick={() => setMenuOpen(false)} className="absolute inset-0 bg-black/60 backdrop-blur-[2px] sheet-fade" />
-          <div className="absolute inset-x-3 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] rounded-3xl border border-white/[0.08] bg-[#111113]/95 backdrop-blur-md shadow-[0_24px_48px_-20px_rgba(0,0,0,0.9)] p-2 sheet-rise">
+          <div className="absolute inset-x-3 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] max-h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain rounded-3xl border border-white/[0.08] bg-[#111113]/95 backdrop-blur-md shadow-[0_24px_48px_-20px_rgba(0,0,0,0.9)] p-2 sheet-rise">
             <div className="flex items-center justify-between px-3 pt-2 pb-1">
               <span className="text-sm font-bold text-white">Menu</span>
               <button type="button" onClick={() => setMenuOpen(false)} aria-label="Close menu" className="p-2 rounded-full text-slate-300 hover:bg-white/[0.06]">

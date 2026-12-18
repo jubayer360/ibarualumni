@@ -15,8 +15,10 @@ import { createPortal } from 'react-dom';
 let openCount = 0;
 let savedOverflow = '';
 
-export const ModalPortal: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+/** Locks page scroll while `active`; safe when several pop-ups overlap. */
+export const useScrollLock = (active = true) => {
   useEffect(() => {
+    if (!active) return;
     if (openCount === 0) {
       savedOverflow = document.body.style.overflow === 'hidden' ? '' : document.body.style.overflow;
       document.body.style.overflow = 'hidden';
@@ -26,7 +28,10 @@ export const ModalPortal: React.FC<{ children: React.ReactNode }> = ({ children 
       openCount = Math.max(0, openCount - 1);
       if (openCount === 0) document.body.style.overflow = savedOverflow;
     };
-  }, []);
+  }, [active]);
+};
 
+export const ModalPortal: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  useScrollLock();
   return createPortal(children, document.body);
 };

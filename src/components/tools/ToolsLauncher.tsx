@@ -3,6 +3,7 @@ import { LayoutGrid, X } from 'lucide-react';
 import { TOOLS, ToolIdentity } from './toolIdentity';
 import { pathForRoute } from '../../lib/router';
 import { AppIcon } from '../icons/AppIcon';
+import { useScrollLock } from '../shared/ModalPortal';
 
 /**
  * Members' Tools launcher. A floating Tools button (Material "speed dial"
@@ -195,11 +196,9 @@ export const ToolsLauncher: React.FC<Props> = ({ onNavigate, showFab }) => {
 
   useEffect(() => {
     if (!open) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     setTimeout(() => itemRefs.current[0]?.focus(), 60);
-    return () => { document.body.style.overflow = prev; };
   }, [open]);
+  useScrollLock(open);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') { e.preventDefault(); close(); return; }

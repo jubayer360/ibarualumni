@@ -36,7 +36,7 @@ export const SavedDialog: React.FC<SavedDialogProps> = ({
   return (
     <ModalPortal>
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-overlay-fade"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4 overflow-y-auto bg-black/70 backdrop-blur-sm animate-overlay-fade"
       onClick={onClose}
     >
       <div
@@ -44,7 +44,7 @@ export const SavedDialog: React.FC<SavedDialogProps> = ({
         aria-modal="true"
         aria-labelledby="saved-dialog-title"
         aria-describedby="saved-dialog-message"
-        className="w-full max-w-[300px] bg-[#0F0F11]/75 border border-emerald-500/30 rounded-2xl px-6 pt-7 pb-5 text-center shadow-2xl shadow-black/60 animate-pop-in"
+        className="my-auto w-full max-w-[300px] bg-[#0F0F11]/75 border border-emerald-500/30 rounded-2xl px-6 pt-7 pb-5 text-center shadow-2xl shadow-black/60 animate-pop-in"
         onClick={(event) => event.stopPropagation()}
       >
         <svg viewBox="0 0 52 52" className="w-16 h-16 mx-auto" aria-hidden="true">
