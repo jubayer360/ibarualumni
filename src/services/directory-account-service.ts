@@ -158,6 +158,10 @@ function authMessage(status: string | undefined, retry?: number): string {
       return 'This account has no password yet. Use the emailed code to set one.';
     case 'invalid_session':
       return 'Your login expired. Log in again.';
+    case 'same_email':
+      return 'That is already the email on your account.';
+    case 'email_in_use':
+      return 'Another account already uses this email. Use a different one.';
     default:
       return 'Something went wrong. Try again.';
   }
@@ -256,6 +260,42 @@ class DirectoryAccountService {
       return { ok: false, status: body.status, message: authMessage(body.status, Number(body.retry_after) || undefined) };
     }
     return { ok: false, message: typeof body?.error === 'string' ? body.error : 'The code could not be sent. Try again in a minute.' };
+  }
+
+  /** Emails a code to a new address. The address goes on the account once the code is confirmed. */
+  public async requestEmailChange(token: string, email: string): Promise<{ ok: true; maskedEmail: string } | Failure> {
+    const client = getSupabase();
+    if (!client) return { ok: false, message: 'The directory database is not connected.' };
+    const { data, error } = await client.functions.invoke('send-otp-email', {
+      body: { purpose: 'email_change', token, email },
+    });
+    let body = (data || null) as Record<string, unknown> | null;
+    if (!body && error && 'context' in error) {
+      try {
+        body = await (error as { context: Response }).context.json();
+      } catch {
+        body = null;
+      }
+    }
+    if (body?.status === 'sent') return { ok: true, maskedEmail: String(body.email || '') };
+    if (typeof body?.status === 'string') {
+      if (body.status === 'invalid_session') clearStudentSession();
+      return { ok: false, status: body.status, message: authMessage(body.status, Number(body.retry_after) || undefined) };
+    }
+    return { ok: false, message: typeof body?.error === 'string' ? body.error : 'The code could not be sent. Try again in a minute.' };
+  }
+
+  /** Puts the new address on the account with the code sent to it. */
+  public async confirmEmailChange(token: string, code: string): Promise<{ ok: true; email: string } | Failure> {
+    const client = getSupabase();
+    if (!client) return { ok: false, message: 'The directory database is not connected.' };
+    const { data, error } = await client.rpc('confirm_email_change', { p_token: token, p_code: code.trim() });
+    const row = (data || null) as Record<string, unknown> | null;
+    if (error || !row?.success) {
+      if (row?.status === 'invalid_session') clearStudentSession();
+      return { ok: false, status: String(row?.status || ''), message: messageFrom(error, row) };
+    }
+    return { ok: true, email: String(row.email || '') };
   }
 
   /** What the login form should ask for after the student ID. */

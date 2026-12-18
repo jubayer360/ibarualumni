@@ -15,6 +15,7 @@ import { ProfilePhotoField } from './ProfilePhotoField';
 import { SavedDialog } from '../shared/SavedDialog';
 import { normalizePhoneNumber } from '../../lib/phone-utils';
 import { normalizeEmail, verifyEmail } from '../../lib/email-utils';
+import { EmailChangeField } from './EmailChangeField';
 
 interface DirectoryProfileFormProps {
   mode: 'signup' | 'alumni' | 'edit';
@@ -266,10 +267,21 @@ export const DirectoryProfileForm: React.FC<DirectoryProfileFormProps> = ({
             <input type="checkbox" checked={phoneIsWhatsapp} onChange={(event) => setPhoneIsWhatsapp(event.target.checked)} className="h-4 w-4 accent-emerald-500" />
             <span>This is also my WhatsApp number</span>
           </label>
-          <label className="block text-xs font-semibold text-slate-300">
-            Email <span className="text-brand-400">*</span>
-            <input required type="email" inputMode="email" value={email} onChange={(event) => setEmail(event.target.value.replace(/\s/g, ''))} placeholder="name@gmail.com" className="mt-1 w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white" />
-          </label>
+          {mode === 'edit' && session?.email ? (
+            <EmailChangeField
+              token={session.token}
+              email={email}
+              onChanged={(changed) => {
+                setEmail(changed);
+                onSignedIn({ ...session, email: changed });
+              }}
+            />
+          ) : (
+            <label className="block text-xs font-semibold text-slate-300">
+              Email <span className="text-brand-400">*</span>
+              <input required type="email" inputMode="email" value={email} onChange={(event) => setEmail(event.target.value.replace(/\s/g, ''))} placeholder="name@gmail.com" className="mt-1 w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white" />
+            </label>
+          )}
           <label className="block text-xs font-semibold text-slate-300">
             Batch
             {mode === 'signup' ? (

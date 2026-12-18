@@ -3,8 +3,10 @@
 //
 // Request:  POST { purpose: 'login' | 'signup', student_id: string, email?: string }
 //           (email is the address typed at sign-up; a login code always goes to
-//           the address already on the account.) Called by the public site with
-//           the publishable key, so there is no admin check.
+//           the address already on the account.)
+//           POST { purpose: 'email_change', token: string, email: string }
+//           (a logged-in member confirming a new address; the code goes to it.)
+//           Called by the public site with the publishable key, so there is no admin check.
 // Response: { status: 'sent', email: '<masked>' }
 //           | { status: 'wait', retry_after } | 'too_many' | 'not_found'
 //           | 'not_registered' | 'already_used' | 'no_email' | 'invalid_email'
@@ -60,7 +62,9 @@ function buildBodies(code: string, name: string, purpose: string): { subject: st
   const greeting = name ? `Hi ${firstName(name)},` : 'Hi,';
   const reason = purpose === 'signup'
     ? 'Use this code to finish creating your IBA RU Network account.'
-    : 'Use this code to log in to the IBA RU Network and set your password.';
+    : purpose === 'email_change'
+      ? 'Use this code to make this the email on your IBA RU Network account. If you did not ask for this, ignore this email.'
+      : 'Use this code to log in to the IBA RU Network and set your password.';
   const text = [
     greeting,
     '',
@@ -74,10 +78,12 @@ function buildBodies(code: string, name: string, purpose: string): { subject: st
     'Institute of Business Administration, University of Rajshahi',
   ].join('\r\n');
   const values: Record<string, string> = {
-    headline: purpose === 'signup' ? 'Confirm your email' : 'Your sign-in code',
+    headline: purpose === 'signup' || purpose === 'email_change' ? 'Confirm your email' : 'Your sign-in code',
     intro: purpose === 'signup'
       ? 'One last step before your profile joins the IBA RU Network.'
-      : 'Use the code below to sign in and set your password.',
+      : purpose === 'email_change'
+        ? 'Confirm this address to make it the email on your account.'
+        : 'Use the code below to sign in and set your password.',
     greeting,
     reason,
     code,
@@ -96,15 +102,19 @@ Deno.serve(async (req) => {
   let purpose = '';
   let studentId = '';
   let email = '';
+  let token = '';
   try {
     const body = await req.json();
     purpose = String(body?.purpose || '');
     studentId = String(body?.student_id || '');
     email = String(body?.email || '');
+    token = String(body?.token || '');
   } catch {
     // handled below
   }
-  if ((purpose !== 'login' && purpose !== 'signup') || !studentId) {
+  if (purpose === 'email_change') {
+    if (!token || !email) return json({ error: 'token and email are required' }, 400);
+  } else if ((purpose !== 'login' && purpose !== 'signup') || !studentId) {
     return json({ error: 'purpose and student_id are required' }, 400);
   }
 
@@ -112,11 +122,13 @@ Deno.serve(async (req) => {
     auth: { persistSession: false },
   });
 
-  const { data: issued, error: issueError } = await db.rpc('issue_auth_otp', {
-    p_purpose: purpose,
-    p_student_id: studentId,
-    p_email: email || null,
-  });
+  const { data: issued, error: issueError } = purpose === 'email_change'
+    ? await db.rpc('issue_email_change_otp', { p_token: token, p_new_email: email })
+    : await db.rpc('issue_auth_otp', {
+      p_purpose: purpose,
+      p_student_id: studentId,
+      p_email: email || null,
+    });
   if (issueError) {
     console.error('issue_auth_otp failed', issueError.message);
     return json({ error: 'Could not create a code. Try again.' }, 500);
